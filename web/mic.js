@@ -120,7 +120,11 @@
     const idle = () => { btn.innerHTML = icon0; btn.setAttribute('aria-label', label0); btn.title = label0; btn.removeAttribute('aria-pressed'); delete btn.dataset.on; };
     idle();
     if (!can()) { btn.hidden = true; btn.style.display = 'none'; } else if (own) btn.hidden = false; // (this browser can't listen: no mic, just the box)
-    if (!own) box.insertAdjacentElement('afterend', btn);
+    if (!own) {
+      box.insertAdjacentElement('afterend', btn);
+      // (v354) under the box (not beside it), it keeps clear of the box's border instead of touching it
+      try { const ps = box.parentElement && getComputedStyle(box.parentElement); const row = ps && /flex/.test(ps.display) && !/column/.test(ps.flexDirection); if (!row) { btn.style.marginTop = 'var(--sp-2, 8px)'; btn.style.marginBottom = 'var(--sp-1, 4px)'; } } catch (e) { /* */ }
+    }
     let live = null, line = null, lineTimer = 0, placeholder = '';
     const showLine = (text, stay) => {
       clearTimeout(lineTimer);
@@ -171,7 +175,7 @@
         showLine('Heard: “' + text + '”. Sending…', true);
         let keep = false; const hold = () => { keep = true; hideLine(); };
         box.addEventListener('input', hold, { once: true }); box.addEventListener('pointerdown', hold, { once: true });
-        setTimeout(() => { box.removeEventListener('input', hold); box.removeEventListener('pointerdown', hold); if (keep || !box.isConnected || box.value.trim() !== text) return; hideLine(); opts.send(text); }, 1400);
+        setTimeout(() => { box.removeEventListener('input', hold); box.removeEventListener('pointerdown', hold); if (keep || !box.isConnected) return; hideLine(); opts.send(text); }, 1400); // (only the student typing or tapping keeps it: a box its page clears itself still sends)
         return;
       }
       try { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); } catch (e) { /* not a text box */ }

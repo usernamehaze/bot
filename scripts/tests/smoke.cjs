@@ -9600,7 +9600,7 @@ async function micSay(page, sel, { root = null, inWorld = null } = {}) {
     return { stop: /Stop/.test(m.textContent) && m.getAttribute('aria-label') === 'Stop listening', h: m.getBoundingClientRect().height, line: [...top.querySelectorAll('.cmic-line')].map((x) => x.textContent), placeholder: box.placeholder };
   }, [sel, root]);
   await page.waitForFunction(([s, r]) => { const box = (r ? document.querySelector(r).shadowRoot : document).querySelector(s); return !box || (box.nextElementSibling && box.nextElementSibling.getAttribute('aria-label') === 'Say it instead of typing'); }, [sel, root], { timeout: 10000 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(1900); // (v351: an ask box shows "Heard: … Sending…" for 1.4 s before it sends)
   const after = await page.evaluate(([s, r]) => {
     const top = r ? document.querySelector(r).shadowRoot : document, box = top.querySelector(s);
     return { value: box ? box.value : null, line: [...top.querySelectorAll('.cmic-line')].map((x) => x.textContent), sideways: document.documentElement.scrollWidth > innerWidth + 1 };
@@ -9693,7 +9693,7 @@ test.slow('a mic on every box where a student writes to Cassie (app, Labs, the b
   // (v295) the chat's mic is the shared one: red with Stop while it records, a pulsing Listening… line, the words in the box as they come
   const chatOn = await page.evaluate(() => { const m = document.getElementById('mic-btn'); return { on: m.dataset.on === '1', label: m.getAttribute('aria-label'), bg: getComputedStyle(m).backgroundColor, line: (document.querySelector('.cmic-line') || {}).textContent || '', dot: !!document.querySelector('.cmic-line .cmic-dot'), ph: document.getElementById('prompt-input').placeholder }; });
   expect(chatOn.on && chatOn.label === 'Stop listening' && /rgb\(217, 58, 58\)/.test(chatOn.bg) && /^Listening… speak now/.test(chatOn.line) && chatOn.dot && chatOn.ph === 'Listening…', 'the chat’s mic shows it is recording: ' + JSON.stringify(chatOn));
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3200); // (v351: "Heard: … Sending…" for 1.4 s first)
   const chatWords = await page.evaluate(() => window.__ears.values);
   expect(chatWords.some((v) => /^how do( plants)?$/.test(v.trim())) && chatWords.some((v) => v.includes(SAID)), 'the chat box fills with the words as they are said: ' + JSON.stringify(chatWords));
   expect(groqCalls.slice(before).some((c) => JSON.stringify(c).includes(SAID)), 'the chat’s mic sends what was said');
@@ -18551,6 +18551,27 @@ test('v353 a pedigree chart from the book (no AI): three generations of a recess
     expect(/pedigree/i.test(r.title) && ['Grandparents, both carriers (Aa)', 'Daughter with the trait (aa)', 'Key'].every((t) => r.text.includes(t)), 'the chart and its parts named: ' + r.text);
     expect(['I', 'II', 'III', 'male', 'female', 'carrier', 'aa', 'Aa'].every((w) => r.words.includes(w)) && r.solid >= 8, 'generations, key, genotypes, and solid shading: ' + JSON.stringify(r));
     expect(!drawCalls.length, 'no AI drawing');
+    expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+test('v354 fixes: the site ships offline-files.json (Save for offline and the first visit read it); the offer to save waits until sign in, the profile form or any window is closed, and says "this device"; a stray file never fails the whole save; every filled button keeps a readable label inside Home, the hub and Labs (Lessons\' "Set my level" was blank); the mic under a box keeps clear of its border', async (b) => {
+  const build = fs.readFileSync(path.join(__dirname, '../../scripts/build-site.sh'), 'utf8');
+  expect(/manifest\.json offline-files\.json "\$OUT"\//.test(build), 'the site build copies offline-files.json');
+  const src = fs.readFileSync(fileAt('app.js'), 'utf8');
+  expect(/'\.auth-page', '\.auth-intro', '\.profile-overlay'/.test(src) && /on this device, about 20 MB/.test(src) && /fail <= Math\.max\(2, Math\.round\(urls\.length \* 0\.02\)\)/.test(src), 'the offer waits for a free screen; a stray file or two is not a failed save');
+  const { ctx, page, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 800 }, server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', pair: 'mono', accent: 'mono', level: 'auto', profile: { name: 'T', role: 'student', grade: '', age: 19, at: 1 } } });
+  try {
+    await page.evaluate(() => deskGo('lessons')); await page.waitForSelector('.lessons-level');
+    const c = await page.evaluate(() => { const e = document.querySelector('.lessons-level'), cs = getComputedStyle(e); return [cs.color, cs.backgroundColor]; });
+    expect(c[0] !== c[1], 'Set my level: its label is not the colour of the button: ' + c.join(' / '));
+    // the offer: not over the sign-in page; once it closes, it comes
+    await page.evaluate(() => { state.offlineOffered = 0; window.CASSIE_OFFER = 1; openAuth({ mode: 'signup' }); });
+    const shown = await page.evaluate(() => { offerOffline(); return !!document.querySelector('.off-offer'); });
+    expect(!shown, 'no offer over the sign-in page');
+    // the mic under a box: room between them
+    const gap = await page.evaluate(() => { const ta = document.createElement('textarea'); const lab = document.createElement('label'); lab.style.display = 'grid'; lab.appendChild(ta); document.body.appendChild(lab); window.CassieMic.attach(ta); const m = lab.querySelector('.cmic'); if (!m || m.hidden || !m.getClientRects().length) return 'none'; return m.getBoundingClientRect().top - ta.getBoundingClientRect().bottom; });
+    expect(gap === 'none' || gap >= 7, 'the mic sits clear of the box above it: ' + gap);
     expect(!errors.length, 'page errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
 });

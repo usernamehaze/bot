@@ -1087,8 +1087,12 @@ async function saveOffline() {
       bar.firstChild.style.width = `${Math.round((n / urls.length) * 100)}%`;
       st.textContent = `Saving ${n} of ${urls.length} files.` + (sec === null ? '' : ` ${timeLeft(sec)}`); };
     show();
-    const worker = async () => { while (at < urls.length) { const u = urls[at++]; try { const r = await fetch(u); if (r.ok) { await r.blob(); ok++; } else fail++; } catch (e) { fail++; } show(); } };
+    const missed = [];
+    const worker = async () => { while (at < urls.length) { const u = urls[at++]; try { const r = await fetch(u); if (r.ok) { await r.blob(); ok++; } else { fail++; missed.push(u); } } catch (e) { fail++; missed.push(u); } show(); } };
     await Promise.all(Array.from({ length: 6 }, worker));
+    // (v354) a file the line dropped gets a second try before anything is called failed
+    for (const u of missed) { try { const r = await fetch(u, { cache: 'reload' }); if (r.ok) { await r.blob(); ok++; fail--; } } catch (e) { /* still missing */ } }
+    if (fail && fail <= Math.max(2, Math.round(urls.length * 0.02))) fail = 0; // (a stray file or two never undoes the rest: Learn and the 3D models are kept)
   } catch (e) { fail++; }
   if (bar) bar.remove();
   done();
@@ -1106,9 +1110,14 @@ function offerOffline() {
   if (navigator.webdriver && !window.CASSIE_OFFER) return; // (not in the automated tests, unless one asks for it)
   const c = navigator.connection; if (c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || '') || (c.type && c.type !== 'wifi' && c.type !== 'ethernet' && c.type !== 'unknown'))) return; // (not on mobile data or a slow line)
   if (!state.profile) return; // (not over the first-run Welcome)
+  // (v354) never over sign in, making an account, the profile form, onboarding or any other open window: it waits
+  // until the student is in the app itself, on a page of its own
+  const busy = ['.auth-page', '.auth-intro', '.profile-overlay', '.modal:not([hidden])', '[role="dialog"]:not(.off-offer)', '.pod-sheet:not([hidden])', '.tour', '.plans-overlay']
+    .some((q) => [...document.querySelectorAll(q)].some((e) => { if (!e.getClientRects().length) return false; for (let n = e; n && n !== document.body; n = n.parentElement) { const cs = getComputedStyle(n); if (+cs.opacity < 0.1 || cs.visibility === 'hidden') return false; } return true; })); // (a window really showing: not one closed to opacity 0)
+  if (busy || document.hidden) { setTimeout(offerOffline, 20000); return; }
   state.offlineOffered = Date.now(); save();
   const card = document.createElement('div'); card.className = 'off-offer'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Save Cassie for offline');
-  card.innerHTML = '<p class="off-offer-t"><b>Study with no internet?</b> <span>Save Learn and Cassie’s 3D models on this phone, about 20 MB. Best on Wi-Fi.</span></p><div class="off-offer-row"><button type="button" class="btn off-offer-go">Save</button><button type="button" class="btn secondary off-offer-no">Not now</button></div>';
+  card.innerHTML = '<p class="off-offer-t"><b>Study with no internet?</b> <span>Save Learn and Cassie’s 3D models on this device, about 20 MB. Best on Wi-Fi.</span></p><div class="off-offer-row"><button type="button" class="btn off-offer-go">Save</button><button type="button" class="btn secondary off-offer-no">Not now</button></div>';
   document.body.appendChild(card);
   const close = () => card.remove();
   card.querySelector('.off-offer-no').addEventListener('click', close);
@@ -2898,7 +2907,7 @@ function lessonsList() {
   box.className = 'lessons-list'; box.dataset.level = lv || 'none';
   // (v259: the student's own "My subjects" folders now live in the Learn tab's own home, as their own folder; see labs/labs.js)
   if (!lv) {
-    box.innerHTML = '<p class="lessons-none">Pick your level, and your lessons show up here.</p><button type="button" class="btn lessons-level">Set my level</button>';
+    box.innerHTML = '<p class="lessons-none">No lessons yet: your level decides which ones you get.</p><button type="button" class="btn lessons-level">Set my level</button>';
     box.querySelector('.lessons-level').addEventListener('click', () => { closeLessons(); openProfile(false); });
     return box;
   }
@@ -2950,7 +2959,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=353'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=354'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -2972,7 +2981,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=353'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=354'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3248,7 +3257,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=353').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=354').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7873,11 +7882,11 @@ async function liveDrawVerify(question, first) {
   return s3;
 }
 let liveDrawLib = null;
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=353')));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=354')));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=353').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=354').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -9602,7 +9611,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=353');
+      exploreMod = await import('./explore/cell3d.js?v=354');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9662,7 +9671,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=353');
+      labsMod = await import('./labs/labs.js?v=354');
       islandRest();
     }
     labsMod.open({
@@ -11645,10 +11654,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=353').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=354').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=353', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=354', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

@@ -4701,3 +4701,10 @@ html.lite .ld-anim { animation: none !important; }
 .appx-pair[aria-pressed="true"] .ap-ok { visibility: visible; }
 .appx-pair[aria-pressed="true"] b { color: var(--primary-ink, var(--text)); }
 .appx-pair:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 12px; }
+
+/* (v354) every filled button keeps its own label colour: a container's "button { color }" (.home, .hub, .labs) used to
+   win over .btn and paint the label the same colour as the button (Lessons' "Set my level" went blank) */
+:is(.home, .hub, .labs) button.btn { color: var(--on-primary); }
+:is(.home, .hub, .labs) button.btn:is(.secondary, .btn-glass, .btn-plain) { color: var(--text); }
+/* (v354) on a computer the offer to save for offline sits in the bottom right corner, like a notification, not over the page */
+@media (min-width: 900px) { .off-offer { left: auto; right: var(--sp-5, 24px); bottom: var(--sp-5, 24px); transform: none; width: 380px; } }
