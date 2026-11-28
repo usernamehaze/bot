@@ -2640,9 +2640,11 @@ const HW_ABOUT = { lessons: 'What your level studies', timer: 'Start a focus ses
   scratch: 'Jot formulas and ideas, then make a note', due: 'Decks with cards due today', player: 'Control a podcast while it plays',
   tier: 'Your flame tier and the next one', resume: 'Your last Labs and boards' };
 const HW_DEFAULT = {
-  desk: [['lessons', 's'], ['timer', 'm'], ['cards', 's'], ['exam', 'l'], ['tlab', 'm'], ['asked', 's'], ['learned', 's'], ['streak', 's'], ['readiness', 's'],
-    ['week', 'm'], ['next', 'm'], ['plans', 'm'], ['chats', 'm'], ['ready', 'm'], ['due', 'm'], ['tier', 'm']],
-  phone: [['lessons', 's'], ['cards', 's'], ['timer', 'm'], ['exam', 'm'], ['cal', 'm'], ['tlab', 'm'], ['streak', 'm'], ['tier', 'm'], ['due', 'm'], ['week', 'm'], ['continue', 'm'], ['tools', 'm'], ['quick', 'm']] };
+  // (v351) small first: a widget that is a number or a play button is Small (the student can make it bigger in Edit Home)
+  desk: [['lessons', 's'], ['timer', 's'], ['cards', 's'], ['exam', 'l'], ['tlab', 'm'], ['asked', 's'], ['learned', 's'], ['streak', 's'], ['readiness', 's'],
+    ['week', 'm'], ['next', 'm'], ['plans', 'm'], ['chats', 'm'], ['ready', 's'], ['due', 's'], ['tier', 's']],
+  phone: [['lessons', 's'], ['cards', 's'], ['timer', 's'], ['streak', 's'], ['exam', 'm'], ['cal', 'm'], ['tlab', 'm'], ['tier', 's'], ['due', 's'], ['week', 'm'], ['continue', 'm'], ['tools', 'm'], ['quick', 'm']] };
+const HW_SMALL = new Set(['timer', 'streak', 'tier', 'due', 'asked', 'learned', 'readiness', 'ready', 'player']); // (added later: Small too)
 const HW_SIZES = ['s', 'm', 'l'], HW_SIZE_NAME = { s: 'Small', m: 'Medium', l: 'Large' };
 let homeEditing = false;
 const hwStill = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -2650,6 +2652,7 @@ const hwLayout = (kind) => {
   const s = state.homeLayout && state.homeLayout[kind];
   if (!Array.isArray(s)) return HW_DEFAULT[kind].map(([id, size]) => ({ id, size }));
   // (v225) a phone layout saved before the Calendar widget: it is added once, after the exams (taken off later, it stays off)
+  if (!(state.hwSmall351 || {})[kind]) { state.hwSmall351 = { ...(typeof state.hwSmall351 === 'object' ? state.hwSmall351 : {}), [kind]: true }; s.forEach((w) => { if (HW_SMALL.has(w.id) && w.size === 'm') w.size = 's'; }); } // (v351: once, the number and play widgets go Small)
   if (kind === 'phone' && !state.hwCalAdded && !s.some((w) => w.id === 'cal')) { const i = s.findIndex((w) => w.id === 'exam'); s.splice(i < 0 ? s.length : i + 1, 0, { id: 'cal', size: 'm' }); state.hwCalAdded = true; }
   return s;
 };
@@ -2721,7 +2724,7 @@ function hwAddSheet(wrap) {
     if (e.target === d || e.target.closest('.hw-close')) { close(); return; }
     const put = e.target.closest('.hw-put'); if (!put) return;
     const w = spare.get(put.dataset.id); spare.delete(put.dataset.id);
-    hwSize(w, (HW_DEFAULT[grid.dataset.kind].find(([k]) => k === w.dataset.w) || [0, 'm'])[1]); hwControls(w); w.querySelector('.hw-ctl').hidden = false;
+    hwSize(w, (HW_DEFAULT[grid.dataset.kind].find(([k]) => k === w.dataset.w) || [0, HW_SMALL.has(w.dataset.w) ? 's' : 'm'])[1]); hwControls(w); w.querySelector('.hw-ctl').hidden = false;
     hwFlip(grid, () => grid.append(w)); hwSave(grid); hwSay(grid, `${HW_NAME[w.dataset.w]} added`); close();
   });
   d.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
@@ -2947,7 +2950,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=350'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=351'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -2969,7 +2972,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=350'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=351'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3245,7 +3248,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=350').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=351').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -3693,13 +3696,15 @@ function podPlayer(card, lines, title, voiceOk) {
       if (!voiceOk) { script(); return; }
       const dlDone = busyButton(b, 'Getting the audio ready…');
       Promise.all(lines.map((_, i) => clip(i)))
-        .then((blobs) => { dlDone(); downloadBlob(`${title} podcast.mp3`, new Blob(blobs, { type: 'audio/mpeg' })); b.textContent = 'Download'; }, (e2) => { dlDone(); rest(e2); voiceOk = false; b.textContent = 'Download the script'; })
+        .then((blobs) => { dlDone(); const ty = (blobs.find((x) => x && x.type) || {}).type || 'audio/mpeg', ext = /wav/.test(ty) ? 'wav' : /ogg|opus/.test(ty) ? 'ogg' : /mp4|aac|m4a/.test(ty) ? 'm4a' : 'mp3'; downloadBlob(`${title} podcast.${ext}`, new Blob(blobs, { type: ty })); b.textContent = 'Download the audio'; }, (e2) => { dlDone(); rest(e2); voiceOk = false; b.textContent = 'Download the script'; })
         .finally(() => { b.disabled = false; });
     }
   });
   ol.addEventListener('keydown', (e) => { const li = e.target.closest('.pod-line'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); play(+li.dataset.i); } });
   mark();
   if (!voiceOk) rest(null);
+  // (v351) say what Download gives: the audio when the voices are on, else only the words (and why)
+  { const dl = box.querySelector('[data-p="dl"]'); if (dl) { dl.textContent = voiceOk ? 'Download the audio' : 'Download the script'; dl.setAttribute('aria-label', voiceOk ? 'Download the podcast as an audio file' : 'Download the podcast script (the audio needs Cassie’s studio voice)'); } }
   const self = { playing: () => playing && !stopped, toggle: () => box.querySelector('[data-p="play"]').click(), stop() { stopped = true; audio.pause(); audio.removeAttribute('src'); urls.forEach((u) => URL.revokeObjectURL(u)); nowPlaying.clear(np); } };
   // (v349) the page closing (the tab, the window, the app) always stops it: no voice left talking with no page
   const bye = () => self.stop(); window.addEventListener('pagehide', bye, { once: true });
@@ -6683,8 +6688,11 @@ function addTextDownload(bubble, text, { title = '', want = '' } = {}) {
     });
     tools.appendChild(fcBtn);
   }
+  // (v351) no Podcast and no Save as under every answer (they are in Study tools); Save as only shows when the student
+  // asked for a file (a Word reviewer, a PDF...)
+  if (!want) { bubble.appendChild(tools); return; }
   // Podcast: Jessica and Chris talk it through (a reviewer or notes long enough to talk about)
-  if (text.length > 600) {
+  if (false) {
     const pod = document.createElement('button');
     pod.type = 'button'; pod.className = 'pod-make'; pod.textContent = 'Podcast';
     pod.setAttribute('aria-label', 'Make a podcast of this: two voices talk it through');
@@ -7865,11 +7873,11 @@ async function liveDrawVerify(question, first) {
   return s3;
 }
 let liveDrawLib = null;
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=350')));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=351')));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=350').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=351').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -7948,7 +7956,7 @@ function liveDrawInto(container, body) {
     simpleNote: 'A simpler drawing: Cassie’s best drawing brain wasn’t free for this one (busy, or today’s share is used up).',
     onAsk: (p, spec) => { promptInput.value = `Tell me more about the ${p.label} in ${spec.title}`; promptInput.dispatchEvent(new Event('input')); promptInput.focus(); },
     onChange: (spec) => liveShowAsk(spec.q || spec.title),
-    onNext: animate && !isOffline() ? (q) => handleSend(q) : null, // (v347: not offline, where it could only wait) (v307: "Ask next" under a drawing just made)
+    onNext: animate && !isOffline() ? (q) => handleSend(q, /\b(show|draw|illustrate|3d|ipakita|iguhit)\b/i.test(q) ? {} : { noDraw: true }) : null, // (v347: not offline, where it could only wait) (v307: "Ask next" under a drawing just made)
     // (v314) a machine or a thing: see it both ways, flat and in 3D (something soft or living, or a process, stays flat)
     onExplore: (sys) => openExplore('body', null, sys), // (v348: from a body system drawing to the whole 3D body, that system on)
     flat: async (spec) => { const r = await liveDrawBook(spec.q || spec.title, false); return r ? JSON.parse(r.text) : null; }, // (v347: 3D not loadable offline: the same thing flat)
@@ -7985,7 +7993,7 @@ function liveShowAsk(text) {
   pop.innerHTML = '<div class="ld-pop-head"><p class="ld-pop-q" id="ld-pop-q">How should I show it?</p><button type="button" class="ld-pop-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="ld-ask" role="group" aria-labelledby="ld-pop-q"></div><p class="ld-pop-foot">Tip: say \u201cin 3D\u201d to go straight to a model.</p>';
   const row = pop.querySelector('.ld-ask');
   const lastWay = state.lastShowAs; // (v253: asked every time; the way she showed it last time is first, marked)
-  SHOW_WAYS.filter(([k]) => k !== 'photo' || realPhotoOk()).forEach(([k, t, d]) => { // (v311: always in the same order; the last way is marked, not moved first)
+  SHOW_WAYS.forEach(([k, t, d]) => { // (v311: always in the same order; the last way is marked, not moved first)
     const btn = document.createElement('button'); btn.type = 'button'; btn.dataset.show = k;
     btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SHOW_ICON[k]}</svg><span class="ld-pop-t"></span><span class="ld-pop-d"></span>`;
     const name = document.createElement('span'); name.className = 'ld-pop-name'; name.textContent = t; btn.querySelector('.ld-pop-t').append(name);
@@ -8004,7 +8012,7 @@ function liveShowAsk(text) {
 }
 function liveShowGo(text, k) {
   if (k === '3d') return liveDrawReply(text, true);
-  if (k === 'photo' && realPhotoOk()) return realPhoto({ title: text, photo: text, parts: [] }, text);
+  if (k === 'photo') { const subj = String(text).replace(/[?.!]+$/, '').replace(/^\s*(please\s+)?(can you\s+)?((show|draw|make|create|give|build)( me)?|picture of|image of|photo of|a|an|the|how (does|do) )\s*/gi, '').replace(/^(a|an|the)\s+/i, '').replace(/\s+(work|works|in 3d)$/i, '').trim() || text; return realPhoto({ title: subj, photo: subj, parts: [] }, text); } // (v351: from the web first)
   if (k === 'explain' || k === 'photo') return handleSend(text, { noDraw: true });
   return liveDrawReply(text, false);
 }
@@ -8170,6 +8178,9 @@ function liveDrawFollowFits(text) {
   if (!spec || (spec.mode !== '3d' && LIVE_3D_RE.test(t))) return false; // (3D asked for now: a new model, from the usual way)
   // "draw me ...", "show me ...": a new drawing, the usual way, unless it asks for something on this one ("add the valves", "label it")
   if (liveDrawRequest(t) && !LIVE_FOLLOW_ON.test(t)) return false;
+  // (v351) only when it asks to be shown (show, point to, add, label, zoom...): a plain question ("what does the left
+  // ventricle do?") is answered in words, without drawing again
+  if (!LIVE_FOLLOW_ON.test(t) && !/\b(show|draw|illustrate|point|where\s+is|where\s+are|which\s+part|ipakita|iguhit|ituro)\b/i.test(t)) return false;
   const said = [spec.title, spec.q, ...spec.parts.map((p) => p.label)].join(' ').toLowerCase();
   const keys = t.toLowerCase().match(/[a-z0-9]{4,}/g) || [];
   return LIVE_FOLLOW_THIS.test(t) || keys.some((w) => !LIVE_FOLLOW_STOP.has(w) && said.includes(w.replace(/(es|s)$/, '')));
@@ -8252,11 +8263,33 @@ async function liveDrawFollow(text, before = liveDrawLast()) {
 }
 // "Show a real photo": an accurate photo (Gemini), then Cassie finds each part in it and lays her own labels on top;
 // a part she can't clearly see is listed instead of being pinned in the wrong place
+// (v351) a real photo of a thing is found on the web first (the encyclopedia's own picture of it, then free picture
+// libraries), with where it is from, the same way people and characters are; made with AI only when the web has none
+async function webPhotoOfThing(subject) {
+  const s = String(subject || '').replace(/^(show me|a|an|the)\s+/gi, '').replace(/^(a|an|the)\s+/i, '').replace(/\b(real|photo|picture|image)s?\s+(of\s+)?/gi, '').replace(/\bin 3d\b/i, '').trim();
+  if (!s) return null;
+  const want = wordsOf(s).filter((w) => w.length > 2);
+  const fits = (t) => { const w = wordsOf(t); return want.length && want.every((x) => w.includes(x) || w.some((y) => y.startsWith(x.slice(0, -1)))); };
+  try { const hits = await wikiLook(s); const h = hits.find((x) => x.src && fits(x.title)) || hits.find((x) => x.src && !/^(list|index)\b/i.test(x.title)); if (h) return { src: h.src, page: h.page, from: 'the encyclopedia', title: h.title }; } catch (e) { /* next */ }
+  try { const c = (await commonsLook(s, 6)).find((p) => fits(p.title)); if (c) return { ...c, from: 'a free picture library' }; } catch (e) { /* next */ }
+  try { const o = (await openverseLook(s, 8)).find((p) => fits(p.title + ' ' + (p.tags || ''))); if (o) return { ...o, from: 'a free picture library' }; } catch (e) { /* none */ }
+  return null;
+}
 async function realPhoto(spec, asked, again = false) {
-  if (!realPhotoOk()) return;
   const label = asked || `Show me a real photo of ${spec.title}`;
   if (!again) { state.messages.push({ role: 'user', content: label }); touchChat(); save(); renderMessage('user', label); } // (v283: Try again doesn't ask a second time)
   const typing = renderTyping(); setTypingStatus(typing, 'Finding the real thing…');
+  let web = null; if (!window.CASSIE_NO_WEB_PICS) { setTypingStatus(typing, 'Looking for a real photo…'); try { web = await webPhotoOfThing(spec.photo || spec.title); } catch (e) { web = null; } }
+  if (web) {
+    typing.remove();
+    const say = `Here is a real photo of ${spec.title} from ${web.from}.`;
+    const webPics = [{ title: web.title || spec.title, src: web.src, page: web.page, from: web.from }];
+    state.messages.push({ role: 'assistant', content: `[I showed a real photo of ${spec.title} from the web]`, display: say, webPics }); save();
+    const bubble = renderMessage('assistant', say); if (bubble) addWebPictures(bubble, webPics);
+    track('feature', 'web-photo'); scrollToBottom(); return;
+  }
+  if (!realPhotoOk()) { typing.remove(); const t = `I couldn’t find a real photo of ${spec.title} on the web just now.`; state.messages.push({ role: 'assistant', content: t }); save(); renderMessage('assistant', t); return; }
+  setTypingStatus(typing, 'Finding the real thing…');
   const prompt = `A real, accurate, true to life photograph of ${spec.photo || spec.title}. Taken with a real camera on location, natural light, sharp detail, the whole subject in view. Not a model, toy, miniature, 3D render, illustration, cartoon or diagram. No text, no labels, no watermark.`;
   let src = await serverGeminiImage(prompt);
   if (!src && state.geminiKey && !geminiImageOff) { try { src = await geminiImage(prompt); } catch (e) { src = null; } }
@@ -9569,7 +9602,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=350');
+      exploreMod = await import('./explore/cell3d.js?v=351');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9629,7 +9662,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=350');
+      labsMod = await import('./labs/labs.js?v=351');
       islandRest();
     }
     labsMod.open({
@@ -11612,10 +11645,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=350').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=351').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=350', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=351', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

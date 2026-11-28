@@ -150,6 +150,7 @@
         if (!box.isConnected) return;
         box.value = before + (words ? sep + words : '');
         box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        if (words) showLine('“' + words + '”', true); // (v351: the words as they are heard, under the box too, so the student sees them caught)
       };
       let said = '', failed = null;
       try { live = listen(put); said = await live; } catch (e) { failed = e; }
@@ -164,7 +165,15 @@
       if (!box.isConnected) return;
       if (said) put(said);
       const text = box.value.trim();
-      if (said && opts.send) { opts.send(text); return; }
+      // (v351) what was heard stays in the box and under it a moment before it goes, so the student can see it was
+      // caught right (and stop it: typing or tapping the box keeps it to edit instead)
+      if (said && opts.send) {
+        showLine('Heard: “' + text + '”. Sending…', true);
+        let keep = false; const hold = () => { keep = true; hideLine(); };
+        box.addEventListener('input', hold, { once: true }); box.addEventListener('pointerdown', hold, { once: true });
+        setTimeout(() => { box.removeEventListener('input', hold); box.removeEventListener('pointerdown', hold); if (keep || !box.isConnected || box.value.trim() !== text) return; hideLine(); opts.send(text); }, 1400);
+        return;
+      }
       try { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); } catch (e) { /* not a text box */ }
     }
     btn.addEventListener('click', () => { if (live) live.stop(); else start(); });

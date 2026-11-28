@@ -488,12 +488,14 @@ const blitzLab = {
         score += (100 + fast) * Math.min(5, combo);
         last = { ok: true, it: map === 'world' ? null : ask, c: map === 'world' ? ask.c : null };
         api.check(0); if (combo >= 5) api.check(1);
+        // (v351) right: a short fact about the place (its capital, region and side of the equator), kept until the next answer
+        const row = map === 'world' && ask.c ? COUNTRIES.find((x) => x[0] === ask.c.name) : null;
+        tag(msg, row ? `✓ ${ask.name}: capital ${row[2]}, in ${row[5]}, ${row[3] >= 0 ? 'north' : 'south'} of the equator${Math.abs(row[3]) < 23.5 ? ', in the tropics' : ''}.` : `✓ ${ask.name}.`, 'good');
         setTimeout(() => running && next(), 250);
       } else {
         combo = 0; wrong++; score = Math.max(0, score - 20);
         last = { ok: false, it: map === 'world' ? null : it, c: map === 'world' && it ? it.c : null };
-        tag(msg, it ? `That’s ${it.name}.` : 'Not quite. Try again.', 'bad');
-        setTimeout(() => tag(msg, ''), 1200);
+        tag(msg, it ? `That’s ${it.name}. Try again.` : 'Not quite. Try again.', 'bad'); // (v351: it stays until the next pick)
       }
       draw(); cv.redraw();
     }

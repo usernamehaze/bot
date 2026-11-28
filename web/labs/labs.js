@@ -29,11 +29,11 @@ import { PUZZLES } from './puzzles.js';
 import { space3dLab } from './space3d.js';
 import { atlasLab } from './atlas.js';
 import { TOOLS } from './tools.js';
-import { MUSEUM } from './museum.js?v=350';
+import { MUSEUM } from './museum.js?v=351';
 import { GAMES } from './games.js';
 import { GAMES2 } from './games2.js';
 import { KIDS } from './kids.js';
-import { LEVEL_LESSONS } from './level-lessons.js?v=350';
+import { LEVEL_LESSONS } from './level-lessons.js?v=351';
 
 // two shelves: things to learn with (simulations, 3D models, the atlas) and games (the daily puzzles)
 export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['geography', 'Geography'], ['history', 'History']];
@@ -180,6 +180,12 @@ function createView() {
     const done = store.get()[lab.id] || [];
     return { n: done.filter(Boolean).length, of: (lab.tries || []).length };
   }
+  // (v351) the games by subject, each saying which levels it is for
+  const GAME_SUBJECT = { diner: 'Math', sorter: 'Math', cracker: 'Math', equation: 'Math', circuit: 'Science', mirrors: 'Science', habitats: 'Science', blitz: 'Geography', jigsaw: 'Geography', landforms: 'Geography', geography: 'Geography',
+    sequencer: 'History', dressup: 'History', economy: 'Economics', sudoku: 'Logic puzzles', nonogram: 'Logic puzzles', hashi: 'Logic puzzles', pipes: 'Logic puzzles' };
+  const GAME_ORDER = ['Math', 'Science', 'Geography', 'History', 'Economics', 'Logic puzzles'];
+  const LEVEL_WORD = { pre: 'Preschool', elem: 'Elementary', hs: 'High school', college: 'College', grad: 'College' };
+  const levelWords = (lv) => [...new Set(lv.map((x) => LEVEL_WORD[x]).filter(Boolean))].join(' · ');
   function card(lab) {
     const b = el('button', 'labs-card');
     b.type = 'button'; b.dataset.lab = lab.id;
@@ -193,7 +199,7 @@ function createView() {
         : p.of ? `<span class="labs-prog${p.n === p.of ? ' all' : ''}">${p.n}/${p.of} tried</span>` : '';
     b.innerHTML = `<span class="labs-icon">${iconSvg(lab.icon)}</span>
       <span class="labs-card-text"><b>${esc(lab.name)}</b><span>${esc(lab.blurb)}</span>
-      <span class="labs-meta"><span class="labs-subj">${NAMES[lab.subject]}</span>${tag3d}${badge}</span></span>`;
+      <span class="labs-meta"><span class="labs-subj">${shelfOf(lab) === 'games' ? esc(GAME_SUBJECT[lab.id] || NAMES[lab.subject]) : NAMES[lab.subject]}</span>${shelfOf(lab) === 'games' && lab.levels ? `<span class="labs-lvl">${esc(levelWords(lab.levels))}</span>` : ''}${tag3d}${badge}</span></span>`;
     return b;
   }
   // Labs is two shelves (Learn, Study tools); the games are their own place (the app's Games button)
@@ -236,7 +242,11 @@ function createView() {
     const list = [...EXPLORE, ...LABS].filter((l) => (q
       ? (section === 'games') === (shelfOf(l) === 'games') && (l.name + ' ' + l.blurb + ' ' + (l.words || '') + ' ' + (NAMES[l.subject] || '')).toLowerCase().includes(q)
       : section !== 'learn' ? shelfOf(l) === section : shelfOf(l) === 'learn' && (subject === 'all' || (subject === '3d' ? is3d(l) : l.subject === subject))));
-    grid.replaceChildren(...list.map(card));
+    if (section === 'games' && !q) { // (v351) Games: a heading per subject, the games under it
+      const by = new Map(); list.forEach((l) => { const k = GAME_SUBJECT[l.id] || 'More games'; if (!by.has(k)) by.set(k, []); by.get(k).push(l); });
+      const keys = [...by.keys()].sort((a2, b2) => (GAME_ORDER.indexOf(a2) + 99) % 99 - (GAME_ORDER.indexOf(b2) + 99) % 99);
+      grid.replaceChildren(...keys.flatMap((k) => { const h = el('h3', 'labs-gsub'); h.textContent = k; h.setAttribute('role', 'presentation'); return [h, ...by.get(k).map(card)]; }));
+    } else grid.replaceChildren(...list.map(card));
     const none = $('.labs-empty');
     none.hidden = list.length > 0;
     if (!none.hidden && window.CassieErrors) {

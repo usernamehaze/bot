@@ -602,6 +602,22 @@ export function mergeFollow(rawOld, reply) {
 }
 
 // ---------- the frame around a drawing: the picture, what she says, and what you can do ----------
+// (v351) is it a machine (or a thing with a machine in it)? appliances, vehicles, engines, gadgets: yes; animals, plants,
+// organs, body systems, food, nature: no
+const MACHINE_WORDS = /\b(machine|conveyor|belt|hopper|sorter|robot|printer|counter|engine|motor|gear|wheel|axle|pedal|chain|piston|crank|turbine|compressor|propell?er|rotor|blade|fan|pump|valve|circuit|battery|wire|switch|lens|shutter|sensor|chip|processor|screen|keyboard|magnetron|drum|heating element|thermostat|brake|gearbox|handlebar|wing|fuselage|landing gear|exhaust|nozzle|spring|lever|pulley|bearing|piston)s?\b/i;
+const LIVING_WORDS = /\b(heart|lung|brain|kidney|liver|stomach|intestine|blood|vein|artery|cell|nucleus|organ|muscle|bone|skin|eye|leaf|root|stem|petal|flower|seed|fruit|animal|plant|tree|fish|bird|food|meat|bread|cheese|egg|layer|tissue|nerve)s?\b/i;
+function isMachine(spec) {
+  if (spec.atlas) return false;
+  if (/^(kit:)?(car|jet|fridge|washer|microwave|bicycle|airplane|camera|appliances|toaster|blender|vacuum|aircon|fan|ricecooker|coffeemaker|kettle|iron|tv|phone|laptop|computer|train|bus|truck|boat|ship|rocket|helicopter|motorcycle|jeep|tricycle)/i.test(spec.book || '')) return true;
+  const kk = (/^kit:(.+)$/.exec(spec.book || '') || [])[1];
+  if (kk) return VEHICLES.some((v) => v.kind === kk) || APPLIANCES.some((x) => x.kind === kk) || !!APPL[kk];
+  if (/models\/(airplane|bicycle)\.glb/.test(spec.glb || '')) return true;
+  const shapes = spec.parts.flatMap((p) => p.shapes || []);
+  if (shapes.some((x) => /^(appliance|vehicle|blades)$/.test(x.t))) return true;
+  const words = spec.parts.map((p) => `${p.id} ${p.label}`).join(' ') + ' ' + (spec.title || '');
+  const m = (words.match(new RegExp(MACHINE_WORDS.source, 'gi')) || []).length, l = (words.match(new RegExp(LIVING_WORDS.source, 'gi')) || []).length;
+  return m > 0 && m >= l;
+}
 export async function render(host, rawSpec, opts = {}) {
   const spec = clean(rawSpec);
   if (!spec) return false;
@@ -649,10 +665,10 @@ export async function render(host, rawSpec, opts = {}) {
   };
   const view = spec.mode === '3d' ? await draw3d(stage, spec, { animate, setSay, hint, real: true, callout: true }) : draw2d(stage, spec, { animate, setSay, hint });
   // (v319) Machine view: the same 3D model drawn the Anatomy way (isoview.js), with no WebGL; on a phone with no 3D it is the view
-  let mv = null; const mvHost = spec.mode === '3d' ? el('div', 'ld-mv') : null;
+  let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=350'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=351'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -3408,7 +3424,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=350'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=351'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -3507,9 +3523,9 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
     const curve = new T.CatmullRomCurve3(f.pts.map((q) => new T.Vector3(q[0], q[1], q[2])));
     const L = curve.getLength(); if (!(L > 0.01)) return null;
     // (v332) in a Blender model (a real heart, the lungs) the blood and air run inside solid walls: they are drawn through them, like an X-ray
-    const xray = !!(spec.glb || spec.atlas), tube = new T.Mesh(new T.TubeGeometry(curve, 64, R * (spec.atlas ? 0.0035 : xray ? 0.009 : 0.006), 6, false), new T.MeshBasicMaterial({ color: new T.Color(f.color), transparent: true, opacity: xray ? 0.45 : 0.3, depthWrite: false, depthTest: !xray }));
+    const xray = !!(spec.glb || spec.atlas), tube = new T.Mesh(new T.TubeGeometry(curve, 64, R * (spec.atlas ? 0.0024 : xray ? 0.006 : 0.004), 6, false), new T.MeshBasicMaterial({ color: new T.Color(f.color), transparent: true, opacity: xray ? 0.45 : 0.3, depthWrite: false, depthTest: !xray }));
     tube.renderOrder = xray ? 10 : 0; flowGroup.add(tube);
-    const c0 = new T.Color(f.color), c1 = new T.Color(f.to || f.color), geo = new T.SphereGeometry(R * (spec.atlas ? 0.01 : xray ? 0.024 : 0.016), 12, 8); // (v343: the whole body is big, so its dots are smaller, like the organs' own)
+    const c0 = new T.Color(f.color), c1 = new T.Color(f.to || f.color), geo = new T.SphereGeometry(R * (spec.atlas ? 0.0068 : xray ? 0.015 : 0.011), 12, 8); // (v351: smaller still, and bright so they stay easy to see) // (v343: the whole body is big, so its dots are smaller, like the organs' own)
     const dots = Array.from({ length: f.dots }, (_, k) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: c0.clone(), transparent: true, opacity: 1, depthTest: !xray })); m.renderOrder = xray ? 11 : 0; flowGroup.add(m); return { m, u: k / f.dots }; });
     return { f, curve, L, c0, c1, dots };
   }).filter(Boolean);
@@ -4708,7 +4724,22 @@ function kit3d(T, s, mat) {
         const flat = (pts, h, y, c, rough = 0.6) => { const sh = new T.Shape(); pts.forEach(([u, v], i) => (i ? sh.lineTo(u * k, v * k) : sh.moveTo(u * k, v * k))); const gg = new T.ExtrudeGeometry(sh, { depth: h * k, bevelEnabled: true, bevelSize: Math.min(0.03, h * 0.4) * k, bevelThickness: Math.min(0.03, h * 0.4) * k, bevelSegments: 3, curveSegments: 12 }); gg.rotateX(-Math.PI / 2); return mesh(gg, M(c, rough, { clear: true }), 0, y * k, 0, P); };
         if (A.b === 'pancakes') { for (let i = 0; i < 5; i++) mesh(new T.CylinderGeometry(0.34 * k, 0.34 * k, 0.08 * k, 40), M(A.col, 0.55, { clear: true }), 0, (0.07 + i * 0.09) * k, 0, P); mesh(new T.BoxGeometry(0.12 * k, 0.05 * k, 0.12 * k), M('#f8e08a', 0.3, { clear: true }), 0, 0.52 * k, 0, P); const sy = mesh(new T.CylinderGeometry(0.3 * k, 0.3 * k, 0.012 * k, 40), glassy('#b9651a', 0.75), 0, 0.5 * k, 0, P); sy.userData.keepOpacity = 0.75; }
         if (A.b === 'egg') { flat([[-0.36, 0], [-0.3, 0.2], [0, 0.3], [0.3, 0.22], [0.38, 0], [0.25, -0.22], [-0.1, -0.28], [-0.32, -0.18]], 0.015, 0.02, A.col, 0.35); const yk = mesh(new T.SphereGeometry(0.12 * k, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), gloss('#f6a21e', 0.2), 0, 0.05 * k, 0, P); yk.scale.y = 0.55; }
-        if (A.b === 'steak') { flat([[-0.38, -0.1], [-0.3, 0.18], [0, 0.26], [0.32, 0.18], [0.38, -0.05], [0.2, -0.24], [-0.2, -0.24]], 0.06, 0.02, A.col, 0.55); }
+        if (A.b === 'steak') { // (v351) a real-looking steak: a seared crust with grill marks, a fat cap along one edge, the pink inside on its
+          // sides, a pat of butter melting on top, a rosemary sprig and cracked pepper on the plate
+          const outline = [[-0.38, -0.1], [-0.33, 0.15], [-0.12, 0.27], [0.18, 0.25], [0.36, 0.12], [0.4, -0.06], [0.24, -0.24], [-0.04, -0.27], [-0.26, -0.22]];
+          flat(outline, 0.1, 0.02, '#a8413a', 0.55); // (the pink-red inside, seen on the sides)
+          flat(outline.map(([u, v]) => [u * 0.97, v * 0.97]), 0.012, 0.15, '#4a1c0f', 0.45); // (the seared crust on top)
+          for (let g2 = -2; g2 <= 2; g2++) { const gm = mesh(new T.BoxGeometry(0.58 * k, 0.005 * k, 0.016 * k), M('#170804', 0.7), g2 * 0.11 * k, 0.178 * k, 0, P); gm.rotation.y = 0.75; gm.scale.x = 1 - Math.abs(g2) * 0.22; } // (grill marks)
+          const fat = new T.CatmullRomCurve3([[-0.3, 0.2], [-0.12, 0.27], [0.18, 0.25], [0.34, 0.14]].map(([u, v]) => new T.Vector3(u * 1.04 * k, 0.1 * k, -v * 1.06 * k)));
+          mesh(new T.TubeGeometry(fat, 24, 0.055 * k, 10, false), M('#efdcbc', 0.5, { clear: true }), 0, 0, 0, P); // (the fat cap)
+          const bb = { max: { y: 0.176 * k } };
+          const top = (bb.max.y) + 0.004 * k;
+          const bt = mesh(new T.BoxGeometry(0.11 * k, 0.04 * k, 0.09 * k), gloss('#f8e08a', 0.25), 0.04 * k, top + 0.02 * k, 0.0, P); bt.rotation.y = 0.5; // (butter)
+          const bm = mesh(new T.CylinderGeometry(0.1 * k, 0.12 * k, 0.006 * k, 24), gloss('#f3d36a', 0.15), 0.05 * k, top, 0.01 * k, P); bm.material = bm.material.clone(); bm.material.transparent = true; bm.material.opacity = 0.7; bm.userData.keepOpacity = 0.7; // (melting)
+          mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-0.4, 0.3], [-0.28, 0.34], [-0.12, 0.33]].map(([u, v]) => new T.Vector3(u * k, 0.03 * k, v * k))), 12, 0.006 * k, 6, false), M('#5d6b3a', 0.7), 0, 0, 0, P); // (rosemary)
+          for (let i = 0; i < 9; i++) leaf3(P, (-0.39 + i * 0.03) * k, 0.035 * k, (0.31 + i * 0.002) * k, 0.07 * k, i % 2 ? 0.6 : -0.6 + Math.PI, 1.45, '#4f6b3a', 0.18);
+          for (let i = 0; i < 7; i++) mesh(new T.SphereGeometry(0.011 * k, 8, 6), M('#2a241f', 0.9), (0.3 + Math.cos(i * 2.1) * 0.06) * k, 0.03 * k, (0.3 + Math.sin(i * 2.1) * 0.04) * k, P); // (cracked pepper)
+        }
         if (A.b === 'bacon') [-0.12, 0.12].forEach((z) => { const gg = new T.BoxGeometry(0.92 * k, 0.015 * k, 0.16 * k, 40, 1, 1), p = gg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) / k * 18) * 0.03 * k); gg.computeVertexNormals(); const e = mesh(gg, M('#b8453a', 0.5, { clear: true }), 0, 0.05 * k, z * k, P); paintV(e, (x, y, zz, c) => { c.set(Math.sin((zz - z) * 60) > 0.3 ? '#f3d6c4' : '#b8453a'); }); });
         if (A.b === 'sausage') [-0.1, 0.12].forEach((z, i) => { const e = mesh(new T.CapsuleGeometry(0.08 * k, 0.72 * k, 8, 16), gloss(A.col, 0.3), 0, 0.08 * k, z * k, P); e.rotation.set(0, i * 0.15, Math.PI / 2); });
         if (A.b === 'roast') { const b = mesh(lump(0.34 * k, 3, 0.05, [1, 0.75, 0.85], 2), gloss(A.col, 0.4), 0, 0.3 * k, 0, P); void b; [-1, 1].forEach((sd) => { const lg = mesh(lump(0.13 * k, 2, 0.05, [1.3, 0.8, 0.8], 2), gloss(A.col, 0.4), sd * 0.3 * k, 0.2 * k, 0.15 * k, P); lg.rotation.y = sd * 0.5; mesh(new T.SphereGeometry(0.035 * k, 10, 8), M('#f3ead8', 0.6), sd * 0.45 * k, 0.24 * k, 0.2 * k, P); }); }

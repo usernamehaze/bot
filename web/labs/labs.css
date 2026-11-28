@@ -1190,3 +1190,8 @@ html.lite .lf-ai * { animation: none !important; }
 .labs .lf { min-height: 150px; }
 .labs .lf .lf-txt small { color: var(--muted); }
 .labs .lf .lf-go { color: var(--text); }
+
+/* (v351) Games by subject: a heading across the grid; each card says its levels */
+.labs-gsub { grid-column: 1 / -1; margin: var(--sp-4, 16px) 2px 0; font-size: 1.05rem; }
+.labs-gsub:first-child { margin-top: 0; }
+.labs-lvl { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--lf-line, rgba(127,127,127,.3)); font-size: .72rem; font-weight: 600; letter-spacing: .02em; color: var(--lf-ink, inherit); }

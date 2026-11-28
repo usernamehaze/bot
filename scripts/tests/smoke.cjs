@@ -3390,7 +3390,9 @@ test('podcast mode: under a long answer (and from a file in Study tools), the co
     expect(await page.evaluate(() => HOME_EXAMPLES.some((x) => x.label === 'Podcast my notes')), 'Podcast my notes is in Study tools');
     await page.waitForFunction(() => window.CassieVoice.studio.known(), null, { timeout: 5000 });
     await ask(page, 'Explain photosynthesis for my review');
-    await page.click('#chat-log .bubble-assistant .pod-make');
+    // v351: answers no longer carry a Podcast button; the podcast opens from Study tools on the answer
+    expect(!(await page.$('#chat-log .bubble-assistant .pod-make')), `${label}: no Podcast button under the answer`);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('#chat-log .bubble-assistant')].pop(); openPodcast(b.innerText, 'Photosynthesis'); });
     await page.waitForSelector('.pod-sheet');
     const first = (await page.locator('.pod-sheet').innerText()).replace(/\s+/g, ' ');
     expect(/2,700 characters of Cassie’s voice, and you have 9,000 left this month/.test(first) && /No daily limit/.test(first), `${label}: the cost and the allowance first: ` + first);
@@ -3410,10 +3412,11 @@ test('podcast mode: under a long answer (and from a file in Study tools), the co
     for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(500); if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/podcast-${viewport.width}-${scheme}.png` }); const { bad } = await require('./ui-checks.cjs').contrastIssues(page, '.pod-sheet'); expect(!bad.length, `${label} ${scheme}: readable: ` + bad.join(' | ')); }
     await page.emulateMedia({ colorScheme: 'light' });
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('[data-p="dl"]')]);
-    expect(/podcast\.mp3$/.test(dl.suggestedFilename()), 'one MP3 to keep: ' + dl.suggestedFilename());
+    expect(/podcast\.(mp3|wav)$/.test(dl.suggestedFilename()), 'one audio file to keep, named for its real type: ' + dl.suggestedFilename());
     await page.click('.pod-x');
     // no daily or weekly rule: another one straight away (the voice it uses comes off the month)
-    await page.click('#chat-log .bubble-assistant .pod-make');
+    await page.evaluate(() => { const b = [...document.querySelectorAll('#chat-log .bubble-assistant')].pop(); openPodcast(b.innerText, 'Photosynthesis'); });
+    await page.waitForSelector('.pod-sheet');
     const again = (await page.locator('.pod-sheet').innerText()).replace(/\s+/g, ' ');
     expect(!/Your next one|Back tomorrow/.test(again) && !(await page.locator('.pod-go').isDisabled()) && await page.locator('.pod-go').innerText() === 'Make my podcast', `${label}: another one now: ` + again);
     expect(!errors.length, 'page errors: ' + errors.join('; '));
@@ -3425,7 +3428,7 @@ test('podcast mode: under a long answer (and from a file in Study tools), the co
   await page.evaluate(() => { const t = document.querySelector('.tabbar [data-tab="chat"]'); if (t && t.offsetParent) t.click(); });
   await page.waitForFunction(() => window.CassieVoice.studio.known(), null, { timeout: 5000 });
   await ask(page, 'Explain photosynthesis');
-  await page.click('#chat-log .bubble-assistant .pod-make');
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#chat-log .bubble-assistant')].pop(); openPodcast(b.innerText, 'Photosynthesis'); });
   await page.click('.pod-go');
   await page.waitForSelector('.pod-line');
   await page.click('.pod-play');
@@ -4471,7 +4474,7 @@ test('v253: "draw" asks how to show it (Draw it, 3D model, Real photo with Gemin
   await page.fill('#prompt-input', 'draw me how photosynthesis works'); await page.click('#send-btn');
   await page.waitForSelector('.ld-pop .ld-ask button', { timeout: 10000 });
   const ask = await page.evaluate(() => { const pop = document.querySelector('.ld-pop'), comp = document.getElementById('composer').getBoundingClientRect(), r = pop.getBoundingClientRect(); return { ways: [...pop.querySelectorAll('.ld-ask button')].map((x) => x.querySelector('.ld-pop-name').textContent + ': ' + x.querySelector('.ld-pop-d').textContent), dialog: pop.getAttribute('role'), above: r.bottom <= comp.top && r.top >= 0, kept: document.getElementById('prompt-input').value, inChat: !!document.querySelector('#chat-log .ld-ask'), focus: document.activeElement.dataset.show, tall: Math.min(...[...pop.querySelectorAll('.ld-ask button')].map((x) => x.getBoundingClientRect().height)) }; });
-  expect(ask.ways.map((w) => w.split(':')[0]).join() === 'Draw it,3D model,Just explain' && ask.ways.every((w) => /: \S/.test(w)) && ask.dialog === 'dialog' && ask.above && ask.kept === 'draw me how photosynthesis works' && !ask.inChat && ask.focus === 'draw' && ask.tall >= 48 && !calls.length, '1. "draw" pops up How should I show it? over the ask box (each way with a line on what it gives, no real photo without Gemini, the words kept in the ask box) before any drawing: ' + JSON.stringify([ask, calls.length]));
+  expect(ask.ways.map((w) => w.split(':')[0]).join() === 'Draw it,3D model,Real photo,Just explain' && ask.ways.every((w) => /: \S/.test(w)) && ask.dialog === 'dialog' && ask.above && ask.kept === 'draw me how photosynthesis works' && !ask.inChat && ask.focus === 'draw' && ask.tall >= 48 && !calls.length, '1. "draw" pops up How should I show it? over the ask box (each way with a line on what it gives, (v351) Real photo always, found on the web, the words kept in the ask box) before any drawing: ' + JSON.stringify([ask, calls.length]));
   // Escape closes it and keeps the words; asking again brings it back
   await page.keyboard.press('Escape');
   expect(await page.evaluate(() => !document.querySelector('.ld-pop') && document.getElementById('prompt-input').value === 'draw me how photosynthesis works'), '1. Escape closes it and keeps the question in the ask box');
@@ -4511,7 +4514,7 @@ test('v253: "draw" asks how to show it (Draw it, 3D model, Real photo with Gemin
   expect(look && ['1 = Sunlight', '2 = Leaf', '3 = Chloroplast', '7 = Glucose'].every((x) => look.all.includes(x)) && /For EACH number/.test(look.all), '4. the check lists every numbered name and asks about each one');
   // 5. small actions in one row, plus the quiet link
   const acts = await page.evaluate(() => { const a = document.querySelector('#chat-log .ld-acts'), bs = [...a.querySelectorAll('.ld-btn')].filter((x) => !x.hidden); return { names: bs.map((x) => x.textContent.trim()), tall: Math.max(...bs.map((x) => x.getBoundingClientRect().height)), h: a.getBoundingClientRect().height, row: !document.querySelector('#chat-log .bubble:has(.ld) .listen-row') }; });
-  expect(acts.names.join() === 'Draw again,Show another way,See it in 3D' && acts.tall <= 32 && acts.h <= 88 && acts.row, '5. Draw again, Show another way and See it in 3D (v315: no Listen or Quiz me under a drawing), 32px chips, no row of their own: ' + JSON.stringify(acts));
+  expect(acts.names.filter((t) => !/^(Hide|Show) labels$/.test(t)).join() === 'Draw again,Show another way,See it in 3D' && acts.tall <= 32 && acts.h <= 88 && acts.row, '5. Draw again, Show another way and See it in 3D (v315: no Listen or Quiz me under a drawing), 32px chips, no row of their own: ' + JSON.stringify(acts));
   // 6. the choice is kept for this chat: "sketch" draws straight away
   const before = calls.length;
   await page.fill('#prompt-input', 'sketch how photosynthesis works'); await page.click('#send-btn');
@@ -7421,6 +7424,9 @@ test('a Gemini key alone: chat, graph, quiz, research, file, photo and Save as P
   await page.setInputFiles('#file-input', { name: 'history.pdf', mimeType: 'application/pdf', buffer: Buffer.from(pdf, 'base64') });
   a = await ask(page, 'Make me a reviewer of this');
   expect(/Reviewer/.test(await a.textContent()), 'file failed: ' + await a.textContent());
+  // v351: no Save as row under an answer unless a file was asked for
+  expect(!(await a.locator('.bubble-tools button[data-format=pdf]').count()), 'no Save as row under a plain answer');
+  a = await ask(page, 'Make me a reviewer of this as a PDF');
   // save that answer as a PDF
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), a.locator('.bubble-tools button[data-format=pdf]').click()]);
   expect(fs.statSync(await dl.path()).size > 500, 'PDF download empty');
@@ -7436,7 +7442,7 @@ test('a Gemini key alone: chat, graph, quiz, research, file, photo and Save as P
 
 test('save an answer as Word and PDF', async (b) => {
   const { ctx, page } = await open(b, { server: false, state: { groqKey: 'gsk_test' }, fakeGroq: () => ({ text: '**Photosynthesis**\n\n- Plants use light, water and carbon dioxide.\n- They make glucose and oxygen.' }) });
-  const a = await ask(page, 'Notes on photosynthesis');
+  const a = await ask(page, 'Notes on photosynthesis as a Word file');
   for (const f of ['docx', 'pdf']) {
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), a.locator(`.bubble-tools button[data-format=${f}]`).click()]);
     const file = await dl.path();
@@ -8621,9 +8627,9 @@ test('v306 follow-up questions on a drawing, and low data: a question about the 
   // the chat: her drawing is the latest message
   await page.evaluate((H) => { const sp = { ...H, q: 'how does the heart work' }; state.messages.push({ role: 'user', content: 'draw how the heart works' }); state.messages.push({ role: 'assistant', content: '[I drew a live diagram: How the human heart works.]', display: '```cassie-draw\n' + JSON.stringify(sp) + '\n```' }); save(); renderMessage('user', 'draw how the heart works'); renderMessage('assistant', '```cassie-draw\n' + JSON.stringify(sp) + '\n```'); }, heart);
   await page.waitForSelector('#chat-log .ld .ld-labels > g');
-  const fits = await page.evaluate(() => ['what does the left ventricle do?', 'why is it red?', 'Tell me more about the Septum in How the human heart works', 'thanks!', 'what is the capital of France?', 'quiz me on this', 'draw it again', 'show it in 3D', 'draw me how the heart works', 'add the valves to it'].map((q) => liveDrawFollowFits(q)));
-  expect(fits.join() === 'true,true,true,false,false,false,false,false,false,true', 'a question about the drawing is a follow-up on it; thanks, another subject, a quiz, "draw it again", 3D and a new "draw me" are not; "add the valves to it" is: ' + fits.join());
-  await page.fill('#prompt-input', 'what does the left ventricle do?'); await page.click('#send-btn');
+  const fits = await page.evaluate(() => ['point to the left ventricle: what does it do?', 'point out why it is red', 'which part is the Septum in How the human heart works?', 'thanks!', 'what is the capital of France?', 'quiz me on this', 'draw it again', 'show it in 3D', 'draw me how the heart works', 'add the valves to it', 'what does the left ventricle do?', 'why is it red?'].map((q) => liveDrawFollowFits(q)));
+  expect(fits.join() === 'true,true,true,false,false,false,false,false,false,true,false,false', 'a question that asks to be shown on the drawing is a follow-up on it; thanks, another subject, a quiz, "draw it again", 3D, a new "draw me" and (v351) a plain question that only needs explaining are not; "add the valves to it" is: ' + fits.join());
+  await page.fill('#prompt-input', 'point to the left ventricle: what does it do?'); await page.click('#send-btn');
   await page.waitForFunction(() => document.querySelectorAll('#chat-log .ld').length === 2, null, { timeout: 15000 });
   await page.waitForTimeout(150);
   const mid = await page.evaluate(() => { const ld = [...document.querySelectorAll('#chat-log .ld')].pop(), gs = [...ld.querySelectorAll('.ld-part')]; const on = (g) => [...g.children].some((n) => getComputedStyle(n).visibility !== 'hidden'); return { n: gs.length, old: gs.slice(0, 7).every(on), oldNames: ld.querySelectorAll('.ld-labels > g[data-done]').length, state: ld.querySelector('.ld-state').textContent }; });
@@ -8633,7 +8639,7 @@ test('v306 follow-up questions on a drawing, and low data: a question about the 
   expect(end.dim.join() === 'true,true,true,false,true,true,true,true' && /pumps oxygen rich blood/.test(end.say), 'the left ventricle is picked out and her answer stays in view: ' + JSON.stringify(end));
   expect(end.names.some((t) => /^8 To the body/.test(t)) && /^\[I answered on my drawing of How the human heart works: The left ventricle pumps/.test(end.last) && /I added: To the body/.test(end.last), 'the new part is named, and the chat remembers the answer: ' + JSON.stringify(end.names) + ' ' + end.last);
   const followAsk = asks.find((a) => /asks a follow-up question about it/.test(a));
-  expect(followAsk && /what does the left ventricle do\?/.test(followAsk) && /\\"id\\":\\"lv\\"/.test(followAsk), 'she was asked with the drawing that is there and the question');
+  expect(followAsk && /point to the left ventricle: what does it do\?/.test(followAsk) && /\\"id\\":\\"lv\\"/.test(followAsk), 'she was asked with the drawing that is there and the question');
   // something else is an ordinary message
   const before = asks.length;
   await page.fill('#prompt-input', 'what is the capital of France?'); await page.click('#send-btn');
@@ -14204,6 +14210,10 @@ test('v281 Home widget Due for review: on Home by default; the decks with cards 
   for (const kind of ['phone', 'desk']) {
     const where = kind === 'desk' ? '1280x800' : '390x844';
     const { ctx, page, errors } = await xwHome(b, { kind });
+    // v351: Due for review starts Small (the top deck); Medium lists them all
+    const s0 = await xwShow(page, 'due');
+    expect(s0 && s0.shown && s0.size === 's' && /Chemistry 5 due/.test(s0.text), `${where}: Due for review starts Small, the top deck first: ` + (s0 && s0.text));
+    await page.evaluate(() => hwSize(document.querySelector('.hw-grid > .hw[data-w="due"]'), 'm')); await page.waitForTimeout(150);
     const s = await xwShow(page, 'due');
     expect(s && s.shown && /Due for review 2 decks due today/.test(s.text) && s.text.indexOf('Chemistry') < s.text.indexOf('Biology') && /Chemistry 5 due/.test(s.text) && /Biology 3 due/.test(s.text) && !/Physics/.test(s.text), `${where}: the due decks, most due first: ` + (s && s.text));
     await xwSizes(page, 'due', where);
@@ -14257,7 +14267,7 @@ test('v281 Home widget Now playing: added from Edit Home; hidden on Home while n
   expect(s && !s.shown && (await page.evaluate(() => window.__np.calls.includes('stop') && nowPlaying.cur === null)), 'Stop ends it, and the widget leaves Home');
   // the podcast player hands its own audio to Now playing, and closing its window while it plays keeps it going
   const src = fs.readFileSync(fileAt('app.js'), 'utf8');
-  expect(/audio\.addEventListener\('play', \(\) => \{ if \(nowPlaying\.cur !== np && !stopped\) nowPlaying\.set\(np\); \}\);/.test(src) && /if \(player && !player\.playing\(\)\) player\.stop\(\); w\.remove\(\);/.test(src) && /nowPlaying\.clear\(np\); return; \}/.test(src), 'the podcast registers its own audio, keeps playing when its window closes, and leaves at its end');
+  expect(/audio\.addEventListener\('play', \(\) => \{ if \(nowPlaying\.cur !== np && !stopped\) nowPlaying\.set\(np\); \}\);/.test(src) && /if \(player && player\.playing\(\) && state\.podClose !== 'stop'\)/.test(src) && /nowPlaying\.clear\(np\); return; \}/.test(src), 'the podcast registers its own audio, keeps playing when its window closes, and leaves at its end');
   expect(!errors.length, 'no script errors: ' + errors.join(' | '));
   await ctx.close();
 });
@@ -14404,6 +14414,10 @@ test('Home widgets: add, remove, resize, drag, kept after reload (computer 1280x
     const i0 = (await order(page)).indexOf('timer');
     await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(100);
     expect((await order(page)).indexOf('timer') === i0 - 1 && await said(page, /Focus timer, moved to position \d+ of \d+/), `${where}: ArrowLeft moves it one place and says where: ` + await live(page));
+    // v351: the timer starts Small, so plus first makes it bigger, then minus smaller
+    const zs = (await span(page, 'timer')).size;
+    await page.keyboard.press('Equal'); await page.waitForTimeout(100);
+    expect((await span(page, 'timer')).size !== zs, `${where}: plus makes a Small widget bigger`);
     const z0 = (await span(page, 'timer')).size;
     await page.keyboard.press('Minus'); await page.waitForTimeout(100);
     expect((await span(page, 'timer')).size !== z0 && await said(page, /Focus timer, (Small|Medium)/), `${where}: minus makes it smaller and says so`);
@@ -18477,3 +18491,23 @@ test('extension: drop a PDF, words or a photo on Cassie’s Island on any page',
   console.log(failed ? `\n${failed} failed` : '\nAll passed');
   process.exit(failed ? 1 : 0);
 })();
+
+test('v351: answers keep Listen, Copy and Flashcards only (no Save as or Podcast unless a file is asked for); a plain follow-up question is answered in words, a "show me" one on the drawing; number and play widgets start Small; the games are grouped by subject with the level on each; Machine view only on machines; Pinning Blitz keeps a wrong name up and gives a fact for a right one', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', profile: { name: 'T', role: 'student', grade: 'College', age: 19, at: 1 } } });
+  try {
+    const row = await page.evaluate(() => { const t = 'Photosynthesis is how plants make food from light. '.repeat(10); const bb = renderMessage('assistant', t); addTextDownload(bb, t, {}); return { save: !!bb.querySelector('[data-format]'), pod: !!bb.querySelector('.pod-make'), fc: !!bb.querySelector('.fc-make') }; });
+    expect(!row.save && !row.pod && row.fc, 'an answer has no Save as row or Podcast, and keeps Flashcards: ' + JSON.stringify(row));
+    const sizes = await page.evaluate(() => HW_DEFAULT.phone.filter(([id]) => ['timer', 'streak', 'tier', 'due'].includes(id)).map(([, z]) => z).join());
+    expect(sizes === 's,s,s,s', 'the timer, streak, tier and due widgets start Small on a phone: ' + sizes);
+    await page.evaluate(() => openLabs(null, { section: 'games' })); await page.waitForTimeout(1500);
+    await page.evaluate(() => { const g = [...document.querySelectorAll('button, a')].find((x) => /^\s*Games\s*$/.test(x.textContent) && x.offsetParent); g && g.click(); }); await page.waitForTimeout(1500);
+    const g = await page.evaluate(() => ({ heads: [...document.querySelectorAll('.labs-gsub')].map((x) => x.textContent), lvls: document.querySelectorAll('.labs-lvl').length }));
+    expect(['Math', 'Science', 'Geography', 'History'].every((h) => g.heads.some((x) => x.startsWith(h))) && g.lvls >= 10, 'games are grouped by subject, each with its level: ' + JSON.stringify(g));
+    const src = fs.readFileSync(fileAt('livedraw.js'), 'utf8');
+    expect(/isMachine\(\{ \.\.\.spec, book: rawSpec\.book \|\| spec\.book \}\) \? el\('div', 'ld-mv'\)/.test(src) && /if \(spec\.atlas\) return false;/.test(src), 'Machine view only on a machine, never on a body system');
+    const gm = fs.readFileSync(fileAt('labs/games.js'), 'utf8');
+    expect(/That’s \$\{it\.name\}\. Try again\./.test(gm) && /capital/.test(gm), 'Pinning Blitz: a wrong name stays, a right one gets a fact');
+    expect(fs.readFileSync(fileAt('mic.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '../../extension/mic.js'), 'utf8') && fs.readFileSync(fileAt('livedraw.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '../../extension/livedraw.js'), 'utf8'), 'the extension has the same mic and drawings');
+    expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
