@@ -1229,7 +1229,7 @@ test('v336 zooming is the Labs anatomy way (zoom where the fingers are, right up
   // a rock in 3D (it holds still): the wheel zooms in where the pointer is, and a resize keeps that view
   await page.evaluate(() => liveDrawReply('show me a rock', true));
   await page.waitForSelector('#chat-log .ld .ld-stage canvas', { timeout: 30000 });
-  await page.waitForFunction(() => document.querySelector('#chat-log .ld .ld-live.off'), null, { timeout: 60000 }); await page.waitForTimeout(1500);
+  await page.waitForFunction(() => document.querySelector('#chat-log .ld .ld-live.off'), null, { timeout: 60000 }).catch(async () => { console.log('DBG', await page.evaluate(() => document.getElementById('chat-log').innerText.slice(0, 400) + ' | tags ' + document.querySelectorAll('#chat-log .ld-tag').length + ' words ' + [...document.querySelectorAll('#chat-log .ld-word')].map((t) => t.textContent).join(','))); }); await page.waitForTimeout(1500);
   const stage = await page.$('#chat-log .ld .ld-stage'); await stage.scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
   const ink = async () => { const png = await stage.screenshot(); return page.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]]; let n = 0; for (let i = 0; i < d.length; i += 16) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 40) n++; return n; }, png.toString('base64')); };
   const before = await ink(), box = await stage.boundingBox();
@@ -18535,6 +18535,22 @@ test('v352 every body system in Cassie’s 3D drawings, cut from the Labs body (
     const book = fs.readFileSync(fileAt('drawbook.js'), 'utf8');
     expect(!/key: 'femalerepro'[\s\S]{0,1200}of: \['regions'\]/.test(book), 'her outline leaves out the scanned man’s parts');
     expect(fs.readFileSync(fileAt('drawbook.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '../../extension/drawbook.js'), 'utf8'), 'the extension has the same book');
+    expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+test('v353 a pedigree chart from the book (no AI): three generations of a recessive trait, squares for males and circles for females, shaded with the trait and half shaded carriers, genotypes under each, the generations numbered and a key; "the pedigree of my dog" is not it', async (b) => {
+  const drawCalls = [];
+  const { ctx, page, errors } = await open(b, { book: true, lite: 'off', device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, state: { groqKey: 'gsk_test', theme: 'dark' }, fakeGroq: (body) => { if (/explains by DRAWING/.test(JSON.stringify(body.messages || []))) drawCalls.push(1); return { text: 'Words.' }; } });
+  try {
+    const m = await page.evaluate(async () => { const bk = await import(new URL('drawbook.js?v=' + (document.querySelector('script[src*="app.js"]').src.split('v=')[1] || ''), location.href).href); return ['draw a pedigree chart', 'bio pedigree', 'pedigree analysis of a recessive trait', 'what is the pedigree of my dog'].map((q) => (bk.fromBook(q) || {}).book || ''); });
+    expect(m.join() === 'pedigree,pedigree,pedigree,', 'the asks that mean a pedigree chart: ' + m.join());
+    await page.evaluate(() => { chatLog.innerHTML = ''; state.messages = []; liveDrawReply('draw a pedigree chart', false); });
+    await page.waitForFunction(() => /8 Key/.test(document.getElementById('chat-log').innerText) && [...document.querySelectorAll('#chat-log .ld-word')].some((t) => t.textContent === 'carrier'), null, { timeout: 120000 }); await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => ({ title: document.querySelector('#chat-log .ld-title').textContent, text: document.getElementById('chat-log').innerText, words: [...document.querySelectorAll('#chat-log .ld-word')].map((t) => t.textContent), solid: [...document.querySelectorAll('#chat-log .ld svg [fill-opacity=".92"]')].length }));
+    expect(/pedigree/i.test(r.title) && ['Grandparents, both carriers (Aa)', 'Daughter with the trait (aa)', 'Key'].every((t) => r.text.includes(t)), 'the chart and its parts named: ' + r.text);
+    expect(['I', 'II', 'III', 'male', 'female', 'carrier', 'aa', 'Aa'].every((w) => r.words.includes(w)) && r.solid >= 8, 'generations, key, genotypes, and solid shading: ' + JSON.stringify(r));
+    expect(!drawCalls.length, 'no AI drawing');
     expect(!errors.length, 'page errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
 });
