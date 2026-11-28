@@ -20,7 +20,7 @@ const d = JSON.parse(fs.readFileSync(path.join(ROOT, 'explore/body/index.json'),
 const byId = new Map(); d.s.forEach((r, i) => { if (!byId.has(r[0])) byId.set(r[0], i); });
 const kids = d.s.map(() => []); d.s.forEach((r, i) => { if (r[3] >= 0) kids[r[3]].push(i); });
 const hasMesh = new Set(d.mesh.filter((x) => x >= 0)), all = new Set();
-for (const id of bk.atlasOrgans()) { const si = byId.get(id); if (si == null) throw new Error('not in the Labs body: ' + id); const st = [si]; while (st.length) { const i = st.pop(); if (hasMesh.has(i)) all.add(i); st.push(...kids[i]); } }
+for (const id0 of bk.atlasOrgans()) { const id = /^(uterus|cervix_of_uterus|uterine_tube_[lr]|ovary_[lr]|vagina)$/.test(id0) ? 'urinary_bladder' : id0; const si = byId.get(id); /* (v352: a girl's organs are modelled from the bladder) */ if (si == null) throw new Error('not in the Labs body: ' + id); const st = [si]; while (st.length) { const i = st.pop(); if (hasMesh.has(i)) all.add(i); st.push(...kids[i]); } }
 const body = d.chunks.filter((c) => !/fasciae/.test(c.file)).filter((c) => { for (let m = c.meshStart; m < c.meshStart + c.meshCount; m++) if (all.has(d.mesh[m])) return true; return false; }).map((c) => 'explore/body/' + c.file);
 const files = [...walk('labs'), ...walk('explore'), 'cassie-bot3d.js', ...models, 'explore/body/index.json', ...body].sort();
 // (v347) core: saved by the service worker itself on the first visit, so Learn and 3D drawings open with no internet

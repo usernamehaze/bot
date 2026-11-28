@@ -17943,7 +17943,7 @@ test('v347 offline from the first visit: Learn and 3D drawings open with no inte
 test('v346 Save for offline keeps every 3D drawing: the finished models (the heart, the lungs, the airplane...) and the Labs body files the body systems are cut from, so with no internet the heart in 3D and blood round the body in 3D still show; the list holds only the body files those systems need', async (b) => {
   const list = JSON.parse(fs.readFileSync(fileAt('offline-files.json'), 'utf8'));
   const body = list.files.filter((f) => f.startsWith('explore/body/'));
-  expect(['models/heart.glb', 'models/lungs.glb', 'models/airplane.glb', 'explore/body/index.json', 'explore/body/regions/root.glb', 'explore/body/visceral/digestive_system.glb', 'explore/body/nervous/central_nervous_system.glb', 'explore/body/cardiovascular/systemic_arteries.glb'].every((f) => list.files.includes(f)) && !body.some((f) => /muscular|skeletal|lymphoid/.test(f)), 'the models and only the body files the systems use: ' + body.join());
+  expect(['models/heart.glb', 'models/lungs.glb', 'models/airplane.glb', 'explore/body/index.json', 'explore/body/regions/root.glb', 'explore/body/visceral/digestive_system.glb', 'explore/body/nervous/central_nervous_system.glb', 'explore/body/cardiovascular/systemic_arteries.glb'].every((f) => list.files.includes(f)) && !body.some((f) => /fasciae/.test(f)) && ['skeletal/vertebral_column.glb', 'muscular/muscles_of_upper_limb.glb', 'lymphoid/root.glb'].every((f) => body.includes('explore/body/' + f)), 'the models and the body files the systems use (v352: every system now, the skeleton, muscles and lymph organs too; never the fasciae): ' + body.join());
   const ctx = await b.newContext({ ...devices['Pixel 7'] });
   try {
     await ctx.addInitScript(() => { window.CASSIE_SERVER = ''; window.CASSIE_BOOK_MS = 0; window.CASSIE_READ_SPEED = 0; });
@@ -18508,6 +18508,33 @@ test('v351: answers keep Listen, Copy and Flashcards only (no Save as or Podcast
     const gm = fs.readFileSync(fileAt('labs/games.js'), 'utf8');
     expect(/That’s \$\{it\.name\}\. Try again\./.test(gm) && /capital/.test(gm), 'Pinning Blitz: a wrong name stays, a right one gets a fact');
     expect(fs.readFileSync(fileAt('mic.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '../../extension/mic.js'), 'utf8') && fs.readFileSync(fileAt('livedraw.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '../../extension/livedraw.js'), 'utf8'), 'the extension has the same mic and drawings');
+    expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+test('v352 every body system in Cassie’s 3D drawings, cut from the Labs body (no AI): breathing, the skeleton, the muscles, the endocrine glands, the lymphatic and immune system, the male and the female reproductive systems (hers modelled to size from the bladder, with no male parts in her outline) and the skin, hair and nails; each its organs named, with See the whole body and no Machine view', async (b) => {
+  const drawCalls = [];
+  const { ctx, page, errors } = await open(b, { book: true, lite: 'off', device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, state: { groqKey: 'gsk_test', theme: 'dark' }, fakeGroq: (body) => { if (/explains by DRAWING/.test(JSON.stringify(body.messages || []))) drawCalls.push(1); return { text: 'Words.' }; } });
+  try {
+    for (const [q, title, need] of [
+      ['show me the respiratory system in 3d', /breathe/i, ['Nose', 'Windpipe (trachea)', 'Bronchi', 'Lungs', 'Diaphragm']],
+      ['show me the skeletal system in 3d', /skeletal/i, ['Skull', 'Spine', 'Rib cage', 'Pelvis (hip bones)']],
+      ['show me the muscular system in 3d', /muscular/i, ['Arm muscles', 'Hip and leg muscles', 'Abdominal muscles']],
+      ['show me the endocrine system in 3d', /endocrine/i, ['Pituitary gland', 'Thyroid and parathyroids', 'Adrenal glands', 'Pancreas']],
+      ['show me the lymphatic system in 3d', /lymphatic/i, ['Tonsils', 'Thymus', 'Spleen']],
+      ['show me the male reproductive system in 3d', /male reproductive/i, ['Testes', 'Sperm ducts']],
+      ['show me the female reproductive system in 3d', /female reproductive/i, ['Ovaries', 'Fallopian tubes', 'Uterus (womb)', 'Vagina']],
+      ['show me the integumentary system in 3d', /integumentary/i, ['Skin', 'Hair', 'Nails']],
+    ]) {
+      await page.evaluate((q) => { chatLog.innerHTML = ''; state.messages = []; liveDrawReply(q, true); }, q);
+      await page.waitForSelector('#chat-log .ld .ld-live.off', { state: 'attached', timeout: 150000 });
+      const r = await page.evaluate(() => ({ model: document.querySelector('#chat-log .ld-stage').dataset.model, title: document.querySelector('#chat-log .ld-title').textContent, tags: [...document.querySelectorAll('#chat-log .ld-tag')].map((t) => t.textContent.replace(/^\d+\s*/, '').trim()), whole: !!document.querySelector('#chat-log .ld-explore'), mv: !!document.querySelector('#chat-log .ld-mv') }));
+      expect(r.model === 'atlas' && title.test(r.title) && need.every((n) => r.tags.includes(n)) && r.whole && !r.mv, q + ': the organs from the Labs body, each named, See the whole body, no Machine view: ' + JSON.stringify(r));
+    }
+    expect(!drawCalls.length, 'no AI was asked to draw any of them');
+    const book = fs.readFileSync(fileAt('drawbook.js'), 'utf8');
+    expect(!/key: 'femalerepro'[\s\S]{0,1200}of: \['regions'\]/.test(book), 'her outline leaves out the scanned man’s parts');
+    expect(fs.readFileSync(fileAt('drawbook.js'), 'utf8') === fs.readFileSync(path.join(__dirname, '../../extension/drawbook.js'), 'utf8'), 'the extension has the same book');
     expect(!errors.length, 'page errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
 });
