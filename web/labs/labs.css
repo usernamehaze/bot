@@ -1261,3 +1261,53 @@ html.lite .lf-ai * { animation: none !important; }
 .st-steps { display: flex; flex-direction: column; gap: 8px; }
 .stl-plot { align-self: stretch; width: 100%; max-width: none; height: auto; min-height: 220px; }
 .wp-w { padding: 0 2px; margin: 0 1px; line-height: inherit; vertical-align: baseline; }
+
+/* ---------- (v359) Code lab ---------- */
+.cl { position: absolute; inset: 0; overflow: auto; padding: var(--sp-4, 16px); display: flex; flex-direction: column; gap: var(--sp-3, 12px); }
+.cl-task { padding: 10px 12px; border-radius: 14px; background: rgba(242, 193, 78, .1); border: 1px solid rgba(242, 193, 78, .4); line-height: 1.5; }
+.cl-task b:first-child { color: #ffe2a0; }
+.cl-ed { position: relative; display: flex; min-height: 170px; border-radius: 14px; background: #111115; border: 1px solid rgba(255, 255, 255, .14); overflow: hidden; }
+.cl-gut { margin: 0; padding: 10px 6px 10px 10px; min-width: 34px; text-align: right; color: rgba(255, 255, 255, .32); font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow: hidden; user-select: none; }
+.cl-code { flex: 1; min-width: 0; resize: vertical; min-height: 170px; border: 0; outline: none; background: transparent; color: #f2f2f4; padding: 10px 10px 10px 6px; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; tab-size: 4; white-space: pre; overflow: auto; }
+.cl-code:focus-visible { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .35); }
+.cl-run { display: flex; gap: 8px; flex-wrap: wrap; }
+.cl-run button, .cl-bad button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .22); background: transparent; color: #f2f2f4; font: inherit; font-weight: 700; cursor: pointer; }
+.cl-run .cl-go { background: var(--primary, #8e1b2c); border-color: var(--primary, #8e1b2c); color: var(--on-primary, #fff); }
+.cl-out { border-radius: 14px; background: #09090b; border: 1px solid rgba(255, 255, 255, .12); padding: 8px 12px; }
+.cl-lbl { margin: 0 0 4px; font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: rgba(255, 255, 255, .5); }
+.cl-pre { margin: 0; min-height: 1.6em; white-space: pre-wrap; word-break: break-word; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; color: #e8e8ec; }
+.cl-ok, .cl-bad, .cl-hint { padding: 10px 12px; border-radius: 14px; line-height: 1.5; font-size: .92rem; }
+.cl-ok { border: 1px solid rgba(90, 209, 154, .45); background: rgba(90, 209, 154, .08); } .cl-ok b { color: #7fe0a8; }
+.cl-bad { border: 1px solid rgba(255, 122, 133, .45); background: rgba(255, 122, 133, .08); } .cl-bad > b { color: #ffb3bb; font-family: ui-monospace, Menlo, monospace; font-size: .85rem; }
+.cl-bad p { margin: 6px 0 0; } .cl-q { color: #ffe2a0; } .cl-bad button { margin-top: 8px; }
+.cl-hint { border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); }
+.cl-cassie { margin: 8px 0 0; white-space: pre-wrap; }
+
+/* ---------- (v359) Learn: tabs at the top, your level as index boxes, the next level, and Simulations with level tags ---------- */
+.ln-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: var(--sp-2, 8px) 0 var(--sp-3, 12px); padding: 2px; }
+.ln-tabs::-webkit-scrollbar { display: none; }
+.ln-tabs[hidden] { display: none; }
+.ln-tabs button { flex: none; min-height: 44px; padding: 0 var(--sp-4, 16px); border-radius: 999px; border: 1px solid var(--lg-line, rgba(255,255,255,.2)); background: transparent; color: var(--text); font: inherit; font-size: .9rem; font-weight: 650; cursor: pointer; }
+.ln-tabs button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.ln-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: var(--sp-4, 16px) 2px var(--sp-2, 8px); font-size: .9rem; color: var(--muted); }
+.ln-head b { color: var(--text); }
+.ln-see { min-height: 44px; padding: 0 var(--sp-3, 12px); border-radius: 999px; border: 1px solid var(--lg-line, rgba(255,255,255,.2)); background: transparent; color: var(--text); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
+.ln-set { margin: 0 0 var(--sp-3, 12px); padding: var(--sp-3, 12px) var(--sp-4, 16px); border-radius: 16px; border: 1px dashed var(--lg-line, rgba(255,255,255,.25)); }
+.ln-set p { margin: 0 0 var(--sp-2, 8px); font-size: .88rem; }
+.lf-grid.ln-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .lf-grid.ln-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lf-grid.ln-next { grid-template-columns: 1fr; margin-top: var(--sp-3, 12px); }
+.lf-grid.ln-next .lf { border-style: dashed; }
+.ls-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 var(--sp-3, 12px); }
+.ls-chips::-webkit-scrollbar { display: none; }
+.ls-chip { flex: none; min-height: 44px; padding: 0 var(--sp-3, 12px); border-radius: 999px; border: 1px solid var(--lg-line, rgba(255,255,255,.2)); background: transparent; color: var(--text); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.ls-chip[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.ls-mine { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 var(--sp-4, 16px); margin-bottom: var(--sp-3, 12px); border-radius: 14px; border: 1px solid var(--lg-line, rgba(255,255,255,.15)); font-size: .9rem; cursor: pointer; }
+.ls-mine input { width: 22px; height: 22px; accent-color: var(--primary); }
+.ls-h { margin: var(--sp-3, 12px) 2px var(--sp-2, 8px); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.lp-lvls em.me { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.labs .lp-explore[hidden] { display: none; }
+.labs .lf-grid.ln-next .lf { min-height: 88px; aspect-ratio: auto; }
+@media (min-width: 900px) { .ls-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-3, 12px); } }
+.labs .lf-ai svg { overflow: hidden; }
+.cl-run .cl-go svg { width: 14px; height: 14px; fill: currentColor; margin-right: 6px; vertical-align: -2px; }

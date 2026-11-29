@@ -259,7 +259,7 @@ const SEQS = {
     py: (p) => `def steps(n):\n    if n == 1:\n        return 0               # reached 1: stop\n    if n % 2 == 0:\n        return 1 + steps(n // 2)\n    return 1 + steps(3 * n + 1)\n\nprint(steps(${p.c}))` },
 };
 const recursionLab = {
-  id: 'recursion', name: 'Recursion', subject: 'math', levels: ['college'], topic: 'sequences and recursion: arithmetic and geometric sequences, Fibonacci, factorials and recursive functions in Python',
+  id: 'recursion', name: 'Recursion', subject: 'computing', levels: ['college'], topic: 'sequences and recursion: arithmetic and geometric sequences, Fibonacci, factorials and recursive functions in Python',
   blurb: 'See each term of a sequence built from the one before, in math and in Python.',
   words: 'recursion sequence arithmetic geometric fibonacci factorial collatz python programming recursive function',
   icon: '<rect x="4" y="18" width="10" height="12" rx="2"/><rect x="19" y="18" width="10" height="12" rx="2"/><rect x="34" y="18" width="10" height="12" rx="2"/><path d="M14 24h5M29 24h5"/><path d="M9 14c0-6 15-6 15 0" />',

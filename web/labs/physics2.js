@@ -454,7 +454,7 @@ function drawGate(ctx, type, x, y, s, on) {
   return outX + (bubble ? 10 : 0);
 }
 const logicLab = {
-  id: 'logic', name: 'Logic gates', subject: 'physics', levels: ['college'], topic: 'logic gates (AND, OR, NOT, NAND, NOR, XOR) and truth tables',
+  id: 'logic', name: 'Logic gates', subject: 'computing', levels: ['college'], topic: 'logic gates (AND, OR, NOT, NAND, NOR, XOR) and truth tables',
   blurb: 'Flip switches into AND, OR, NOT and friends. Then solve circuit puzzles in as few moves as you can.',
   words: 'logic gates and or not nand nor xor truth table boolean circuit digital electronics computer science',
   icon: '<path d="M8 14h8M8 34h8M16 8h10a16 16 0 0 1 0 32H16z"/><path d="M42 24h-6"/>',

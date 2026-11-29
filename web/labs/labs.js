@@ -17,6 +17,7 @@ import { helper } from './helper.js';
 import { MATH } from './math.js';
 import { MATH2 } from './math2.js';
 import { STUDYMATH } from './studymath.js';
+import { COMPUTING } from './code.js';
 import { PHYSICS } from './physics.js';
 import { PHYSICS2 } from './physics2.js';
 import { PHYSICS3 } from './physics3.js';
@@ -30,14 +31,14 @@ import { PUZZLES } from './puzzles.js';
 import { space3dLab } from './space3d.js';
 import { atlasLab } from './atlas.js';
 import { TOOLS } from './tools.js';
-import { MUSEUM } from './museum.js?v=358';
+import { MUSEUM } from './museum.js?v=359';
 import { GAMES } from './games.js';
 import { GAMES2 } from './games2.js';
 import { KIDS } from './kids.js';
-import { LEVEL_LESSONS } from './level-lessons.js?v=358';
+import { LEVEL_LESSONS } from './level-lessons.js?v=359';
 
 // two shelves: things to learn with (simulations, 3D models, the atlas) and games (the daily puzzles)
-export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['geography', 'Geography'], ['history', 'History']];
+export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['computing', 'Computing'], ['geography', 'Geography'], ['history', 'History']];
 // labs without Teach me, Ask Cassie and Quiz me (in the 3D space labs they froze a real phone; the little ones' labs need no reading)
 const NO_HELPERS = new Set(['solar', 'space3d', ...KIDS.map((l) => l.id)]);
 // Levels, as the app's Lessons has them: the student's own first (app.js lessonLevel(), from the profile)
@@ -51,7 +52,7 @@ const levelNow = () => {
   const g = (typeof labLevel === 'function' && labLevel()) || '';
   return { grad: 'college', hs: 'shs' }[g] || (LAB_LEVELS[g] ? g : '');
 };
-const NAMES = { biology: 'Biology', chemistry: 'Chemistry', physics: 'Physics', space: 'Space', math: 'Math', geography: 'Geography', history: 'History', puzzles: 'Puzzle', tools: 'Study tool', games: 'Game', kids: 'For little ones' };
+const NAMES = { computing: 'Computing', biology: 'Biology', chemistry: 'Chemistry', physics: 'Physics', space: 'Space', math: 'Math', geography: 'Geography', history: 'History', puzzles: 'Puzzle', tools: 'Study tool', games: 'Game', kids: 'For little ones' };
 // the 3D explorers live in their own viewer; the shelf opens them too
 const EXPLORE = [
   { id: 'body3d', name: 'Human body 3D', subject: 'biology', levels: ['elem', 'hs'], blurb: 'Turn, zoom and pull apart the real body, 10 systems, tap any part.', explore: 'body',
@@ -59,7 +60,7 @@ const EXPLORE = [
   { id: 'cells3d', name: 'Cells 3D: animal & plant', subject: 'biology', levels: ['hs', 'college'], blurb: 'A cell cut open in 3D: pick Animal or Plant, tap an organelle to see what it does.', explore: 'cells',
     icon: '<ellipse cx="24" cy="24" rx="17" ry="14"/><circle cx="22" cy="23" r="6"/><circle cx="22" cy="23" r="2"/><path d="M33 17c2 1 3 3 2 5M12 30c2 2 5 3 7 2"/>' },
 ];
-export const LABS = [...BIOLOGY, ...CHEMISTRY, ...CHEMISTRY2, ...LIFECHEM, ...EARTHMATH, space3dLab, ...SPACE, atlasLab, ...PHYSICS, ...PHYSICS2, ...PHYSICS3, ...MATH, ...STUDYMATH, ...MATH2, ...PUZZLES, ...GAMES, ...GAMES2, ...TOOLS, ...MUSEUM, ...KIDS];
+export const LABS = [...BIOLOGY, ...CHEMISTRY, ...CHEMISTRY2, ...LIFECHEM, ...EARTHMATH, space3dLab, ...SPACE, atlasLab, ...PHYSICS, ...PHYSICS2, ...PHYSICS3, ...MATH, ...STUDYMATH, ...MATH2, ...COMPUTING, ...PUZZLES, ...GAMES, ...GAMES2, ...TOOLS, ...MUSEUM, ...KIDS];
 // three shelves: Learn (simulations), Games (daily puzzles + games), Study tools
 const shelfOf = (l) => (l.subject === 'puzzles' || l.subject === 'games' ? 'games' : l.subject === 'tools' ? 'tools' : 'learn');
 const SIMS = LABS.filter((l) => shelfOf(l) === 'learn' && l.subject !== 'kids'); // (Today's Lab and For you: the little ones' labs open from Lessons)
@@ -114,6 +115,7 @@ function createView() {
       <div class="lp" hidden>
         <header class="lp-head"><h2>Learn</h2><button type="button" class="lp-find" aria-label="Search labs" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button></header>
         <input type="search" class="lp-q" placeholder="Find a lab or a study tool" aria-label="Find a lab or a study tool" autocomplete="off" hidden>
+        <nav class="ln-tabs" aria-label="Learn"><button type="button" data-ltab="home" aria-pressed="true">For you</button><button type="button" data-ltab="sims:all" aria-pressed="false">Simulations</button><button type="button" data-ltab="subject:3d" aria-pressed="false">3D models</button><button type="button" data-ltab="tools:home" aria-pressed="false">Tools</button></nav>
         <div class="lp-home">
           <h3 class="lp-h">Today’s Labs</h3>
           <div class="lp-rec"></div>
@@ -135,6 +137,7 @@ function createView() {
       </div>
       <div class="labs-scroll">
         <div class="labs-board" hidden></div>
+        <nav class="ln-tabs ln-desk" aria-label="Learn"><button type="button" data-ltab="home" aria-pressed="true">For you</button><button type="button" data-ltab="sims:all" aria-pressed="false">Simulations</button><button type="button" data-ltab="subject:3d" aria-pressed="false">3D models</button><button type="button" data-ltab="tools:home" aria-pressed="false">Tools</button></nav>
         <div class="labs-today"></div>
         <div class="labs-foryou"></div>
         <div class="labs-sims"></div>
@@ -221,6 +224,7 @@ function createView() {
     // a computer's Learn: Today's Labs, Your level, Explore other levels, Explore simulations, Explore study tools;
     // a folder opened: its folders, lessons or labs, with a way back one step; searching (or the games): the cards
     const home = !q && section === 'learn', top = deskTop();
+    $('.ln-desk').hidden = section !== 'learn' || !!q; ltabSync(deskPath[0] || 'home');
     const fy = $('.labs-foryou'), sims = $('.labs-sims'), tf = $('.labs-toolsf');
     fy.hidden = !home; sims.hidden = tf.hidden = !home || !!top; grid.hidden = home && !top;
     if (home && top) {
@@ -233,11 +237,9 @@ function createView() {
       return;
     }
     if (home) {
-      fy.replaceChildren(folders(true)); // (Your level, then Explore other levels and Explore labs, each its own dropdown)
-      sims.dataset.explore = tf.dataset.explore = 'labs'; sims.id = 'lx-labs-d'; tf.id = 'lx-labs-dt'; applyExplore();
-      sims.innerHTML = '<h3 class="lf-h">Explore simulations</h3>'; sims.appendChild(visualFolder());
-      tf.innerHTML = '<h3 class="lf-h">Explore study tools</h3>'; tf.appendChild(toolFolders());
-      previews().then(() => { pv(fy); pv(sims); pv(tf); });
+      fy.replaceChildren(folders(true)); // (v359: Your level's index boxes and the next level; the tabs hold the rest)
+      sims.hidden = tf.hidden = true;
+      previews().then(() => { pv(fy); });
     }
     // searching looks on Labs' two shelves (or, in Games, at the games)
     const list = [...EXPLORE, ...LABS].filter((l) => (q
@@ -296,6 +298,7 @@ function createView() {
   // a list: the Learn labs and 3D views, the study tools, or one filter's labs; a folder of folders
   // (a level, Visual Labs) or a level's lessons
   function lpShow(kind, found) {
+    ltabSync(lpPath[0] || kind);
     const inner = innerFolders(kind) || (kind.startsWith('lessons:') ? lessonsBox(kind.slice(8)) : null);
     if (inner) {
       lpList.querySelector('h3').textContent = groupName(kind);
@@ -318,11 +321,12 @@ function createView() {
     lpList.scrollTop = 0; shelf.scrollTop = 0;
     pv(lpList);
   }
+  const myWords = () => new Set(((levelNow() && LAB_LEVELS[levelNow()]) || []).map((x) => LEVEL_WORD[x]));
   function lpRow(l) {
     const b = el('button', 'lp-row'); b.type = 'button'; b.dataset.lab = l.id; b.setAttribute('role', 'listitem');
     const pid = l.id === 'cells3d' ? 'cells3d' : l.id;
     b.innerHTML = `<span class="lp-thumb">${previewIds.has(pid) ? `<canvas class="lp-pv" data-pv="${pid}" aria-hidden="true"></canvas>` : iconSvg(l.icon)}</span>
-      <span class="lp-row-text"><b>${esc(l.name)}</b><small>${esc(NAMES[l.subject] || '')}${is3d(l) ? ' · 3D' : ''}</small>${l.levels && l.levels.length ? `<span class="lp-lvls">${levelWords(l.levels).split(' · ').map((w) => `<em>${esc(w)}</em>`).join('')}</span>` : ''}</span><i aria-hidden="true">›</i>`;
+      <span class="lp-row-text"><b>${esc(l.name)}</b><small>${esc(NAMES[l.subject] || '')}${is3d(l) ? ' · 3D' : ''}${(() => { const tp = progress(l); return tp.of && tp.n ? ` · ${tp.n}/${tp.of} tried` : ''; })()}</small>${l.levels && l.levels.length ? `<span class="lp-lvls">${levelWords(l.levels).split(' · ').map((w) => `<em${myWords().has(w) ? ' class="me"' : ''}>${esc(w)}</em>`).join('')}</span>` : ''}</span><i aria-hidden="true">›</i>`;
     return b;
   }
   // Levels: a glass folder for each level, the student's own first (dark, bigger, "Your level"); tap one
@@ -331,7 +335,7 @@ function createView() {
   const levelLessons = (k) => (LEVEL_LESSONS && LEVEL_LESSONS[k]) || [];
   const still = () => document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   // the folders below the Levels: Visual Labs by subject, Study Tools by what they are for
-  const SUBJECT_FOLDERS = [['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Earth and Space'], ['math', 'Math'], ['geography', 'Geography'], ['history', 'History']];
+  const SUBJECT_FOLDERS = [['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Earth and Space'], ['math', 'Math'], ['computing', 'Computing'], ['geography', 'Geography'], ['history', 'History'], ['kids', 'Little ones']];
   const TOOL_FOLDERS = [['notes', 'Notes', ['cornell']], ['cards', 'Flashcards and words', ['cardmatrix', 'vocab']], ['writing', 'Writing and research', ['essay', 'thesis']], ['time', 'Timelines', ['timeline']]];
   const toolLabs = () => LABS.filter((l) => shelfOf(l) === 'tools');
   function groupLabs(key) {
@@ -352,6 +356,9 @@ function createView() {
     if (kind === 'bnotes') return 'My notes and reviewers';
     if (kind === 'subjects') return 'My subjects';
     if (kind === 'visual') return 'Visual Labs';
+    if (key === 'sims:all') return 'Simulations';
+    if (key === 'tools:home') return 'Study tools';
+    if (key === 'subject:3d') return '3D models';
     const all = { level: LEVELS, subject: [...SUBJECT_FOLDERS, ['3d', '3D']], tools: [...TOOL_FOLDERS, ['all', 'Study tools']] }[kind] || [];
     return (all.find((x) => x[0] === k) || [])[1] || '';
   }
@@ -372,11 +379,12 @@ function createView() {
     pen: '<g class="ai-scribble"><path d="M4 20l4-1 11-11-3-3L5 16z"/></g>',
     time: '<path d="M3 12h18"/><circle class="ai-d1" cx="6" cy="12" r="1.8" fill="currentColor"/><circle class="ai-d2" cx="12" cy="12" r="1.8" fill="currentColor"/><circle class="ai-d3" cx="18" cy="12" r="1.8" fill="currentColor"/>',
     folder: '<g class="ai-bob"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></g>',
+    code: '<g class="ai-bob"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></g>',
     flask: '<path d="M9 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3L15 9V3M8 3h8"/><circle class="ai-bubble" cx="11" cy="17" r="1.2" fill="currentColor"/><circle class="ai-bubble ai-b2" cx="14" cy="18" r="1" fill="currentColor"/>',
   };
-  const AI_FOR = { 'subject:biology': 'heart', 'subject:chemistry': 'atom', 'subject:physics': 'wave', 'subject:space': 'globe', 'subject:math': 'sum', 'subject:geography': 'map', 'subject:history': 'book', 'subject:3d': 'cube',
+  const AI_FOR = { 'sims:all': 'wave', 'tools:home': 'cards', 'subject:computing': 'code', 'subject:biology': 'heart', 'subject:chemistry': 'atom', 'subject:physics': 'wave', 'subject:space': 'globe', 'subject:math': 'sum', 'subject:geography': 'map', 'subject:history': 'book', 'subject:3d': 'cube',
     'tools:notes': 'note', 'tools:cards': 'cards', 'tools:writing': 'pen', 'tools:time': 'time', 'tools:all': 'cards', 'visual:all': 'wave', 'subjects:home': 'folder', 'level:board': 'cap', 'lessons:board': 'book', 'levelsims:board': 'flask' };
-  const aiIcon = (key) => { const k = AI_FOR[key] || (key.startsWith('level:') ? 'cap' : key.startsWith('tools:') ? 'cards' : key.startsWith('bexam') || key.startsWith('bsim') ? 'book' : 'flask');
+  const aiIcon = (key) => { const k = AI_FOR[key] || (key.startsWith('lessons:') ? 'book' : key.startsWith('level:') ? 'cap' : key.startsWith('tools:') ? 'cards' : key.startsWith('bexam') || key.startsWith('bsim') ? 'book' : 'flask');
     return `<i class="lf-ai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${AI[k]}</svg></i>`; };
   // a row of glass folders: [{ key, name, own }], each with up to 3 of its labs as papers
   function folderGrid(groups, cls = '') {
@@ -401,17 +409,41 @@ function createView() {
   }
   // (v268) the levels in two parts: Your level (the student's own, one big folder) and Explore other levels
   // (the rest, the normal size), with a line on how they work. No level set: every level is under Explore.
+  // (v359) For you: only the student's level (from the first questions), as index boxes: Lessons, My subjects, every
+  // simulation and every 3D model (each tagged with its levels), then a box for the level after theirs
+  const NEXT_LEVEL = { pre: 'elem', elem: 'jhs', jhs: 'shs', shs: 'college', college: 'board' };
+  const levelName = (k) => (LEVELS.find((x) => x[0] === k) || [])[1] || '';
+  const allSims = () => [...EXPLORE, ...LABS.filter((l) => shelfOf(l) === 'learn')]; // (v359: every lab, the little ones’ too)
   function folders(desk) {
-    const mine = levelNow(), own = LEVELS.filter(([k]) => k === mine), others = LEVELS.filter(([k]) => k !== mine);
-    const spec = ([k, name]) => ({ key: 'level:' + k, name, own: k === mine, ...(k === 'board' ? { sub: 'Lessons and simulations' } : {}) });
-    const head = (t) => { const h = el('h3', desk ? 'lf-h' : 'lp-h'); h.textContent = t; return h; };
-    const box = el('div', 'lf-box');
-    if (own.length) box.append(head('Your level'), folderGrid(own.map(spec), 'lf-levels lf-yourlevel'));
-    const hint = el('p', 'lf-hint'); hint.textContent = desk ? 'Click a card to open' : 'Tap a card to open';
-    const more = el('div', 'lx-part'); more.dataset.explore = 'levels'; more.id = desk ? 'lx-levels-d' : 'lx-levels';
-    more.append(head('Explore other levels'), folderGrid(others.map(spec), 'lf-levels lf-otherlevels'), hint);
-    // (the labs open just under their button: the simulations and study tools come right after this box)
-    box.append(exploreButton('levels', desk), more, exploreButton('labs', desk));
+    const k = levelNow(), box = el('div', 'lf-box ln-home');
+    const head = el('div', 'ln-head');
+    head.innerHTML = `<span>Your level · <b>${esc(levelName(k) || 'not set yet')}</b></span><button type="button" class="ln-see" data-ltab="sims:all">See all</button>`;
+    box.appendChild(head);
+    if (!k) { const p = el('div', 'ln-set'); p.innerHTML = '<p>Tell Cassie your grade or course and Learn shows your level.</p><button type="button" class="btn btn-sm" data-ln-setlevel>Set my level</button>'; box.appendChild(p); }
+    const ls = levelLessons(k), nf = subjectsCount(), n = allSims().length, n3 = allSims().filter(is3d).length, g = [];
+    if (k === 'board') g.push({ key: 'lessons:board', name: 'Lessons', sub: 'A reviewer for every topic' }, { key: 'levelsims:board', name: 'Mock exams', sub: 'A mock exam for each' });
+    else if (k) g.push({ key: 'lessons:' + k, name: 'Lessons', sub: ls.length ? `${ls.length} ${ls.length === 1 ? 'lesson' : 'lessons'}` : 'Coming soon' });
+    g.push({ key: 'subjects:home', name: 'My subjects', sub: nf ? `${nf} ${nf === 1 ? 'file' : 'files'}` : 'Your files' },
+      { key: 'sims:all', name: 'Simulations', sub: `All ${n} labs` }, { key: 'subject:3d', name: '3D models', sub: `All ${n3} models` });
+    box.appendChild(folderGrid(g, 'ln-grid'));
+    const nx = NEXT_LEVEL[k];
+    if (nx) box.appendChild(folderGrid([{ key: 'level:' + nx, name: levelName(nx), sub: 'Next level' }], 'ln-next'));
+    return box;
+  }
+  // (v359) Simulations: every lab of every level, each tagged with its levels; the student's level first, then the rest.
+  // A chip per subject, and a switch to see only their level (off at first: nothing is hidden)
+  let simsSub = 'all', simsMine = false;
+  function simsView() {
+    const k = levelNow(), my = (k && LAB_LEVELS[k]) || [], all = allSims(), box = el('div', 'ls');
+    const subs = SUBJECT_FOLDERS.filter(([x]) => all.some((l) => l.subject === x));
+    const chips = el('div', 'ls-chips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Subjects');
+    chips.innerHTML = [['all', `All ${all.length}`], ...subs].map(([x, name]) => `<button type="button" class="ls-chip" data-simsub="${x}" aria-pressed="${x === simsSub}">${esc(name)}</button>`).join('');
+    box.appendChild(chips);
+    if (my.length) { const t = el('label', 'ls-mine'); t.innerHTML = `<span>Only my level (${esc(levelName(k))})</span><input type="checkbox" role="switch" data-simmine${simsMine ? ' checked' : ''}>`; box.appendChild(t); }
+    const list = all.filter((l) => simsSub === 'all' || l.subject === simsSub);
+    const mine = list.filter((l) => (l.levels || []).some((x) => my.includes(x))), rest = list.filter((l) => !mine.includes(l));
+    const part = (title, labs) => { if (!labs.length) return; const h = el('p', 'ls-h'); h.textContent = `${title} · ${labs.length}`; const w = el('div', 'ls-rows'); w.setAttribute('role', 'list'); labs.forEach((l) => w.appendChild(lpRow(l))); box.append(h, w); };
+    if (my.length) { part(`For ${levelName(k)}`, mine); if (!simsMine) part('Other levels', rest); } else part('All simulations', list);
     return box;
   }
   // (v269) two dropdowns under Your level: Explore other levels (the other level folders) and Explore labs
@@ -452,6 +484,8 @@ function createView() {
   function innerFolders(key) {
     const [kind, k] = key.split(':');
     if (kind === 'visual') return simFolders();
+    if (kind === 'sims') return simsView();
+    if (key === 'tools:home') return toolFolders();
     if (key === 'level:board') return folderGrid([{ key: 'lessons:board', name: 'Lessons', sub: 'A reviewer for every topic' }, { key: 'levelsims:board', name: 'Mock exams', sub: 'A mock exam for each' }], 'lf-inlevel');
     if (key === 'lessons:board') return boardExams('bexam');
     if (key === 'levelsims:board') return boardExams('bsim');
@@ -462,7 +496,8 @@ function createView() {
     // (v356) a level holds its lessons (and the student's own files); the simulations live in Explore labs, each one
     // marked with the levels it is for, so they are not listed again inside every level
     return folderGrid([{ key: 'lessons:' + k, name: 'Lessons', sub: ls.length ? `${ls.length} ${ls.length === 1 ? 'lesson' : 'lessons'}` : 'Coming soon' },
-      { key: 'subjects:home', name: 'My subjects', sub: nf ? `${nf} ${nf === 1 ? 'file' : 'files'}` : 'Add your files' }], 'lf-inlevel');
+      { key: 'subjects:home', name: 'My subjects', sub: nf ? `${nf} ${nf === 1 ? 'file' : 'files'}` : 'Add your files' },
+      ...(NEXT_LEVEL[k] ? [{ key: 'level:' + NEXT_LEVEL[k], name: levelName(NEXT_LEVEL[k]), sub: 'Next level' }] : [])], 'lf-inlevel');
   }
   // a level's lessons (labs/level-lessons.js), or a calm "coming soon"
   function lessonsBox(k) {
@@ -577,9 +612,7 @@ function createView() {
     const box = $('.lp-foryou');
     box.dataset.level = levelNow() || 'none';
     box.replaceChildren(folders(false));
-    $('.lp-sims').replaceChildren(visualFolder());
-    $('.lp-toolsf').replaceChildren(toolFolders());
-    applyExplore();
+    $('.lp-explore').hidden = true;
   }
   // a folder's papers fan out, then its level opens (Reduce Motion or Lite mode: at once)
   // (Reduce Motion or Lite mode: the gentle version in labs.css, and a shorter wait)
@@ -597,7 +630,8 @@ function createView() {
   root.addEventListener('pointercancel', () => root.querySelectorAll('.lf-lean').forEach((f) => lean(f, false)));
   root.addEventListener('focusin', (e) => lean(e.target.closest('.lf'), true));
   root.addEventListener('focusout', (e) => lean(e.target.closest('.lf'), false));
-  function lpHomeView() { lpPath = []; lpList.hidden = true; lpHome.hidden = false; lp.dataset.view = 'home'; lpChip('all'); lpRec(); lpForYou(); pv(lpHome); previews().then(() => { if (lp.dataset.view === 'home') { lpForYou(); pv(lpHome); } }); } // (again once the previews are known)
+  const ltabSync = (key) => root.querySelectorAll('.ln-tabs [data-ltab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ltab === (/^(sims:all|subject:3d|tools:home)$/.test(key) ? key : 'home'))));
+  function lpHomeView() { ltabSync('home'); lpPath = []; lpList.hidden = true; lpHome.hidden = false; lp.dataset.view = 'home'; lpChip('all'); lpRec(); lpForYou(); pv(lpHome); previews().then(() => { if (lp.dataset.view === 'home') { lpForYou(); pv(lpHome); } }); } // (again once the previews are known)
   // the level changed (Edit profile): For you and Today's Lab follow at once
   function levelChanged() { if (lp.dataset.view === 'home') lpHomeView(); if (!root.hidden && !phoneOn()) { deskPath = []; renderShelf(); } }
   function lpChip(id) { lp.querySelectorAll('[data-lp]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lp === id))); }
@@ -915,9 +949,20 @@ function createView() {
     if (opts.onQuiz) opts.onQuiz(topic);
   });
   $('.lab-back').addEventListener('click', backToShelf);
+  root.addEventListener('change', (e) => { if (!e.target.matches('[data-simmine]')) return; simsMine = e.target.checked; if (phoneOn()) lpShow(lp.dataset.view); else renderShelf(); });
   $('.labs-x').addEventListener('click', () => close());
   window.cassieThemeButtons?.(); // (the sun and moon button: app.js draws it and flips light and dark)
   root.addEventListener('click', (e) => {
+    const lt = e.target.closest('[data-ltab]');
+    if (lt && shelf.contains(lt)) {
+      const key = lt.dataset.ltab;
+      if (phoneOn()) { if (key === 'home') lpHomeView(); else { lpPath = [key]; previews().then(() => lpShow(key)); } }
+      else { deskPath = key === 'home' ? [] : [key]; renderShelf(); $('.labs-scroll').scrollTop = 0; }
+      return;
+    }
+    const ss = e.target.closest('[data-simsub]');
+    if (ss && shelf.contains(ss)) { simsSub = ss.dataset.simsub; if (phoneOn()) lpShow(lp.dataset.view); else renderShelf(); return; }
+    if (e.target.closest('[data-ln-setlevel]')) { close(); if (typeof openProfile === 'function') openProfile(false); return; }
     const c = e.target.closest('[data-lab]');
     // the card says "Opening…" at once; the lab is built once that has been drawn (a big lab takes a moment)
     if (c && shelf.contains(c) && !c.classList.contains('opening')) {

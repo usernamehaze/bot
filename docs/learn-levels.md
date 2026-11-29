@@ -56,7 +56,7 @@ Sources:
 | Function lab | math | High school, College | Grade 9 and 10 Math, functions and graphs (MATATAG); SHS Basic Calculus (STEM); college math |
 | Money grows | math | High school, College | Grade 10 Math, compound interest (MATATAG); SHS General Mathematics and ABM; college Mathematics in the Modern World |
 | Picture proofs | math | High school, LET and after graduation | Grade 8 and 9 Math, geometry and proofs (MATATAG); LET General Education, plane geometry |
-| Recursion | math | College | College discrete mathematics and computing |
+| Recursion | computing | College | College discrete mathematics and computing |
 | Tower of Hanoi | math | College | College discrete mathematics and computing (recursion) |
 | Unit circle and sine waves | math | High school, College | SHS Pre-Calculus (STEM), circular functions and the unit circle; Grade 9 Mathematics, trigonometric ratios (DepEd K to 12); college trigonometry |
 | Unit converter | math | Grade school | Grade 3 to 6 Math, Measurement and Geometry (MATATAG) |
@@ -67,7 +67,7 @@ Sources:
 | Electromagnetic induction | physics | High school, College | Grade 10 Science, electromagnetism (DepEd K to 12); SHS General Physics 2 (STEM), Faraday's and Lenz's laws; college physics [uncertain: the MATATAG grade] |
 | Launch lab | physics | High school, College | Junior High Force, Motion and Energy; SHS General Physics 1 (STEM); college physics [uncertain: grade within JHS] |
 | Lenses and mirrors | physics | High school, College | Junior High Science, lenses and mirrors; SHS General Physics 2; college physics [uncertain: exact grade] |
-| Logic gates | physics | College | College computing and engineering, digital logic |
+| Logic gates | computing | College | College computing and engineering, digital logic |
 | Magnetic field | physics | Grade school, High school | Grade 4 Science, Quarter 3: magnets (MATATAG); Grade 10 Science, electromagnetism |
 | Pendulum | physics | High school, College | SHS General Physics 1, periodic motion (STEM); college physics |
 | Push and pull | physics | Grade school, High school | Grade 3 to 4 Science, force and motion: pushes, pulls and friction (MATATAG) [uncertain: exact grade]; Grade 8 Science, Newton's laws of motion (DepEd K to 12) |
@@ -91,3 +91,7 @@ Sources:
 | Smart Flashcard Matrix | tools | College, LET and after graduation | College reviewing; board exam and LET review |
 | Timeline Builder | tools | High school, College | Junior High Araling Panlipunan; college Readings in Philippine History (CHED GE) |
 | Vocabulary Flash-Chain | tools | Grade school, High school | Grade school and Junior High English and Filipino, vocabulary |
+| Stoichiometry lab | chemistry | High school, College | Grade 9 and 10 Science, the mole concept and chemical reactions (MATATAG); SHS General Chemistry 1, stoichiometry and limiting reactants (STEM); college chemistry |
+| Word problem lab | math | Grade school, High school | Grade 4 to 6 Math, solving routine and non-routine word problems (MATATAG); Grade 7 and 8 Math, linear equations from word problems |
+| Statistics lab | math | High school, College | Grade 7 and 10 Math, statistics: mean, median, mode and spread (MATATAG); SHS Statistics and Probability; CHED Mathematics in the Modern World, data management |
+| Code lab: Python | computing | High school, College | SHS ICT and TVL Programming (Java, Python and other languages); college introductory programming (CS, IT and engineering) [uncertain: programming is an elective strand in SHS] |
