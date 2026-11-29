@@ -4749,3 +4749,5 @@ details.of-set[open] > summary { margin-bottom: var(--sp-2, 8px); }
 .ms-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); margin-top: var(--sp-3, 12px); }
 .ms-btn { min-height: 40px; padding: 0 var(--sp-4, 16px); border-radius: 999px; border: 1px solid var(--lg-line, var(--border)); background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
 .ms-btn.ms-main { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* (v357) a glass pane that scrolls (Settings) has no light layer: it scrolled away with the content and the back panel ended part way down */
+html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { display: none; }
