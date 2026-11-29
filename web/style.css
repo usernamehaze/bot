@@ -4751,3 +4751,8 @@ details.of-set[open] > summary { margin-bottom: var(--sp-2, 8px); }
 .ms-btn.ms-main { background: var(--text); color: var(--bg); border-color: var(--text); }
 /* (v357) a glass pane that scrolls (Settings) has no light layer: it scrolled away with the content and the back panel ended part way down */
 html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { display: none; }
+/* (v358) the Settings window takes the theme colour, like the side menu and the boxes (it stayed plain grey) */
+@media (min-width: 761px) { #settings-panel > .settings-card { background: linear-gradient(var(--lg-tint), var(--lg-tint)), linear-gradient(var(--lg-tint), var(--lg-tint)), var(--lg-fill-thick); } }
+@media (min-width: 761px) {
+  #settings-panel > .settings-card > .set-nav, #settings-panel > .settings-card > .set-head, #settings-panel .appx-colors.appx-pairs { background-image: linear-gradient(var(--lg-tint), var(--lg-tint)), linear-gradient(var(--lg-tint), var(--lg-tint)); }
+}
