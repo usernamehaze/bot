@@ -25,3 +25,4 @@ promo/explainer-vo/
 promo/reel/
 promo/source/
 __pycache__/
+!web/vendor/pyodide/python_stdlib.zip

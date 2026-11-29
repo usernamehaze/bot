@@ -3,14 +3,15 @@
 import { loadPyodide } from '../vendor/pyodide/pyodide.mjs';
 
 let ready = null;
-const start = () => ready || (ready = loadPyodide({ indexURL: new URL('../vendor/pyodide/', import.meta.url).href }));
+const start = () => ready || (ready = loadPyodide({ indexURL: new URL('../vendor/pyodide/', import.meta.url).href }).catch((err) => { ready = null; throw err; })); // (a failed start is tried again next time)
 
 self.onmessage = async (e) => {
   const { id, code } = e.data || {};
   if (e.data && e.data.warm) { try { await start(); self.postMessage({ warm: true }); } catch (err) { self.postMessage({ warm: false, error: String(err && err.message || err) }); } return; }
-  let out = '';
+  let out = '', py;
+  // (v360) Python itself could not start (a file of it missing or cut off): say so, never as the student's error
+  try { py = await start(); } catch (err) { self.postMessage({ id, ok: false, startup: true, out: '', error: String(err && err.message || err) }); return; }
   try {
-    const py = await start();
     py.setStdout({ batched: (s) => { out += s + '\n'; } });
     py.setStderr({ batched: (s) => { out += s + '\n'; } });
     py.setStdin({ stdin: () => { throw new Error('input() needs a person typing: set the value in your code instead, like name = "Ana"'); } });

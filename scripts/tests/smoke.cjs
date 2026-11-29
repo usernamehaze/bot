@@ -13590,6 +13590,15 @@ test('v359 Learn follows the student’s level: Kindergarten shows Nursery and K
   }
 });
 
+test('v360 every file the site and the extension use is in git: nothing under web/ or extension/ is left out by .gitignore (v359 left out Python’s standard library, a .zip, so the Code lab said “Program terminated with exit(1)”), and the Code lab’s Python files are all there', async () => {
+  const cp = require('child_process');
+  const ignored = cp.execSync('git ls-files --others --ignored --exclude-standard web/ extension/', { cwd: ROOT }).toString().split('\n').filter(Boolean);
+  expect(!ignored.length, 'files the site needs but git leaves out: ' + ignored.join(', '));
+  const tracked = new Set(cp.execSync('git ls-files web/vendor/pyodide', { cwd: ROOT }).toString().split('\n').filter(Boolean).map((f) => f.split('/').pop()));
+  const need = ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'];
+  expect(need.every((f) => tracked.has(f)), 'Python’s files in git: missing ' + need.filter((f) => !tracked.has(f)).join(', '));
+});
+
 test('v359 Learn’s boxes say what they hold (1280x800 and 390x844): Simulations “All N labs” is every simulation, 3D models “All N models” every 3D one, Lessons its lessons; no card grid or old Explore dropdowns; the Code lab runs Python: its answer is checked, an error explained, an endless loop stopped', async (b) => {
   for (const [size, device, viewport] of [['1280x800', 'Desktop Chrome', { width: 1280, height: 800 }], ['390x844', 'iPhone 13', { width: 390, height: 844 }]]) {
     const phone = size === '390x844';

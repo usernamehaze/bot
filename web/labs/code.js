@@ -78,7 +78,8 @@ const codeLab = {
       worker.onmessage = (e) => {
         if (e.data && 'warm' in e.data) { prev(e); return; }
         if (e.data.id !== id) return;
-        clearTimeout(stop); busy = false; ready = true; worker.onmessage = prev; last = e.data;
+        clearTimeout(stop); busy = false; ready = !e.data.startup; worker.onmessage = prev; last = e.data;
+        if (e.data.startup) { pre.textContent = ''; say.innerHTML = '<div class="cl-bad"><b>Python couldn’t start.</b><p>This is not your code. Check your internet, then press Run again.</p></div>'; return; }
         pre.textContent = e.data.out || (e.data.ok ? '(nothing printed)' : '');
         if (!e.data.ok) {
           const [what, ask] = explainError(e.data.error);
