@@ -203,6 +203,9 @@ h2 { font: 600 clamp(32px, 4.4vw, 52px)/1.08 var(--sans); letter-spacing: -.025e
 .fig.in .ln { stroke-dashoffset: 0; }
 .fig.in .dot { fill-opacity: 1; }
 .fig:nth-child(2) .ln { transition-delay: .25s; } .fig:nth-child(3) .ln { transition-delay: .5s; }
+/* (v361) six tools: two rows of three, the second row with a line above it */
+.fig:nth-child(5) .ln { transition-delay: .25s; } .fig:nth-child(6) .ln { transition-delay: .5s; }
+@media (min-width: 861px) { .fig:nth-child(3n+1) { border-left: 0; padding-left: 0; } .fig:nth-child(n+4) { border-top: 1px solid var(--line); } }
 .fig h3 { margin: 0 0 var(--sp-2, 8px); font-size: 19px; letter-spacing: -.01em; }
 .fig p { margin: 0; color: var(--mute); font-size: 16px; max-width: 34ch; }
 @media (max-width: 860px) {
@@ -346,3 +349,21 @@ footer { padding: var(--sp-10, 64px) 0; border-top: 1px solid var(--line); color
 @media (pointer: fine) { :where(button:not(.kid-thing):not(.kid-btn), .tab) { min-width: var(--tap-desk, 48px); } }
 /* (the browser's own 1px by 6px button padding, on the grid: classes still set their own) */
 :where(button) { padding-block: 0; padding-inline: var(--sp-2, 8px); }
+
+/* (v361) Answers you can check, then Private by design, in one section */
+.trust-2 { margin-top: 128px; }
+/* (v361) on a phone the six tools are compact rows: a small drawing beside its words (the page stays short) */
+@media (max-width: 860px) {
+  .fig { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: var(--sp-5, 20px); align-items: start; }
+  .fig .fig-n { grid-column: 1 / -1; margin-bottom: var(--sp-3, 12px); }
+  .fig svg { grid-column: 1; grid-row: 2 / 4; max-width: 112px; margin: 0; }
+  .fig h3, .fig p { grid-column: 2; }
+}
+/* (v361) FIG 0.5: the body in layers; each sheet hides what is behind it, so together it is one body */
+.fig .sheet { fill: var(--page); stroke-opacity: .45; }
+/* (v361) a phone: a little less air between the parts, so the page stays short with six tools and Answers you can check */
+@media (max-width: 860px) {
+  .figs-head, .trust-2 { margin-top: 72px; }
+  .fig, .fig:first-child { padding: var(--sp-4, 16px) 0 var(--sp-5, 24px); }
+  .pair article { padding: var(--sp-5, 24px); }
+}

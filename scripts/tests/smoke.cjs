@@ -13590,6 +13590,19 @@ test('v359 Learn follows the student’s level: Kindergarten shows Nursery and K
   }
 });
 
+test('v361 the website says what the app has: its lab count is the app’s Simulations count, it shows the Code lab, Cassie’s drawings and real papers, and “She shows her work” sits with Private by design (one section, so the page keeps 7)', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 800 }, server: false, state: { tab: 'home', profile: { ...PROFILE, grade: 'College', age: 19 } } });
+  await page.click('#labs-btn'); await page.waitForSelector('.labs-scroll .lf[data-group="sims:all"]', { timeout: 15000 });
+  const inApp = +(await page.$eval('.labs-scroll .lf[data-group="sims:all"] .lf-txt small', (x) => x.textContent)).replace(/\D/g, '');
+  const html = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
+  const onSite = +((html.match(/(\d+) hands-on labs/) || [])[1] || 0);
+  expect(inApp > 0 && onSite === inApp, `the website says ${onSite} labs, the app has ${inApp}`);
+  expect(/<section id="trust">[\s\S]*id="check"[\s\S]*She shows her work[\s\S]*Private by design[\s\S]*<\/section>/.test(html.slice(html.indexOf('<section id="trust">'), html.indexOf('<section id="pricing">'))), 'She shows her work, then Private by design, in the trust section');
+  expect(/Programming<\/b><span>Python basics/.test(html), 'Programming in the subjects strip');
+  expect(errors.length === 0, 'page errors: ' + errors.join('; '));
+  await ctx.close();
+});
+
 test('v360 every file the site and the extension use is in git: nothing under web/ or extension/ is left out by .gitignore (v359 left out Python’s standard library, a .zip, so the Code lab said “Program terminated with exit(1)”), and the Code lab’s Python files are all there', async () => {
   const cp = require('child_process');
   const ignored = cp.execSync('git ls-files --others --ignored --exclude-standard web/ extension/', { cwd: ROOT }).toString().split('\n').filter(Boolean);
@@ -15472,7 +15485,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
   const { contrastIssues } = require('./ui-checks.cjs');
   const sw = fs.readFileSync(fileAt('sw.js'), 'utf8');
   expect(/'landing\/home\.css'/.test(sw) && /'landing\/try\.js'/.test(sw) && !/landing\/(story|desk|play)\./.test(sw), 'the offline copy has the new page’s files, not the old ones');
-  for (const [w, h, maxH] of [[390, 844, 16500], [1280, 800, 11000]]) {
+  for (const [w, h, maxH] of [[390, 844, 17000], [1280, 800, 11500]]) { // (v361: 17,000 on a phone and 11,500 on a computer, for six tools and Answers you can check)
     for (const scheme of ['light', 'dark']) {
       const ctx = watchCsp(await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, serviceWorkers: 'block', ...(w < 500 ? { isMobile: true, hasTouch: true } : {}) }));
       const page = await ctx.newPage();
@@ -15517,7 +15530,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
         await new Promise((r) => setTimeout(r, 2600));
         return { n: figs.length, labels: figs.map((f) => f.querySelector('.fig-n').textContent), titles: figs.map((f) => f.querySelector('h3').textContent), before, after: figs.map((f) => getComputedStyle(f.querySelector('.ln')).strokeDashoffset), delays: figs.map((f) => getComputedStyle(f.querySelector('.ln')).transitionDelay) };
       });
-      expect(F.n === 3 && F.labels.join() === 'FIG 0.1,FIG 0.2,FIG 0.3' && /Learn/.test(F.titles[0]) && /Flashcards/.test(F.titles[1]) && /board/i.test(F.titles[2]), `${tag}: the study tools, like Linear's figures: ` + JSON.stringify(F.titles));
+      expect(F.n === 6 && F.labels.join() === 'FIG 0.1,FIG 0.2,FIG 0.3,FIG 0.4,FIG 0.5,FIG 0.6' && /Learn/.test(F.titles[0]) && /Flashcards/.test(F.titles[1]) && /board/i.test(F.titles[2]) && /code lab/i.test(F.titles[3]) && /draws/i.test(F.titles[4]) && /papers/i.test(F.titles[5]), `${tag}: the study tools, like Linear's figures (v361: six): ` + JSON.stringify(F.titles));
       expect(F.before.every((x) => parseFloat(x) > 0) && F.after.every((x) => parseFloat(x) === 0) && new Set(F.delays).size === 3, `${tag}: each drawing draws itself in, one after another: ` + JSON.stringify(F));
       const moves = await page.evaluate(async () => {
         const out = [];
