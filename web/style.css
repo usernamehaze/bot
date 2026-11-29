@@ -4736,3 +4736,16 @@ details.of-set[open] > summary { margin-bottom: var(--sp-2, 8px); }
 .appx-colors.appx-pairs .ap-group-h { margin: var(--sp-3, 12px) 2px var(--sp-1, 4px); font-size: var(--fs-xs, .75rem); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .appx-colors.appx-pairs .ap-group-h:first-child { margin-top: var(--sp-2, 8px); }
 .appx-colors.appx-pairs .appx-pair:has(+ .ap-group-h) { border-bottom: 0; }
+/* (v356) a solved math problem: numbered steps with their reasons, the answer in a green box with its check, then what to do next */
+.bubble.ms ol { list-style: none; padding: 0; margin: var(--sp-2, 8px) 0; }
+.bubble.ms ol > li { display: flex; gap: var(--sp-3, 12px); padding: var(--sp-2, 8px) 0; border-bottom: 1px dashed var(--lg-line, var(--border)); }
+.bubble.ms ol > li:last-child { border-bottom: 0; }
+.ms-n { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--lg-line, var(--border)); display: grid; place-items: center; font-size: .78rem; font-weight: 800; }
+.ms-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ms-why { color: var(--muted); font-size: .86em; }
+.ms-ans { margin: var(--sp-3, 12px) 0 0; padding: var(--sp-3, 12px) var(--sp-4, 16px); border-radius: 14px; border: 1px solid rgba(90, 209, 154, .45); background: rgba(90, 209, 154, .1); }
+.ms-ans p { margin: 0; } .ms-ans p + p { margin-top: var(--sp-1, 4px); color: var(--muted); }
+.ms-ans strong { color: var(--text); font-weight: 800; }
+.ms-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2, 8px); margin-top: var(--sp-3, 12px); }
+.ms-btn { min-height: 40px; padding: 0 var(--sp-4, 16px); border-radius: 999px; border: 1px solid var(--lg-line, var(--border)); background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.ms-btn.ms-main { background: var(--text); color: var(--bg); border-color: var(--text); }

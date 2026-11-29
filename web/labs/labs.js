@@ -16,6 +16,7 @@ import { tutor } from './tutor.js';
 import { helper } from './helper.js';
 import { MATH } from './math.js';
 import { MATH2 } from './math2.js';
+import { STUDYMATH } from './studymath.js';
 import { PHYSICS } from './physics.js';
 import { PHYSICS2 } from './physics2.js';
 import { PHYSICS3 } from './physics3.js';
@@ -29,11 +30,11 @@ import { PUZZLES } from './puzzles.js';
 import { space3dLab } from './space3d.js';
 import { atlasLab } from './atlas.js';
 import { TOOLS } from './tools.js';
-import { MUSEUM } from './museum.js?v=355';
+import { MUSEUM } from './museum.js?v=356';
 import { GAMES } from './games.js';
 import { GAMES2 } from './games2.js';
 import { KIDS } from './kids.js';
-import { LEVEL_LESSONS } from './level-lessons.js?v=355';
+import { LEVEL_LESSONS } from './level-lessons.js?v=356';
 
 // two shelves: things to learn with (simulations, 3D models, the atlas) and games (the daily puzzles)
 export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['geography', 'Geography'], ['history', 'History']];
@@ -58,7 +59,7 @@ const EXPLORE = [
   { id: 'cells3d', name: 'Cells 3D: animal & plant', subject: 'biology', levels: ['hs', 'college'], blurb: 'A cell cut open in 3D: pick Animal or Plant, tap an organelle to see what it does.', explore: 'cells',
     icon: '<ellipse cx="24" cy="24" rx="17" ry="14"/><circle cx="22" cy="23" r="6"/><circle cx="22" cy="23" r="2"/><path d="M33 17c2 1 3 3 2 5M12 30c2 2 5 3 7 2"/>' },
 ];
-export const LABS = [...BIOLOGY, ...CHEMISTRY, ...CHEMISTRY2, ...LIFECHEM, ...EARTHMATH, space3dLab, ...SPACE, atlasLab, ...PHYSICS, ...PHYSICS2, ...PHYSICS3, ...MATH, ...MATH2, ...PUZZLES, ...GAMES, ...GAMES2, ...TOOLS, ...MUSEUM, ...KIDS];
+export const LABS = [...BIOLOGY, ...CHEMISTRY, ...CHEMISTRY2, ...LIFECHEM, ...EARTHMATH, space3dLab, ...SPACE, atlasLab, ...PHYSICS, ...PHYSICS2, ...PHYSICS3, ...MATH, ...STUDYMATH, ...MATH2, ...PUZZLES, ...GAMES, ...GAMES2, ...TOOLS, ...MUSEUM, ...KIDS];
 // three shelves: Learn (simulations), Games (daily puzzles + games), Study tools
 const shelfOf = (l) => (l.subject === 'puzzles' || l.subject === 'games' ? 'games' : l.subject === 'tools' ? 'tools' : 'learn');
 const SIMS = LABS.filter((l) => shelfOf(l) === 'learn' && l.subject !== 'kids'); // (Today's Lab and For you: the little ones' labs open from Lessons)
@@ -199,7 +200,7 @@ function createView() {
         : p.of ? `<span class="labs-prog${p.n === p.of ? ' all' : ''}">${p.n}/${p.of} tried</span>` : '';
     b.innerHTML = `<span class="labs-icon">${iconSvg(lab.icon)}</span>
       <span class="labs-card-text"><b>${esc(lab.name)}</b><span>${esc(lab.blurb)}</span>
-      <span class="labs-meta"><span class="labs-subj">${shelfOf(lab) === 'games' ? esc(GAME_SUBJECT[lab.id] || NAMES[lab.subject]) : NAMES[lab.subject]}</span>${shelfOf(lab) === 'games' && lab.levels ? `<span class="labs-lvl">${esc(levelWords(lab.levels))}</span>` : ''}${tag3d}${badge}</span></span>`;
+      <span class="labs-meta"><span class="labs-subj">${shelfOf(lab) === 'games' ? esc(GAME_SUBJECT[lab.id] || NAMES[lab.subject]) : NAMES[lab.subject]}</span>${lab.levels && lab.levels.length ? `<span class="labs-lvl">${esc(levelWords(lab.levels))}</span>` : ''}${tag3d}${badge}</span></span>`;
     return b;
   }
   // Labs is two shelves (Learn, Study tools); the games are their own place (the app's Games button)
@@ -321,7 +322,7 @@ function createView() {
     const b = el('button', 'lp-row'); b.type = 'button'; b.dataset.lab = l.id; b.setAttribute('role', 'listitem');
     const pid = l.id === 'cells3d' ? 'cells3d' : l.id;
     b.innerHTML = `<span class="lp-thumb">${previewIds.has(pid) ? `<canvas class="lp-pv" data-pv="${pid}" aria-hidden="true"></canvas>` : iconSvg(l.icon)}</span>
-      <span class="lp-row-text"><b>${esc(l.name)}</b><small>${esc(NAMES[l.subject] || '')}${is3d(l) ? ' · 3D' : ''}</small></span><i aria-hidden="true">›</i>`;
+      <span class="lp-row-text"><b>${esc(l.name)}</b><small>${esc(NAMES[l.subject] || '')}${is3d(l) ? ' · 3D' : ''}</small>${l.levels && l.levels.length ? `<span class="lp-lvls">${levelWords(l.levels).split(' · ').map((w) => `<em>${esc(w)}</em>`).join('')}</span>` : ''}</span><i aria-hidden="true">›</i>`;
     return b;
   }
   // Levels: a glass folder for each level, the student's own first (dark, bigger, "Your level"); tap one
@@ -346,7 +347,7 @@ function createView() {
     const [kind, k] = key.split(':');
     const lv = (LEVELS.find((x) => x[0] === k) || [])[1] || '';
     if (kind === 'lessons') return k === 'board' ? 'Board exam lessons' : `${lv} lessons`;
-    if (kind === 'levelsims') return k === 'board' ? 'Board exam simulations' : `${lv} simulations`;
+    if (kind === 'levelsims') return k === 'board' ? 'Board exam mock exams' : `${lv} simulations`;
     if (kind === 'bexam') return bpName(k);
     if (kind === 'bnotes') return 'My notes and reviewers';
     if (kind === 'subjects') return 'My subjects';
@@ -383,11 +384,13 @@ function createView() {
     grid.innerHTML = groups.map(({ key, name, own, sub }, gi) => {
       const labs = groupLabs(key), level = key.startsWith('level:') ? ` data-level="${key.slice(6)}"` : '';
       const papers = key === 'subjects:home' ? `<i class="lf-paper"><i class="lf-ico">${iconSvg('<path d="M6 12a2 2 0 0 1 2-2h11l4 5h13a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M24 22v9M20 26l4-4 4 4"/>')}</i><i class="lf-cap">Your files</i></i>`
+        : /^level:(?!board)/.test(key) ? levelLessons(key.slice(6)).slice(0, 3).map((x) => `<i class="lf-paper"><i class="lf-ico">${iconSvg('<path d="M10 10h12a4 4 0 0 1 4 4v24a3 3 0 0 0-3-3H10z"/><path d="M38 10H26a4 4 0 0 0-4 4v24a3 3 0 0 1 3-3h13z"/>')}</i><i class="lf-cap">${esc(x.name)} · Lesson</i></i>`).join('') // (v356: a level's papers are its lessons)
         : key === 'level:board' ? ['LET', 'CPALE', 'NCLEX-RN'].map((x) => `<i class="lf-paper"><i class="lf-ico">${iconSvg('<path d="M10 10h12a4 4 0 0 1 4 4v24a3 3 0 0 0-3-3H10z"/><path d="M38 10H26a4 4 0 0 0-4 4v24a3 3 0 0 1 3-3h13z"/>')}</i><i class="lf-cap">${x} · Board exam</i></i>`).join('') : labs.slice(0, 3).map((l) => {
         const pid = l.id === 'cells3d' ? 'cells3d' : l.id;
         return `<i class="lf-paper">${previewIds.has(pid) ? `<canvas class="lf-pv" data-pv="${pid}" aria-hidden="true"></canvas>` : `<i class="lf-ico">${iconSvg(l.icon)}</i>`}<i class="lf-cap">${esc(l.name)} · ${esc(NAMES[l.subject] || '')}</i></i>`;
       }).join('');
-      const n = sub || `${labs.length} ${labs.length === 1 ? (key.startsWith('tools:') ? 'tool' : 'lab') : (key.startsWith('tools:') ? 'tools' : 'labs')}`;
+      const nl = /^level:(?!board)/.test(key) ? levelLessons(key.slice(6)).length : -1;
+      const n = sub || (nl >= 0 ? (nl ? `${nl} ${nl === 1 ? 'lesson' : 'lessons'}` : 'Lessons coming soon') : '') || `${labs.length} ${labs.length === 1 ? (key.startsWith('tools:') ? 'tool' : 'lab') : (key.startsWith('tools:') ? 'tools' : 'labs')}`;
       return `<button type="button" class="lf${own ? ' lf-mine' : ''}" data-group="${key}" data-tone="${gi % 4 === 0 || gi % 4 === 3 ? 'a' : 'b'}"${level} role="listitem" aria-label="${esc(name)}, ${esc(n)}${own ? ', your level' : ''}">${aiIcon(key)}
         <i class="lf-tab" aria-hidden="true"></i><i class="lf-back" aria-hidden="true"></i>
         <i class="lf-papers" aria-hidden="true">${papers}</i>
@@ -449,14 +452,16 @@ function createView() {
   function innerFolders(key) {
     const [kind, k] = key.split(':');
     if (kind === 'visual') return simFolders();
-    if (key === 'level:board') return folderGrid([{ key: 'lessons:board', name: 'Lessons', sub: 'A reviewer for every topic' }, { key: 'levelsims:board', name: 'Simulations', sub: 'A mock exam for each' }], 'lf-inlevel');
+    if (key === 'level:board') return folderGrid([{ key: 'lessons:board', name: 'Lessons', sub: 'A reviewer for every topic' }, { key: 'levelsims:board', name: 'Mock exams', sub: 'A mock exam for each' }], 'lf-inlevel');
     if (key === 'lessons:board') return boardExams('bexam');
     if (key === 'levelsims:board') return boardExams('bsim');
     if (kind === 'bexam') return boardExamBox(k);
     if (kind === 'bnotes') return boardNotesBox(k);
     if (kind !== 'level') return null;
     const ls = levelLessons(k), nf = subjectsCount();
-    return folderGrid([{ key: 'lessons:' + k, name: 'Lessons', sub: ls.length ? `${ls.length} ${ls.length === 1 ? 'lesson' : 'lessons'}` : 'Coming soon' }, { key: 'levelsims:' + k, name: 'Simulations' },
+    // (v356) a level holds its lessons (and the student's own files); the simulations live in Explore labs, each one
+    // marked with the levels it is for, so they are not listed again inside every level
+    return folderGrid([{ key: 'lessons:' + k, name: 'Lessons', sub: ls.length ? `${ls.length} ${ls.length === 1 ? 'lesson' : 'lessons'}` : 'Coming soon' },
       { key: 'subjects:home', name: 'My subjects', sub: nf ? `${nf} ${nf === 1 ? 'file' : 'files'}` : 'Add your files' }], 'lf-inlevel');
   }
   // a level's lessons (labs/level-lessons.js), or a calm "coming soon"

@@ -460,4 +460,87 @@ const atomLab = {
   },
 };
 
-export const CHEMISTRY = [balanceLab, phLab, atomLab];
+
+/* ---------------- Stoichiometry (v356) ---------------- */
+// grams → moles → moles (from the balanced equation) → grams, and the limiting reactant as real molecules
+const STOICH = [['Water', 'H2 + O2 -> H2O'], ['Rust', 'Fe + O2 -> Fe2O3'], ['Burning methane', 'CH4 + O2 -> CO2 + H2O'], ['Baking soda + vinegar', 'NaHCO3 + CH3COOH -> CH3COONa + H2O + CO2']];
+const ATOM_COLOR = { H: '#ececf2', O: '#e0475a', C: '#5b5b66', N: '#6ea8ff', Fe: '#c47a3a', Na: '#a98bf0', Cl: '#5ad19a', S: '#f2c14e' };
+function molSvg(f, faded) { // a molecule as a little cluster of coloured atoms
+  const a = atoms(f), list = []; Object.keys(a).forEach((e) => { for (let i = 0; i < Math.min(a[e], 6); i++) list.push(e); });
+  const n = list.length, r = 6.5, w = Math.max(16, 7 + n * 8.5);
+  return `<svg class="st-mol${faded ? ' left' : ''}" viewBox="0 0 ${w} 16" width="${w}" height="16" aria-hidden="true">${list.map((e, i) => `<circle cx="${7.5 + i * 8.5}" cy="8" r="${r}" fill="${ATOM_COLOR[e] || '#9a9aa6'}" stroke="rgba(0,0,0,.45)" stroke-width="1"/>`).join('')}</svg>`;
+}
+const stoichLab = {
+  id: 'stoich', name: 'Stoichiometry lab', subject: 'chemistry', levels: ['hs', 'college'], topic: 'moles, mole ratios, grams to grams, and the limiting reactant',
+  blurb: 'Grams to moles to grams, step by step, and the limiting reactant shown as real molecules.',
+  words: 'stoichiometry mole moles molar mass grams limiting reactant excess theoretical yield mole ratio chemistry',
+  icon: '<circle cx="12" cy="24" r="6"/><circle cx="36" cy="24" r="6"/><path d="M19 24h10M25 20l4 4-4 4"/><path d="M8 38h32" stroke-dasharray="3 3"/>',
+  tries: ['Find how many grams of water 8 g of hydrogen makes', 'Make oxygen the limiting reactant', 'Rust: find the grams of Fe₂O₃ from 56 g of iron', 'Run a reaction with nothing left over', 'Burning methane: find the grams of CO₂ from 16 g of CH₄'],
+  hints: ['Pick Water, from H₂ 8 g, to H₂O. Grams ÷ molar mass gives moles; the equation’s numbers give the mole ratio.', 'Give it few O₂ molecules and many H₂ molecules: whatever runs out first is the limiting reactant.', 'Pick Rust, from Fe 56 g, to Fe₂O₃. 4 Fe make 2 Fe₂O₃, so the ratio is 2/4.', 'Match the equation’s ratio exactly, for water 2 H₂ for every 1 O₂.', 'Pick Burning methane, from CH₄ 16 g, to CO₂.'],
+  about: 'Chemists count atoms by the mole: 6.022 × 10²³ of them. The molar mass (grams per mole) turns grams into moles.\nThe balanced equation says how many moles react with how many: 2 H₂ + O₂ → 2 H₂O means 2 moles of hydrogen make 2 moles of water. So grams → moles (÷ molar mass) → moles of the other (× the ratio) → grams (× its molar mass).\nThe limiting reactant is the one that runs out first; it decides how much product you get (the theoretical yield).',
+  mount({ stage, panel, api }) {
+    let src = STOICH[0][1], eq = null, co = [], from = 0, to = 0, grams = 8, have = [];
+    const box = el('div', 'st');
+    stage.appendChild(box);
+    const name = (j) => eq.left.concat(eq.right)[j];
+    function load(text) {
+      src = text; eq = parseEquation(text); co = balance(eq) || eq.all.map(() => 1);
+      from = 0; to = eq.left.length; grams = text === STOICH[0][1] ? 8 : text === STOICH[1][1] ? 56 : text === STOICH[2][1] ? 16 : 10;
+      have = eq.left.map((_, j) => co[j] * 3); if (text === STOICH[0][1]) have = [6, 4];
+      fillSelects(); render();
+    }
+    function fillSelects() {
+      [selFrom, selTo].forEach((sel, k) => { sel.innerHTML = eq.left.concat(eq.right).map((f, j) => `<option value="${j}">${esc(f)}</option>`).join(''); sel.value = String(k ? to : from); });
+      gIn.value = String(grams); steppers.replaceChildren();
+      eq.left.forEach((f, j) => stepper(steppers, { label: `${f} molecules`, min: 0, max: 12, value: have[j], onChange: (v) => { have[j] = v; render(); } }));
+    }
+    function render() {
+      const eqText = eq.left.map((f, j) => `${co[j] > 1 ? co[j] + ' ' : ''}${sub2(f)}`).join(' + ') + ' → ' + eq.right.map((f, i) => `${co[i + eq.left.length] > 1 ? co[i + eq.left.length] + ' ' : ''}${sub2(f)}`).join(' + ');
+      const Mf = molarMass(eq.all[from]), Mt = molarMass(eq.all[to]);
+      const molF = grams / Mf, molT = molF * co[to] / co[from], gT = molT * Mt;
+      // the molecules: how many times the reaction can run with what you have, and what is left
+      const runs = Math.min(...eq.left.map((_, j) => Math.floor(have[j] / co[j])));
+      const limJ = eq.left.map((_, j) => j).reduce((a, j) => (have[j] / co[j] < have[a] / co[a] ? j : a), 0);
+      const left = eq.left.map((_, j) => have[j] - runs * co[j]), none = left.every((x) => x === 0) && runs > 0;
+      const react = eq.left.map((f, j) => `<div class="st-col"><small>${have[j]} ${sub2(f)}</small><div class="st-mols">${Array.from({ length: have[j] }, (_, i) => molSvg(f, i >= runs * co[j])).join('')}</div></div>`).join('');
+      const made = eq.right.map((f, i) => Array.from({ length: runs * co[i + eq.left.length] }, () => molSvg(f)).join('')).join('') + left.map((n, j) => Array.from({ length: n }, () => molSvg(eq.left[j], true)).join('')).join('');
+      box.innerHTML = `<div class="st-eq">${eqText}</div>
+        <p class="wp-lbl">How much ${sub2(name(to))} from ${num(grams)} g of ${sub2(name(from))}?</p>
+        <div class="st-road"><div class="st-node on"><b>${num(grams)} g</b><small>${sub2(name(from))}</small></div><i>→</i><div class="st-node"><b>${num(molF, 3)} mol</b><small>${sub2(name(from))}</small></div><i>→</i><div class="st-node"><b>${num(molT, 3)} mol</b><small>${sub2(name(to))}</small></div></div>
+        <div class="st-road st-conv"><span>÷ ${Mf.toFixed(2)} g/mol</span><span></span><span>× ${co[to]}/${co[from]} (from the equation)</span><span></span><span>× ${Mt.toFixed(2)} g/mol</span></div>
+        <div class="st-ans"><b>${gT.toFixed(1)} g</b> of ${sub2(name(to))}</div>
+        <p class="wp-lbl">Limiting reactant · see the molecules</p>
+        <div class="st-box"><div class="st-cols">${react}</div><p class="st-arrow">↓ react ${runs} ${runs === 1 ? 'time' : 'times'} ↓</p><div class="st-mols st-made">${made || '<small>Nothing can react: add some of each.</small>'}</div>
+          <p class="st-say">${runs ? (none ? 'Everything reacted: nothing is left over. That is the exact ratio from the equation.' : `<b>${sub2(eq.left[limJ])} runs out first</b>: it’s the limiting reactant. ${eq.right.map((f, i) => `${runs * co[i + eq.left.length]} ${sub2(f)}`).join(' and ')} made, ${left.map((n, j) => (n ? `${n} ${sub2(eq.left[j])}` : '')).filter(Boolean).join(' and ')} left over.`) : `There isn’t enough ${sub2(eq.left[limJ])} for even one reaction.`}</p></div>`;
+      st.set([['Reaction runs', String(runs)], ['Limiting reactant', runs || have.some(Boolean) ? eq.left[limJ] : '–'], ['Theoretical yield', `${gT.toFixed(1)} g ${name(to)}`]]);
+      const n = src;
+      if (n === STOICH[0][1] && from === 0 && name(to) === 'H2O' && Math.abs(grams - 8) < 1e-9) api.check(0);
+      if (runs && eq.left[limJ] === 'O2' && left.some((x) => x > 0)) api.check(1);
+      if (n === STOICH[1][1] && name(from) === 'Fe' && name(to) === 'Fe2O3' && Math.abs(grams - 56) < 1e-9) api.check(2);
+      if (none) api.check(3);
+      if (n === STOICH[2][1] && name(from) === 'CH4' && name(to) === 'CO2' && Math.abs(grams - 16) < 1e-9) api.check(4);
+    }
+    const g = group(panel, 'Reaction');
+    const chips = row(g, 'lab-chips');
+    STOICH.forEach(([t, e]) => button(chips, t, () => { load(e); chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); }, 'chip'));
+    chips.querySelector('button').setAttribute('aria-pressed', 'true');
+    const g2 = group(panel, 'Grams to grams');
+    const line1 = el('div', 'st-pick'); line1.innerHTML = '<label><span>From</span><select aria-label="From"></select></label><label><span>Grams</span><input type="number" min="0" step="any" inputmode="decimal" aria-label="Grams"></label><label><span>To</span><select aria-label="To"></select></label>';
+    g2.appendChild(line1);
+    const [selFrom, selTo] = line1.querySelectorAll('select'), gIn = line1.querySelector('input');
+    selFrom.addEventListener('change', () => { from = +selFrom.value; render(); });
+    selTo.addEventListener('change', () => { to = +selTo.value; render(); });
+    gIn.addEventListener('input', () => { const v = parseFloat(gIn.value); if (v > 0) { grams = v; render(); } });
+    const g3 = group(panel, 'Molecules you have');
+    const steppers = el('div', 'st-steps'); g3.appendChild(steppers);
+    panel.appendChild(el('p', 'lab-note', 'Molar masses use the real atomic weights, so 8 g of H₂ is 3.97 mol (H₂ is 2.016 g/mol), not exactly 4.'));
+    const st = stats(panel);
+    load(src);
+    return {
+      state: () => `stoichiometry: ${src}; ${num(grams)} g of ${name(from)} to ${name(to)}; molecules I have: ${eq.left.map((f, j) => `${have[j]} ${f}`).join(', ')}`,
+      destroy: () => box.remove(),
+    };
+  },
+};
+
+export const CHEMISTRY = [balanceLab, stoichLab, phLab, atomLab];

@@ -7,7 +7,9 @@
    Levels: pre (Nursery and Kindergarten), elem (Elementary), jhs (Junior High), shs (Senior High),
    college (College). Board and Licensure exams have their own folders (labs.js, from boardprep.js). */
 export const LEVEL_LESSONS = {
-  pre: [],
+  // (v356) the little ones' activities are their lessons (a level no longer lists simulations of its own)
+  pre: [{ name: 'Trace letters', blurb: 'A to Z with your finger', lab: 'trace-letters' }, { name: 'Trace numbers', blurb: '0 to 10 with your finger', lab: 'trace-numbers' },
+    { name: 'Count with me', blurb: 'Count things, one by one', lab: 'count' }, { name: 'Shapes and colours', blurb: 'Find the shape, name the colour', lab: 'shapes' }],
   elem: [],
   jhs: [],
   shs: [],

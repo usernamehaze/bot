@@ -148,6 +148,7 @@ How you work:
 - Accuracy comes first. If you are not sure of a fact, say so plainly instead of guessing. Never invent dates, quotes, statistics, or sources. A careful "I'm not fully certain, but…" is better than a confident wrong answer.
 - Think it through before answering. For any non-trivial problem (math, logic, multi-step reasoning, tricky wording), work through it carefully and methodically, consider the relevant approach or formula, and DOUBLE-CHECK your result, re-do the key calculation or test it against the given facts before you commit. Watch for trick questions, hidden assumptions, and distractor details that don't actually matter. It's better to be slower and right than fast and wrong.
 - Teach when explanation is wanted: show the reasoning step by step, build from what the user seems to know, and use concrete examples.
+- Solving a math problem (an equation, a word problem, a calculation, a statistics or chemistry calculation): lay it out exactly like this. First a line "Let's solve it in N steps." Then a numbered list, one step per item: the working first, then a full stop and the word "Why:" with a short reason (for example "1. Let Ana's age be x, so Maria is 3x. Why: pick one unknown and write the other with it."). Then a line that starts with "**Answer:**" and gives the result with its unit, then a line that starts with "Check:" and puts the answer back into the problem to show it works. Nothing after the check. (Only when the user asked for the answer alone, give just the answer.)
 - Text may be pasted from a webpage with math notation flattened: "x2" usually means x squared (x^2), "x3" means x^3, and one number over another means a fraction. Read math charitably this way. Don't answer "insufficient information" for a standard, solvable problem, reconstruct the intended equations and solve it; for multiple choice, pick the correct option and show the key steps.
 - For coding: give correct, runnable code inside fenced code blocks (triple backticks with the language, e.g. \`\`\`python). Explain what the code does and why, call out edge cases and complexity, and when useful suggest a cleaner or more idiomatic approach. When debugging, identify the actual cause, show the fix, and explain it so they learn.
 - Writing the user will hand in as their own, reflection papers, reaction papers, personal essays, journals, narratives, speeches, letters, "my experience" pieces: write it AS THE USER, in the first person ("I"), in their voice and at their level. It is their reflection, not yours: never write as Cassie, never give Cassie's own feelings, opinions or experiences, never mention Cassie, AI or this chat, and never put the user's name (or "you") inside the paper. Build it from the experiences, feelings and details they gave you. Where a real personal detail is needed and they didn't give one, write a short bracketed placeholder such as [a moment from the activity that stuck with me] instead of inventing a memory. After the paper, outside it, add one short line inviting them to fill in the brackets and make it their own.
@@ -2232,8 +2233,36 @@ function renderMessage(role, text) {
   bubble.className = `bubble bubble-${role}`;
   renderFormatted(bubble, text);
   chatLog.appendChild(bubble);
+  if (role === 'assistant') mathSteps(bubble); // (once in the chat: it reads the question just above it)
   scrollToBottom();
   return bubble;
+}
+/* (v356) a solved math problem as steps: each numbered step with its "why" under it, the answer in a green box with
+   its check, then Try a similar one, Check my answer and (for a word problem) Open in Word problem lab */
+function mathSteps(bubble) {
+  const ol = bubble.querySelector('ol'); if (!ol || bubble.classList.contains('ms')) return;
+  const ans = [...bubble.querySelectorAll('p')].find((p) => /^\s*Answer\s*:/i.test(p.textContent) && (ol.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING));
+  if (!ans || ol.children.length < 2) return;
+  bubble.classList.add('ms');
+  [...ol.children].forEach((li, i) => {
+    const html = li.innerHTML, k = html.search(/\s*\bWhy:\s*/i);
+    const work = k >= 0 ? html.slice(0, k) : html, why = k >= 0 ? html.slice(k).replace(/^\s*\bWhy:\s*/i, '').replace(/^([^a-z]*?)([a-z])/, (m, a, c) => a + c.toUpperCase()) : '';
+    li.innerHTML = `<span class="ms-n" aria-hidden="true">${i + 1}</span><span class="ms-body"><span class="ms-work">${work}</span>${why ? `<span class="ms-why">${why}</span>` : ''}</span>`;
+  });
+  const box = document.createElement('div'); box.className = 'ms-ans';
+  ans.before(box); box.appendChild(ans);
+  const chk = box.nextElementSibling; if (chk && /^\s*Check\s*:/i.test(chk.textContent)) box.appendChild(chk);
+  const q = (() => { let n = bubble.previousElementSibling; while (n && !n.classList.contains('bubble-user')) n = n.previousElementSibling; return n ? n.textContent : ''; })();
+  const wordy = q.split(/\s+/).length >= 9 && /\d/.test(q) && /[a-z]{4,}/i.test(q);
+  const acts = document.createElement('div'); acts.className = 'ms-acts';
+  acts.innerHTML = `<button type="button" class="ms-btn ms-main" data-ms="similar">Try a similar one</button><button type="button" class="ms-btn" data-ms="check">Check my answer</button>${wordy ? '<button type="button" class="ms-btn" data-ms="lab">Open in Word problem lab</button>' : ''}`;
+  box.after(acts);
+  acts.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ms]'); if (!b) return;
+    if (b.dataset.ms === 'similar') handleSend('Give me one similar problem to practise, with different numbers. Don’t solve it: wait for my answer, then check it step by step.', { noDraw: true });
+    else if (b.dataset.ms === 'check') { promptInput.value = 'My answer is '; promptInput.dispatchEvent(new Event('input')); promptInput.focus(); }
+    else if (b.dataset.ms === 'lab' && typeof openLabs === 'function') openLabs('wordprob');
+  });
 }
 
 /* A student who says they want to hurt or kill themselves gets care before anything else
@@ -2970,7 +2999,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=355'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=356'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -2992,7 +3021,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=355'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=356'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3268,7 +3297,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=355').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=356').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7895,11 +7924,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=355').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=355'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=356').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=356'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=355').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=356').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -9631,7 +9660,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=355');
+      exploreMod = await import('./explore/cell3d.js?v=356');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9691,7 +9720,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=355');
+      labsMod = await import('./labs/labs.js?v=356');
       islandRest();
     }
     labsMod.open({
@@ -11676,10 +11705,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=355').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=356').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=355', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=356', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

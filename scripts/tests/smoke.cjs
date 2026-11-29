@@ -162,13 +162,13 @@ async function exploreEachAlone(page, scope) {
   return bad;
 }
 // Learn is folders: open the folder a lab is in (its subject inside Visual Labs, its kind of study tool, or the
-// little ones' level's Simulations) and return the selector of its row (phone) or card (computer)
+// little ones' level's Lessons) and return the selector of its row (phone) or card (computer)
 async function openFolderOf(page, id) {
   const g = await page.evaluate(async (x) => {
     const m = await import('./labs/labs.js'), l = m.LABS.find((y) => y.id === x);
     if (!l) return x === 'body3d' || x === 'cells3d' ? ['visual:all', 'subject:biology'] : '';
     if (l.subject === 'tools') return [{ cornell: 'tools:notes', cardmatrix: 'tools:cards', vocab: 'tools:cards', essay: 'tools:writing', thesis: 'tools:writing', timeline: 'tools:time' }[x] || ''];
-    if (l.subject === 'kids') return ['level:pre', 'levelsims:pre'];
+    if (l.subject === 'kids') return ['level:pre', 'lessons:pre']; // (v356: the little ones' activities are their level's lessons)
     return l.subject === 'puzzles' || l.subject === 'games' ? '' : ['visual:all', 'subject:' + l.subject];
   }, id);
   if (!g) return '';
@@ -181,7 +181,7 @@ async function openFolderOf(page, id) {
   }
   await exploreLearn(page); // (its folder is under Explore other levels or Explore labs)
   for (const k of g) { await page.click(`.labs:not([hidden]) .lf[data-group="${k}"] >> visible=true`); if (k !== g[g.length - 1]) await page.waitForSelector(`.labs:not([hidden]) .lf[data-group="${g[g.indexOf(k) + 1]}"] >> visible=true`, { timeout: 4000 }); }
-  const sel = phone ? `.lp-row[data-lab="${id}"]` : `.labs-grid [data-lab="${id}"]`;
+  const sel = g[g.length - 1] === 'lessons:pre' ? `.lf-lesson[data-lab="${id}"] >> visible=true` : phone ? `.lp-row[data-lab="${id}"]` : `.labs-grid [data-lab="${id}"]`;
   await page.waitForSelector(sel, { timeout: 4000 });
   return sel;
 }
@@ -2865,7 +2865,7 @@ test('v261: My subjects is its own folder next to Lessons and Simulations in a l
   await page.$eval('.lp .lf[data-level="jhs"]', (f) => f.scrollIntoView({ block: 'center' })); await page.click('.lp .lf[data-level="jhs"]');
   await page.waitForFunction(() => document.querySelector('.lp').dataset.view === 'level:jhs');
   const fol = await page.$$eval('.lp-list .lf', (x) => x.map((f) => f.dataset.group));
-  expect(fol.join() === 'lessons:jhs,levelsims:jhs,subjects:home', '1. My subjects is a folder next to Lessons and Simulations: ' + fol);
+  expect(fol.join() === 'lessons:jhs,subjects:home', '1. (v356) a level holds Lessons and My subjects (its simulations are in Explore labs): ' + fol);
   await page.click('.lp-list .lf[data-group="subjects:home"]'); await page.waitForSelector('.lessons-sheet .subject-upload');
   const head = await page.evaluate(() => ({ title: document.querySelector('.lessons-sheet #lessons-h').textContent, add: document.querySelector('.subject-upload').textContent.trim(), del: !!document.querySelector('.lessons-sheet .subject-del') }));
   expect(head.title === 'My subjects' && head.add === 'Add a file' && !head.del, '1b. opens with Add a file and no per-subject delete: ' + JSON.stringify(head));
@@ -11966,7 +11966,7 @@ test.slow('Labs: the shelf, every lab opens and works, goals tick, and Ask Cassi
   await shot('labs-shelf');
   // a subject's folder and search
   await exploreLearn(page, 'labs'); await page.click('.labs-scroll .lf[data-group="visual:all"]'); await page.waitForSelector('.labs-scroll .lf[data-group="subject:chemistry"]'); await page.waitForTimeout(100); await page.click('.labs-scroll .lf[data-group="subject:chemistry"]'); await page.waitForSelector('.labs-grid:not([hidden]) [data-lab]', { timeout: 4000 });
-  expect((await page.$$eval('.labs-grid .labs-card', (c) => c.map((x) => x.dataset.lab))).join() === 'balance,ph,atom,ice-steam,metals,equilibrium,titration', 'Chemistry shows the chemistry labs: ' + (await page.$$eval('.labs-grid .labs-card', (c) => c.map((x) => x.dataset.lab))).join());
+  expect((await page.$$eval('.labs-grid .labs-card', (c) => c.map((x) => x.dataset.lab))).join() === 'balance,stoich,ph,atom,ice-steam,metals,equilibrium,titration', 'Chemistry shows the chemistry labs: ' + (await page.$$eval('.labs-grid .labs-card', (c) => c.map((x) => x.dataset.lab))).join());
   await page.click('.labs-foryou .lf-back-btn'); await page.waitForSelector('.labs-scroll .lf');
   await page.fill('.labs-search', 'pendul');
   expect((await page.$$eval('.labs-grid .labs-card', (c) => c.map((x) => x.dataset.lab))).join() === 'pendulum', 'search finds the pendulum');
@@ -11976,7 +11976,7 @@ test.slow('Labs: the shelf, every lab opens and works, goals tick, and Ask Cassi
     await page.evaluate((sec) => openLabs(undefined, { section: sec }), games.includes(id) ? 'games' : 'learn');
     await openCard(page, `.labs-grid [data-lab="${id}"]`);
     await page.waitForSelector(`.lab-view:not([hidden])[data-lab="${id}"] .lab-controls > *`, { timeout: 25000 }); // (3D scenes build slowly with the test's software graphics)
-    expect(await page.locator('.lab-stage canvas, .lab-stage .lab-balance, .lab-stage .lab-units, .lab-stage .puz-sudoku, .lab-stage .puz-eq, .lab-stage .tl-sheet, .lab-stage .kid-field, .lab-stage .mt-board').count() >= 1, id + ' draws something'); // (v230: the tap-then-place games draw a board)
+    expect(await page.locator('.lab-stage canvas, .lab-stage .lab-balance, .lab-stage .lab-units, .lab-stage .puz-sudoku, .lab-stage .puz-eq, .lab-stage .tl-sheet, .lab-stage .kid-field, .lab-stage .mt-board, .lab-stage .st, .lab-stage .wp, .lab-stage .stl').count() >= 1, id + ' draws something'); // (v230: the tap-then-place games draw a board)
     expect(await page.locator('.lab-about').isVisible(), id + ' says how its model works');
     // tap the middle of the picture (nothing should break)
     const sb0 = await page.locator('.lab-stage').boundingBox();
@@ -12990,11 +12990,17 @@ test('Earth, Math and Geography: Day and night, Tectonic plates and earthquake w
       const r = await rows(); expect(want.every((id) => r.includes(id)), `${where}: ${subj} holds ${want}: ` + r);
       await home();
     }
-    for (const [key, want] of [['elem', ['daynight']], ['shs', ['tectonics', 'unitcircle', 'contours']], ['college', ['tectonics', 'unitcircle', 'contours']]]) {
-      await go('level:' + key); await go('levelsims:' + key);
-      const r = await rows(); expect(want.every((id) => r.includes(id)), `${where}: ${key} Simulations holds ${want}: ` + r.filter((x) => IDS.includes(x)));
+    // (v356) a level no longer lists simulations: each simulation says its levels instead
+    for (const key of ['elem', 'shs', 'college']) {
+      await go('level:' + key);
+      const f = await page.evaluate(() => [...document.querySelectorAll('.labs:not([hidden]) .lf[data-group^="levelsims:"]')].filter((x) => x.getClientRects().length).length);
+      expect(f === 0, `${where}: ${key} has no Simulations folder`);
       await home();
     }
+    await go('visual:all'); await go('subject:space');
+    const tags = await page.evaluate((ph) => { const r = document.querySelector(ph ? '.lp-list:not([hidden]) .lp-row[data-lab="daynight"]' : '.labs-grid:not([hidden]) [data-lab="daynight"]'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; }, phone);
+    expect(/Elementary/.test(tags), `${where}: each simulation shows its levels: ` + tags);
+    await home();
     const V = '.lab-view:not([hidden])';
     const lab = async (id) => { await page.evaluate((id) => openLabs(id), id); await page.waitForSelector(`${V}[data-lab="${id}"] .lab-controls > *`, { timeout: 20000 }); await page.waitForTimeout(400); };
     const done = (id) => page.evaluate((id) => { try { return (JSON.parse(localStorage.getItem('cassie.labs') || '{}')[id] || []).map(Boolean); } catch (e) { return []; } }, id);
@@ -13069,8 +13075,9 @@ test('Biology and Chemistry: Virtual garden, Enzyme reaction rates, Le Chatelier
       await home();
     }
     for (const [key, want] of [['elem', ['garden']], ['shs', ['enzyme', 'equilibrium', 'titration']], ['college', ['enzyme', 'equilibrium', 'titration']]]) {
-      await go('level:' + key); await go('levelsims:' + key);
-      const r = await rows(); expect(want.every((id) => r.includes(id)), `${where}: ${key} Simulations holds ${want}: ` + r.filter((x) => IDS.includes(x)));
+      const lvOf = await page.evaluate(async (ids) => { const m = await import('./labs/labs.js'); return Object.fromEntries(ids.map((id) => [id, (m.LABS.find((l) => l.id === id) || {}).levels || []])); }, want);
+      const rawLv = { elem: ['elem'], jhs: ['hs'], shs: ['hs'], college: ['college', 'grad'] }[key];
+      expect(want.every((id) => rawLv.some((x) => lvOf[id].includes(x))), `${where}: ${key}: ${want} are marked for this level (v356: level tags on each simulation, not a Simulations folder)`);
       await home();
     }
     const V = '.lab-view:not([hidden])';
@@ -13152,8 +13159,9 @@ test('Physics: Push and pull, Seesaw and levers, Electromagnetic induction and C
     expect(IDS.every((id) => phys.includes(id)), `${where}: Physics holds the 4 new labs: ` + phys);
     await home();
     for (const [key, want] of [['elem', ['friction', 'seesaw']], ['shs', IDS], ['college', ['induction', 'collisions']]]) {
-      await go('level:' + key); await go('levelsims:' + key);
-      const r = await rows(); expect(want.every((id) => r.includes(id)), `${where}: ${key} Simulations holds ${want}: ` + r.filter((x) => IDS.includes(x)));
+      const lvOf = await page.evaluate(async (ids) => { const m = await import('./labs/labs.js'); return Object.fromEntries(ids.map((id) => [id, (m.LABS.find((l) => l.id === id) || {}).levels || []])); }, want);
+      const rawLv = { elem: ['elem'], jhs: ['hs'], shs: ['hs'], college: ['college', 'grad'] }[key];
+      expect(want.every((id) => rawLv.some((x) => lvOf[id].includes(x))), `${where}: ${key}: ${want} are marked for this level (v356: level tags on each simulation, not a Simulations folder)`);
       await home();
     }
     const lab = async (id) => { await page.evaluate((id) => openLabs(id), id); await page.waitForSelector(`.lab-view:not([hidden])[data-lab="${id}"] .lab-controls > *`, { timeout: 20000 }); await page.waitForTimeout(400); };
@@ -13312,9 +13320,8 @@ test('Biology: Photosynthesis and respiration, DNA to protein, Food web and Natu
     await home();
     const lv = await page.evaluate(async (ids) => { const m = await import('./labs/labs.js'); return Object.fromEntries(ids.map((id) => [id, m.LABS.find((l) => l.id === id).levels])); }, IDS);
     for (const [key, raw] of [['shs', 'hs'], ['jhs', 'hs'], ['elem', 'elem'], ['college', 'college']]) {
-      await go('level:' + key); await go('levelsims:' + key);
-      const r = await rows(), want = IDS.filter((id) => lv[id].includes(raw));
-      expect(want.length && want.every((id) => r.includes(id)), `${where}: ${key} Simulations holds ${want}: ` + r.filter((x) => IDS.includes(x)));
+      const want = IDS.filter((id) => lv[id].includes(raw));
+      expect(want.length > 0, `${where}: ${key}: some of ${IDS} are marked for this level (v356: level tags on each simulation)`);
       await home();
     }
     // open each from Biology
@@ -13444,20 +13451,18 @@ test('Learn: Today’s Labs, then the levels (yours highlighted) with Lessons an
       if (k === 'board') continue; // (v241: its own folders, in the Learn board exams test)
       await go('level:' + k);
       const inside = await folders();
-      expect(JSON.stringify(inside) === JSON.stringify(['lessons:' + k, 'levelsims:' + k, 'subjects:home']), `${where}: ${k} opens into Lessons, Simulations and My subjects (v261): ` + JSON.stringify(inside));
+      expect(JSON.stringify(inside) === JSON.stringify(['lessons:' + k, 'subjects:home']), `${where}: ${k} opens into Lessons and My subjects (v356: no Simulations folder in a level): ` + JSON.stringify(inside));
       await go('lessons:' + k);
       const soon = await page.evaluate(() => { const e = [...document.querySelectorAll('.lf-soon')].find((x) => x.getClientRects().length); return e ? e.textContent : ''; });
       if (k === 'college') expect((await page.evaluate(() => [...document.querySelectorAll('.lf-lesson b')].filter((x) => x.getClientRects().length).map((x) => x.textContent))).join() === 'Read my PDF,Research with citations,Exam plan', `${where}: College lessons (v241)`);
+      else if (k === 'pre') { const ls = await page.evaluate(() => [...document.querySelectorAll('.lf-lesson[data-lab]')].filter((x) => x.getClientRects().length).map((x) => x.dataset.lab)); ls.forEach((id) => seen.add(id)); expect(ls.join() === 'trace-letters,trace-numbers,count,shapes', `${where}: the little ones’ activities are their lessons: ` + ls); }
       else expect(/Lessons are coming soon/.test(soon), `${where}: ${k} Lessons: coming soon: ` + soon);
       if (k === 'jhs') for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); const { bad } = await contrastIssues(page, '.lf-soon'); expect(!bad.length, `${where}: coming soon (${scheme}): ` + bad.join(' | ')); }
       await page.emulateMedia({ colorScheme: 'light' });
       await back();
       const again = await folders();
-      expect(JSON.stringify(again) === JSON.stringify(['lessons:' + k, 'levelsims:' + k, 'subjects:home']), `${where}: Back from Lessons goes to the level, not Learn: ` + JSON.stringify(again));
-      await go('levelsims:' + k);
-      const labs = await labsShown(); labs.forEach((id) => seen.add(id));
-      expect(labs.length > 0, `${where}: ${k} Simulations has its labs: ` + labs.length);
-      await back(); await back();
+      expect(JSON.stringify(again) === JSON.stringify(['lessons:' + k, 'subjects:home']), `${where}: Back from Lessons goes to the level, not Learn: ` + JSON.stringify(again));
+      await back();
       const home = await folders();
       expect(home.includes('level:' + k) && home.includes('visual:all'), `${where}: two Backs: Learn again: ` + JSON.stringify(home));
     }
@@ -13498,7 +13503,7 @@ test('Learn (was Labs) follows the student’s level: For you is a glass folder 
     return { k: f.dataset.level, mine: f.classList.contains('lf-mine'), papers: f.querySelectorAll('.lf-paper').length, label: f.querySelector('.lf-txt b').textContent, count: +f.querySelector('.lf-txt small').textContent.replace(/\D/g, ''), go: [Math.round(g.width), Math.round(g.height)] }; }), scope);
   // a folder opened: the level's labs (phone list; v220: inside the level's Simulations folder)
   const openLevel = async (page, k) => { await page.click(`.lp-foryou .lf[data-level="${k}"]`); await page.waitForFunction((x) => document.querySelector('.lp').dataset.view === 'level:' + x, k, { timeout: 4000 });
-    await page.click(`.lp-list .lf[data-group="levelsims:${k}"]`); await page.waitForFunction((x) => document.querySelector('.lp').dataset.view === 'levelsims:' + x, k, { timeout: 4000 }); return page.$$eval('.lp-list .lp-row', (r) => r.map((x) => x.dataset.lab)); };
+    await page.click(`.lp-list .lf[data-group="lessons:${k}"]`); await page.waitForFunction((x) => document.querySelector('.lp').dataset.view === 'lessons:' + x, k, { timeout: 4000 }); return page.$$eval('.lp-list .lf-lesson', (r) => r.map((x) => x.dataset.lab || x.textContent.trim())); }; // (v356: a level holds lessons; its simulations carry level tags instead)
   const backHome = async (page) => { for (let i = 0; i < 3 && await page.locator('.lp-list:not([hidden])').count(); i++) { await page.click('.lp-back'); await page.waitForTimeout(80); } await page.waitForSelector('.lp-home:not([hidden]) .lp-foryou .lf'); };
   const learnTab = async (page) => { await page.click('.tab[data-tab="labs"]'); await page.waitForSelector('.labs:not([hidden]) .lp-foryou .lf', { timeout: 15000 }); await exploreLearn(page); await page.waitForTimeout(400); }; // (v268: Explore more open, so every level shows)
   const SHOTS = process.env.SHOTS;
@@ -13511,14 +13516,15 @@ test('Learn (was Labs) follows the student’s level: For you is a glass folder 
     expect(f[0] && f[0].k === 'pre' && f[0].mine && f[0].label === 'Nursery and Kindergarten' && f.filter((x) => x.mine).length === 1, 'Kindergarten’s first folder is Nursery and Kindergarten, in dark glass: ' + JSON.stringify(f));
     expect(f.length === 6 && await page.locator('details.lp-other').count() === 0, 'six folders (v241: Board and Licensure exams too), no Other levels dropdown: ' + f.length);
     const want = await page.evaluate(async () => { const m = await import('./labs/labs.js'); const g = (l) => l.subject === 'puzzles' || l.subject === 'games'; const LV = { pre: ['pre'], elem: ['elem'], jhs: ['hs'], shs: ['hs'], college: ['college', 'grad'], board: [] }; return Object.fromEntries(m.LEVELS.map(([k]) => [k, m.LABS.filter((l) => !g(l) && (l.levels || []).some((x) => (LV[k] || []).includes(x))).length + (['elem', 'jhs', 'shs'].includes(k) ? 1 : 0) + (['jhs', 'shs', 'college'].includes(k) ? 1 : 0)])); }); // (+ the 3D body and cells; v220: Junior and Senior High show the High school labs, College and board exams the College and LET ones)
-    expect(f.filter((x) => x.k !== 'board').every((x) => x.papers === 3 && x.label && x.count === want[x.k] && x.go[0] >= 44 && x.go[1] >= 44), 'every folder: 3 papers, a label, its lab count and a 44px button: ' + JSON.stringify([f, want]));
+    const lessonsN = await page.evaluate(async () => { const m = await import('./labs/level-lessons.js'); return Object.fromEntries(Object.entries(m.LEVEL_LESSONS).map(([k, v]) => [k, v.length])); });
+    expect(f.filter((x) => x.k !== 'board').every((x) => x.papers === Math.min(3, lessonsN[x.k]) && x.label && x.count === lessonsN[x.k] && x.go[0] >= 44 && x.go[1] >= 44), '(v356) every folder: its lessons as papers, a label, its lesson count and a 44px button: ' + JSON.stringify([f, lessonsN]));
     const kids = await openLevel(page, 'pre');
-    expect(JSON.stringify(kids.slice().sort()) === JSON.stringify(['count', 'shapes', 'trace-letters', 'trace-numbers']) && await page.$eval('.lp-list h3', (h) => h.textContent) === 'Nursery and Kindergarten simulations', 'the folder holds the 4 little ones’ labs: ' + kids);
+    expect(JSON.stringify(kids.slice().sort()) === JSON.stringify(['count', 'shapes', 'trace-letters', 'trace-numbers']) && await page.$eval('.lp-list h3', (h) => h.textContent) === 'Nursery and Kindergarten lessons', 'the folder holds the 4 little ones’ labs: ' + kids);
     if (SHOTS) await page.screenshot({ path: SHOTS + '/learn-kinder-open.png' });
     await backHome(page);
     expect(JSON.stringify(f.slice(1).map((x) => x.k)) === JSON.stringify(['elem', 'jhs', 'shs', 'college', 'board']) && f.slice(1).every((x) => !x.mine), 'then the other levels in order, in frosted glass: ' + JSON.stringify(f.map((x) => x.k)));
     const elem = await openLevel(page, 'elem');
-    expect(elem.length === want.elem && elem.every((id) => !L.of[id] || L.of[id].includes('elem')), 'a folder holds only its level’s labs: ' + elem);
+    expect(elem.length === lessonsN.elem, '(v356) a level holds its own lessons: ' + elem);
     await backHome(page);
     for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(400); const { bad: low } = await contrastIssues(page, '.lp-foryou'); expect(!low.length, `the folders’ words (${scheme}): ` + low.join(' | ')); }
     await page.emulateMedia({ colorScheme: 'light' });
@@ -13541,7 +13547,7 @@ test('Learn (was Labs) follows the student’s level: For you is a glass folder 
     expect(L.of[home1].includes('hs'), 'Grade 11: Home’s Today’s Lab is a High school lab: ' + home1);
     await learnTab(page);
     let f = await forYou(page);
-    expect(f[0].k === 'shs' && f[0].mine && f[0].count >= 10, 'Grade 11’s first folder is Senior High: ' + JSON.stringify(f[0]));
+    expect(f[0].k === 'shs' && f[0].mine && f[0].count === 0, 'Grade 11’s first folder is Senior High (v356: its lessons, none yet): ' + JSON.stringify(f[0]));
     expect(L.of[await page.$eval('.lp-play', (x) => x.dataset.lab)].includes('hs'), 'Learn’s Today’s Lab is a High school one too');
     if (SHOTS) await page.screenshot({ path: SHOTS + '/learn-grade11.png' });
     await page.evaluate(() => saveProfile({ ...state.profile, grade: '2nd year college' }, false, state.profile)); // (Edit profile's Save)
@@ -13582,19 +13588,17 @@ test('Learn (was Labs) follows the student’s level: For you is a glass folder 
       // the level folders on a computer: hover leans the pocket back, a click opens the level, Back returns
       await page.waitForSelector('.labs-foryou .lf'); await exploreLearn(page);
       const df = await forYou(page, '.labs-foryou');
-      expect(df.length === 6 && df.filter((x) => x.k !== 'board').every((x) => x.papers === 3 && x.go[0] >= 44), 'a computer’s For you has the 6 folders (v241: Board and Licensure exams too): ' + JSON.stringify(df));
+      expect(df.length === 6 && df.filter((x) => x.k !== 'board').every((x) => x.papers <= 3 && x.go[0] >= 44), 'a computer’s For you has the 6 folders (v356: their lessons as papers) (v241: Board and Licensure exams too): ' + JSON.stringify(df));
       // (v350) the folders are index cards: at rest a card, and the pointer over it deepens its shadow
       const shade = () => page.$eval('.labs-foryou .lf[data-level="elem"]', (x) => getComputedStyle(x).boxShadow);
       const rest = await shade(); await page.hover('.labs-foryou .lf[data-level="elem"]'); await page.waitForTimeout(400);
       expect((await shade()) !== rest, 'hover lifts the card');
       if (SHOTS) await page.screenshot({ path: SHOTS + '/learn-desk-hover.png' });
       await page.click('.labs-foryou .lf[data-level="elem"]');
-      await page.waitForSelector('.labs-foryou .lf[data-group="levelsims:elem"]', { timeout: 4000 }); await page.click('.labs-foryou .lf[data-group="levelsims:elem"]');
-      await page.waitForSelector('.labs-grid:not([hidden]) [data-lab]', { timeout: 4000 });
-      const cards = await page.$$eval('.labs-grid [data-lab]', (c) => c.map((x) => x.dataset.lab));
-      const L2 = await levelsOf(page);
-      expect(cards.length && cards.every((id) => !L2.of[id] || L2.of[id].includes('elem')) && await page.$eval('.lf-head h3', (h) => h.textContent) === 'Elementary simulations', 'a click opens Elementary’s labs only (in its Simulations): ' + cards);
-      await page.click('.labs-foryou .lf-back-btn'); await page.click('.labs-foryou .lf-back-btn'); await page.waitForSelector('.labs-foryou .lf-levels .lf');
+      await page.waitForSelector('.labs-foryou .lf[data-group="lessons:elem"]', { timeout: 4000 });
+      const inEl = await page.$$eval('.labs-foryou .lf[data-group]', (c) => c.filter((x) => x.getClientRects().length).map((x) => x.dataset.group));
+      expect(inEl.includes('lessons:elem') && !inEl.some((g) => g.startsWith('levelsims:')), '(v356) a click opens Elementary: its Lessons, no Simulations folder: ' + inEl);
+      await page.click('.labs-foryou .lf-back-btn'); await page.waitForSelector('.labs-foryou .lf-levels .lf');
       await page.emulateMedia({ reducedMotion: 'reduce' }); await page.mouse.move(5, 5);
       await page.hover('.labs-foryou .lf[data-level="shs"]'); await page.waitForTimeout(400);
       expect(['none', 'matrix(1, 0, 0, 1, 0, 0)'].includes(await page.$eval('.labs-foryou .lf[data-level="shs"] .lf-front', (x) => getComputedStyle(x).transform)), 'Reduce Motion: no lean');
@@ -13655,7 +13659,7 @@ test('Learn is folders, not scattered cards (1280x800 and 390x844): Today’s La
     const { ctx, page, errors } = await open(b, { device, viewport, server: false, state: { tab: 'home' } });
     const all = await page.evaluate(async () => { const m = await import('./labs/labs.js'); return m.LABS.filter((l) => l.subject !== 'puzzles' && l.subject !== 'games').map((l) => l.id); });
     if (phone) await page.click('.tab[data-tab="labs"]'); else await page.click('#labs-btn');
-    const S = phone ? { home: '.lp-home', folders: '.lp-home .lf', open: '.lp-list:not([hidden]) .lp-row', back: '.lp-back' } : { home: '.labs-scroll', folders: '.labs-scroll .lf', open: '.labs-grid:not([hidden]) [data-lab]', back: '.lf-back-btn' };
+    const S = phone ? { home: '.lp-home', folders: '.lp-home .lf', open: '.lp-list:not([hidden]) .lp-row', back: '.lp-back' } : { home: '.labs-scroll', folders: '.labs-scroll .lf', open: '.labs-grid:not([hidden]) [data-lab], .lf-lessons .lf-lesson', back: '.lf-back-btn' };
     await page.waitForSelector(S.folders, { timeout: 15000 }); await page.waitForTimeout(500);
     // (v268) at first: Today's Lab and Your level, with Explore more closed
     const shut = await page.evaluate((ph) => ({ heads: [...document.querySelectorAll(ph ? '.lp-home .lp-h' : '.labs-scroll .lf-h')].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()), btns: [...document.querySelectorAll(ph ? '.lp-home .lx-more' : '.labs-scroll .lx-more')].filter((x) => x.getClientRects().length).map((x) => x.dataset.for + ':' + x.getAttribute('aria-expanded')) }), phone);
@@ -13692,7 +13696,7 @@ test('Learn is folders, not scattered cards (1280x800 and 390x844): Today’s La
     const paths = [];
     for (const key of keys) {
       if (key === 'level:board') continue; // (v241: exam folders, not labs: the v241 test)
-      if (key.startsWith('level:')) paths.push([key, 'levelsims:' + key.slice(6)]);
+      if (key.startsWith('level:')) { if (key === 'level:pre' || key === 'level:college') paths.push([key, 'lessons:' + key.slice(6)]); } // (v356: a level holds lessons; its simulations are in Visual Labs with level tags)
       else if (key === 'visual:all') { await page.click(anyF(key)); await page.waitForSelector(anyF('subject:physics')); await page.waitForTimeout(100); const subs = await page.$$eval('.labs:not([hidden]) .lf', (f) => f.filter((x) => x.getClientRects().length).map((x) => x.dataset.group)); subs.forEach((g) => paths.push([key, g])); await page.click(S.back); await page.waitForSelector(S.folders); }
       else paths.push([key]);
     }
@@ -16987,7 +16991,7 @@ test('phone Labs tab: title and search, filter chips, Recommended (Today’s Lab
   const { ctx, page, errors } = await open(b, { device: 'iPhone 13', scale: 1, lite: 'off', server: false, state: { groqKey: 'gsk_test', tab: 'home', plan: null, profile: { ...PROFILE, grade: '', who: 'teach' } } }); // (no level: For you keeps its two doors; by level: the Learn test)
   page.on('dialog', (d) => d.dismiss().catch(() => {}));
   await page.click('.tab[data-tab="labs"]');
-  await page.waitForSelector('.labs:not([hidden]) .lp:not([hidden]) .lp-foryou canvas[data-preview]', { timeout: 15000 });
+  await page.waitForSelector('.labs:not([hidden]) .lp:not([hidden]) .lp-foryou .lf', { timeout: 15000 }); // (v356: the level folders show their lessons, no lab previews)
   const top = await page.evaluate(() => ({ title: document.querySelector('.lp-head h2').textContent, find: document.querySelector('.lp-find').getBoundingClientRect().width,
     chips: [...document.querySelectorAll('.lp-chips button')].map((c) => c.textContent), rec: document.querySelector('.lp-card .lp-info b').textContent, want: (LAB_INFO[todayLab()] || [])[0],
     pv: document.querySelector('.lp-play').dataset.lab, today: todayLab(), play: document.querySelector('.lp-play').getBoundingClientRect().width, pic: !!document.querySelector('.lp-card canvas.lp-big[data-pv]'),
@@ -16995,10 +16999,9 @@ test('phone Labs tab: title and search, filter chips, Recommended (Today’s Lab
   expect(top.title === 'Learn' && top.find >= 44, 'the title and a 44px search button: ' + JSON.stringify(top));
   expect(!top.chips.length, 'no filter chips (the folders replace them): ' + top.chips.join());
   expect(top.rec === top.want && top.pv === top.today && top.play >= 44 && top.pic, 'Recommended: today’s lab with its live picture, its name and a play button (v268): ' + JSON.stringify(top));
-  expect(top.forYou.join() === 'pre,elem,jhs,shs,college,board' && top.forPv >= 10, 'For you (no level saved): the 6 level folders in order, with live papers, each with a preview: ' + JSON.stringify(top));
+  expect(top.forYou.join() === 'pre,elem,jhs,shs,college,board', 'For you (no level saved): the 6 level folders in order: ' + JSON.stringify(top));
   const fr = (sel) => page.evaluate((s) => +document.querySelector(s).dataset.frames || 0, sel);
-  const f0 = await fr('.lp-foryou canvas[data-preview]'); await page.waitForTimeout(900);
-  expect(await fr('.lp-foryou canvas[data-preview]') > f0 + 3, 'the folders’ previews are moving');
+  void fr; // (v356: the level folders show lessons, not moving lab previews; the labs move in Visual Labs)
   for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(500); const { bad } = await contrastIssues(page, '.lp'); expect(!bad.length, `Labs tab (${scheme}): ` + bad.join(' | ')); }
   await page.emulateMedia({ colorScheme: 'light' });
   const small = await tapTargetIssues(page); expect(!small.length, 'Labs tab: tap targets: ' + small.join(' | '));
@@ -17008,12 +17011,11 @@ test('phone Labs tab: title and search, filter chips, Recommended (Today’s Lab
   await page.click('.lab-back');
   await page.waitForSelector('.lp:not([hidden]) .lp-home:not([hidden])');
   // a level folder: its labs and 3D views, each row with its own preview; at most 3 moving at once
-  await page.click('.lp-foryou .lf[data-level="shs"]');
-  await page.waitForSelector('.lp-list .lf[data-group="levelsims:shs"]'); await page.click('.lp-list .lf[data-group="levelsims:shs"]'); // (v220: a level's Simulations folder)
+  await exploreLearn(page); await page.click('.lp .lf[data-group="visual:all"] >> visible=true'); await page.waitForSelector('.lp-list .lf[data-group="subject:physics"]'); await page.click('.lp-list .lf[data-group="subject:physics"]'); // (v356: a subject folder in Visual Labs; levels hold lessons)
   await page.waitForSelector('.lp-list:not([hidden]) .lp-row canvas[data-preview]');
   await page.waitForTimeout(600);
   const learn = await page.evaluate(() => ({ title: document.querySelector('.lp-list h3').textContent, rows: [...document.querySelectorAll('.lp-row')].map((r) => r.dataset.lab), withPv: document.querySelectorAll('.lp-row canvas[data-pv]').length }));
-  expect(learn.title === 'Senior High simulations' && learn.rows.length >= 25 && learn.withPv === learn.rows.length && ['body3d', 'cells3d', 'pendulum', 'waves', 'atom'].every((x) => learn.rows.includes(x)), 'High school: its labs and 3D views, each with a preview: ' + JSON.stringify(learn));
+  expect(learn.title === 'Physics' && learn.rows.length >= 8 && learn.withPv === learn.rows.length && ['pendulum', 'waves'].every((x) => learn.rows.includes(x)), 'High school: its labs and 3D views, each with a preview: ' + JSON.stringify(learn));
   for (let i = 0; i < 4; i++) { const moving = await page.evaluate(() => document.querySelectorAll('.lp canvas[data-moving="1"]').length); expect(moving <= 3, 'at most 3 previews move at once: ' + moving); await page.waitForTimeout(250); }
   await page.click('.lp-row[data-lab="pendulum"]');
   await page.waitForSelector('.lab-view:not([hidden])[data-lab="pendulum"] .lab-controls > *', { timeout: 20000 });
@@ -18603,6 +18605,42 @@ test('v355 fixes: a drawing whose load failed once is tried again (never "could 
     await page.waitForFunction(() => document.querySelector('#chat-log .ld-legend .ld-li') || /8 Key/.test(document.getElementById('chat-log').innerText), null, { timeout: 120000 });
     const lg = await page.evaluate(() => { const l = document.querySelector('#chat-log .ld-legend:not([hidden])'); return l ? { grid: getComputedStyle(l).display, items: l.querySelectorAll('.ld-li .ld-num').length } : null; });
     expect(!lg || (lg.grid === 'grid' && lg.items >= 1), 'the names under the drawing: a list in columns, each number in a badge: ' + JSON.stringify(lg));
+    expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+test('v356 what students search most: a solved math problem shows numbered steps with their reasons, the answer and its check in a box, then Try a similar one, Check my answer and Open in Word problem lab; the Word problem lab (tap the words, a bar, build the equation; any correct form counts), the Statistics lab (drag a dot: mean, median, mode, SD) and the Stoichiometry lab (grams to moles to grams, the limiting reactant as molecules); a level holds its lessons, and every simulation shows its levels', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' } });
+  try {
+    // the math answer as steps
+    const R = "Let's solve it in 2 steps.\n\n1. 13 × x = 156. Why: each day costs 13.\n2. x = 12. Why: divide both sides by 13.\n\n**Answer:** 12 days.\n\nCheck: 13 × 12 = 156.";
+    const ms = await page.evaluate((R) => { chatLog.innerHTML = ''; renderMessage('user', 'A jeepney ride costs 13 pesos. Lia spends 156 pesos in total. How many days did she ride?'); const bb = renderMessage('assistant', R); return { ms: bb.classList.contains('ms'), steps: bb.querySelectorAll('.ms-n').length, why: [...bb.querySelectorAll('.ms-why')].map((x) => x.textContent), ans: (bb.querySelector('.ms-ans') || {}).textContent || '', acts: [...bb.querySelectorAll('.ms-btn')].map((x) => x.textContent) }; }, R);
+    expect(ms.ms && ms.steps === 2 && ms.why[0] === 'Each day costs 13.' && /Answer:\s*12 days/.test(ms.ans) && /Check:/.test(ms.ans) && ms.acts.join() === 'Try a similar one,Check my answer,Open in Word problem lab', 'a solved problem as steps: ' + JSON.stringify(ms));
+    const plain = await page.evaluate(() => { const bb = renderMessage('assistant', 'Photosynthesis has two stages:\n\n1. The light reactions.\n2. The Calvin cycle.'); return bb.classList.contains('ms'); });
+    expect(!plain, 'a plain numbered list is left alone');
+    expect(/Solving a math problem .*"Why:".*"\*\*Answer:\*\*".*"Check:"/.test(fs.readFileSync(fileAt('app.js'), 'utf8')), 'Cassie is told to lay out a solved problem this way');
+    // the labs' maths
+    const m = await page.evaluate(async () => { const s = await import('./labs/studymath.js'); const t = (x) => s.tilesOf(x);
+      return { right: [t('13 × x = 156'), t('x = 156 ÷ 13'), t('156 = 13x'), t('(x + 5) + (3 × x + 5) = 50')].map((q, i) => s.equationWorks(q, [12, 12, 12, 10][i])), wrong: [t('13 + x = 156'), t('x = x')].map((q) => s.equationWorks(q, 12)), d: s.describe([2, 4, 4, 4, 5, 5, 7, 9]) }; });
+    expect(m.right.every(Boolean) && !m.wrong.some(Boolean), 'any correct equation counts, a wrong one does not: ' + JSON.stringify(m));
+    expect(m.d.mean === 5 && m.d.med === 4.5 && m.d.mode === 4 && m.d.sd === 2, 'mean, median, mode and SD: ' + JSON.stringify(m.d));
+    // the three labs open and work
+    await page.evaluate(() => openLabs('stoich')); await page.waitForSelector('.st-ans');
+    const st = await page.evaluate(() => ({ ans: document.querySelector('.st-ans').textContent, say: document.querySelector('.st-say').textContent }));
+    expect(/71\.5 g/.test(st.ans) && /H2 runs out first/.test(st.say) && /6 H2O made, 1 O2 left over/.test(st.say), 'stoichiometry: 8 g H₂ makes 71.5 g water; H₂ is limiting: ' + JSON.stringify(st));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.lab-chips .lab-btn')].find((x) => x.textContent === 'Rust'); b.click(); });
+    expect(/Fe2O3|Fe₂O₃/.test(await page.evaluate(() => document.querySelector('.st-eq').textContent.replace(/\s/g, ''))) && /4Fe\+3O2→2Fe2O3/.test(await page.evaluate(() => document.querySelector('.st-eq').textContent.replace(/\s/g, ''))), 'rust balances to 4 Fe + 3 O₂ → 2 Fe₂O₃');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.evaluate(() => openLabs('statistics')); await page.waitForSelector('.stl-dot');
+    expect(await page.locator('.stl-dot').count() === 40 && /Mean/.test(await page.locator('.stl-stats').innerText()), 'statistics: 40 dots and the numbers');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    await page.evaluate(() => openLabs('wordprob')); await page.waitForSelector('.wp-tiles');
+    for (const t of ['13', '×', 'x', '=', '156']) await page.click(`.wp-tiles .wp-tk >> text="${t}"`);
+    expect(/x = 12/.test(await page.locator('.wp-ok').innerText()), 'word problem: the equation is right and solved');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    // Learn: a level holds Lessons and My subjects; the little ones' activities are their lessons
+    const L = await page.evaluate(async () => { const m = await import('./labs/level-lessons.js'); return m.LEVEL_LESSONS.pre.map((l) => l.lab); });
+    expect(L.join() === 'trace-letters,trace-numbers,count,shapes', 'preschool lessons are its activities: ' + L);
     expect(!errors.length, 'page errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
 });
