@@ -400,6 +400,16 @@ const COLOR_PAIRS = [
   ['redblack', 'Red & Black', 'Strong', '#b3242c', '#141414'],
 ];
 const pairOf = (k) => COLOR_PAIRS.find((x) => x[0] === k) || null;
+// (v355) the colour pairs in families of the same shade, for Appearance
+const PAIR_GROUPS = [
+  ['Cassie’s own', ['cassie']],
+  ['Black, white and grey', ['mono', 'pinkcharcoal', 'blushblack']],
+  ['Pinks and roses', ['blushsage', 'rosemint', 'pinknavy', 'roseplum']],
+  ['Reds and purples', ['redblack', 'burgundybeige', 'lilacplum']],
+  ['Blues and teals', ['denimwhite', 'oceanteal', 'tealsand']],
+  ['Greens', ['sagecream', 'olivebeige', 'emeraldgold']],
+  ['Warm: yellow, orange and brown', ['mustardnavy', 'peachchoc', 'terracottaolive']],
+];
 // what's picked (state.accent): '' = Cassie's pair; 'pair:<key>'; 'mono'; 'cassie' (before v350: Blush & Sage); or a colour
 function pairChoice() {
   const a = String(state.accent || '').trim().toLowerCase();
@@ -1012,6 +1022,7 @@ function cassieSeasonal() {
   // (v283) her everyday outfit (Settings, Cassie's outfit): Auto keeps the season and wears her scarf on plain days;
   // a pick is worn every day, except on a holiday or a graduation, which still dress her up; the exam tassel stays
   const pick = OUTFITS.some(([k]) => k === state.outfit) ? state.outfit : 'auto';
+  { const now = document.getElementById('of-now'), it = OUTFITS.find(([k]) => k === pick); if (now && it) now.textContent = it[1]; } // (v355: the folded row says which one she wears)
   const parts = String(worn || '').split('+').filter(Boolean), tail = parts.filter((x) => x === 'tassel'), top = parts.find((x) => x !== 'tassel') || null;
   let hol = null; try { hol = window.CassieBot.holiday(new Date()); } catch (e) { hol = null; }
   const wear = pick === 'auto' ? top || 'scarf' : hol ? hol.acc : grad ? 'gradcap' : pick === 'none' ? null : pick;
@@ -2959,7 +2970,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=354'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=355'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -2981,7 +2992,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=354'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=355'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3257,7 +3268,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=354').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=355').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7882,11 +7893,13 @@ async function liveDrawVerify(question, first) {
   return s3;
 }
 let liveDrawLib = null;
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=354')));
+// (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
+// failed load used to make every drawing after it say "could not load" until the app was closed
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=355').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=355'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=354').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=355').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -7972,7 +7985,14 @@ function liveDrawInto(container, body) {
     canOther: (spec) => spec.mode !== '3d', // (v315: a flat drawing can be built in 3D; a 3D model has no "See it flat")
     onOther: (spec) => liveDrawReply(spec.mode === '3d' ? 'Show it flat' : 'Show it in 3D', spec.mode !== '3d', null, { subject: spec.q || spec.title, other: true }),
   })).then((ok) => { box.classList.remove('ld-loading'); if (!ok) box.innerHTML = '<p class="ld-say">This drawing could not be shown.</p>'; liveDrawListen(box); scrollToBottom(); setTimeout(keepMascotClear, 300); })
-    .catch(() => { box.classList.remove('ld-loading'); box.innerHTML = '<p class="ld-say">This drawing could not load. Check the connection and open the chat again.</p>'; });
+    .catch((e) => {
+      // (v355) say what really happened, and offer to try again right here (no reopening the chat)
+      box.classList.remove('ld-loading');
+      const off = isOffline();
+      box.innerHTML = `<p class="ld-say">${off ? 'This drawing needs the internet the first time. Connect, then tap Try again.' : 'This drawing didn’t open this time.'}</p><button type="button" class="btn btn-sm ld-retry">Try again</button>`;
+      box.querySelector('.ld-retry').addEventListener('click', () => { const host = box.parentNode; box.remove(); liveDrawFresh = true; liveDrawInto(host, body); });
+      try { console.warn('Cassie drawing failed', e); } catch (x) { /* */ }
+    });
 }
 // (v253) Listen sits in the drawing's own row of small actions, not on a row of its own
 // (v315) a drawing's row is only what it does (Pause, Next step, Pull apart, Draw again...): no Listen under a drawing
@@ -9611,7 +9631,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=354');
+      exploreMod = await import('./explore/cell3d.js?v=355');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9671,7 +9691,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=354');
+      labsMod = await import('./labs/labs.js?v=355');
       islandRest();
     }
     labsMod.open({
@@ -9885,7 +9905,9 @@ function appxBuildColors() {
   const wrap = document.getElementById('appx-colors');
   if (!wrap || wrap.children.length) return;
   wrap.classList.add('appx-pairs');
-  wrap.innerHTML = COLOR_PAIRS.map(([k, name, sub, a, b]) => `<button type="button" class="appx-pair" data-accent="${k === 'mono' ? 'mono' : 'pair:' + k}" aria-pressed="false"><span class="ap-sw" aria-hidden="true"><i style="background:${a}"></i><i style="background:${b}"></i></span><span class="ap-t"><b>${name}</b><small>${sub}</small></span><svg class="ap-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`).join('');
+  // (v355) the pairs by shade, each family under its own heading, lightest to deepest
+  const row = ([k, name, sub, a, b]) => `<button type="button" class="appx-pair" data-accent="${k === 'mono' ? 'mono' : 'pair:' + k}" aria-pressed="false"><span class="ap-sw" aria-hidden="true"><i style="background:${a}"></i><i style="background:${b}"></i></span><span class="ap-t"><b>${name}</b><small>${sub}</small></span><svg class="ap-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>`;
+  wrap.innerHTML = PAIR_GROUPS.map(([h, keys]) => `<p class="ap-group-h">${h}</p>` + keys.map((k) => row(pairOf(k))).join('')).join('');
 }
 function appxApplyLive() { // show the previewed choices without saving them
   applyTheme(); // (also applies the accent)
@@ -11654,10 +11676,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=354').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=355').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=354', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=355', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

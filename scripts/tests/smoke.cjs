@@ -7641,7 +7641,7 @@ test('board on a phone: a calm header (More holds Save and Close), the Ask bar t
   await page.evaluate(() => openSketch());
   await page.waitForSelector('.csk-live');
   const head = await vis(page, '.csk-head > *');
-  expect(head.length === 3 && head[0] === 'Your board' && /Send to Cassie/.test(head[1]) && head[2] === 'More', 'the phone header: the title, Send to Cassie and More only: ' + JSON.stringify(head));
+  expect(head.length === 4 && head[0] === 'Your board' && /Send to Cassie/.test(head[1]) && head[2] === 'Full screen' && head[3] === 'More', 'the phone header: the title, Send to Cassie, (v355) Full screen and More only: ' + JSON.stringify(head));
   const mb = await page.locator('.csk-head [data-act="more"]').boundingBox();
   expect(mb.width >= 44 && mb.height >= 44 && await page.locator('.csk-head [data-act="more"]').getAttribute('aria-haspopup') === 'menu', 'More is 44px and opens a menu');
   await page.click('.csk-head [data-act="more"]');
@@ -7935,7 +7935,7 @@ test('tab bar on a phone: each of the 6 tabs at least 48px wide and 44px tall, n
       await page.waitForTimeout(400);
       const r = await page.$$eval('.tabbar .tab', (ts) => ts.map((t) => { const q = t.getBoundingClientRect(); return [q.left, q.right, q.width, q.height]; }));
       const overlap = r.some((a, i) => i && a[0] < r[i - 1][1] - 0.5), off = r.some((a) => a[0] < 0 || a[1] > innerWidthOf(width));
-      expect(r.length === 6 && r.every((a) => a[2] >= 48 && a[3] >= 44) && !overlap && !off, /* (v274: no Cards tab) */ `${width} (${tab} open): ` + JSON.stringify(r.map((a) => [Math.round(a[0]), Math.round(a[2]), Math.round(a[3])])));
+      expect(r.length === 5 && r.every((a) => a[2] >= 48 && a[3] >= 44) && !overlap && !off, /* (v274: no Cards tab) */ `${width} (${tab} open): ` + JSON.stringify(r.map((a) => [Math.round(a[0]), Math.round(a[2]), Math.round(a[3])])));
       await ctx.close();
     }
   }
@@ -15477,7 +15477,7 @@ test('phone app: Home and the floating tab bar (Home, Chat, Labs, Games, You)', 
   await page.goto(APP);
   await page.waitForSelector('#home:not([hidden])');
   expect(/Hello, Test/.test(await page.locator('#home .hub-hi').innerText()), 'Home greets you by name');
-  expect(await page.locator('#home .hub-card').count() === 2 && await page.locator('#tabbar .tab').count() === 6, 'two big cards and six tabs (v274: Flashcards is in the side menu; v322: Draw)');
+  expect(await page.locator('#home .hub-card').count() === 2 && await page.locator('#tabbar .tab').count() === 5, 'two big cards and five tabs (v274: Flashcards is in the side menu; v322: Draw)');
   expect(await page.locator('.tab.on').getAttribute('data-tab') === 'home' && !(await page.locator('#prompt-input').isVisible()), 'Home is open and the chat is out of the way');
   await page.click('.tab[data-tab="labs"]');
   await page.waitForSelector(LABS_READY);
@@ -18572,6 +18572,37 @@ test('v354 fixes: the site ships offline-files.json (Save for offline and the fi
     // the mic under a box: room between them
     const gap = await page.evaluate(() => { const ta = document.createElement('textarea'); const lab = document.createElement('label'); lab.style.display = 'grid'; lab.appendChild(ta); document.body.appendChild(lab); window.CassieMic.attach(ta); const m = lab.querySelector('.cmic'); if (!m || m.hidden || !m.getClientRects().length) return 'none'; return m.getBoundingClientRect().top - ta.getBoundingClientRect().bottom; });
     expect(gap === 'none' || gap >= 7, 'the mic sits clear of the box above it: ' + gap);
+    expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
+test('v355 fixes: a drawing whose load failed once is tried again (never "could not load" for the rest of the visit) and a failed one has Try again; the 3D Cassie is not kept flat after a load that only failed for a moment; the names under a drawing are a list in columns; the board on a phone has its tools in one row, no tab bar over it and a Full screen with Undo and Exit; Appearance folds Cassie’s outfit and groups the colours by shade; the preview bubbles have room between them', async (b) => {
+  const src = fs.readFileSync(fileAt('app.js'), 'utf8'), bot = fs.readFileSync(fileAt('cassie-bot.js'), 'utf8');
+  expect(/catch\(\(e\) => \{ liveDrawLib = null; throw e; \}\)/.test(src) && /ld-retry/.test(src), 'a failed drawing load is retried, and Try again is offered');
+  expect(/\.catch\(\(\) => api\.reveal\(false\)\)/.test(bot) && /Date\.now\(\) - t < 864e5/.test(bot), 'a 3D load that failed for a moment is not remembered; a real failure for a day');
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', book: true, state: { groqKey: 'gsk_test', theme: 'dark' } });
+  try {
+    // the board
+    await page.evaluate(() => openSketch()); await page.waitForSelector('.csk-tools');
+    const bd = await page.evaluate(() => { const t = document.querySelector('.csk-tools'); const tb = document.querySelector('.tabbar'); return { wrap: getComputedStyle(t).flexWrap, rows: Math.round(t.getBoundingClientRect().height), tab: !tb || getComputedStyle(tb).display === 'none' }; });
+    expect(bd.wrap === 'nowrap' && bd.rows < 80 && bd.tab, 'the board on a phone: one row of tools, no tab bar over it: ' + JSON.stringify(bd));
+    await page.click('.csk-head [data-act="focus"]');
+    const fs1 = await page.evaluate(() => ({ focus: document.querySelector('.csk-wrap').classList.contains('csk-focus'), tools: getComputedStyle(document.querySelector('.csk-tools')).display, bar: !document.querySelector('.csk-focusbar').hidden }));
+    expect(fs1.focus && fs1.tools === 'none' && fs1.bar, 'Full screen: only the board, with Undo and Exit: ' + JSON.stringify(fs1));
+    await page.click('.csk-focusbar [data-act="focus-exit"]');
+    expect(await page.evaluate(() => !document.querySelector('.csk-wrap').classList.contains('csk-focus')), 'Exit brings the tools back');
+    await page.evaluate(() => window.CassieSketch.close());
+    // Appearance
+    await page.evaluate(() => openSettings('appearance')); await page.waitForTimeout(800);
+    const ap = await page.evaluate(() => ({ folded: !document.getElementById('of-set').open, now: document.getElementById('of-now').textContent, groups: [...document.querySelectorAll('#appx-colors .ap-group-h')].map((h) => h.textContent), pairs: document.querySelectorAll('#appx-colors .appx-pair').length }));
+    expect(ap.folded && ap.now && ap.groups.length === 7 && ap.groups.includes('Greens') && ap.pairs === 20, 'the outfit folded with its name; 20 colours in 7 shade families: ' + JSON.stringify(ap));
+    const gap = await page.evaluate(() => { const [a, c] = document.querySelectorAll('.appx-bubble'); return c.getBoundingClientRect().top - a.getBoundingClientRect().bottom; });
+    expect(gap >= 8, 'room between the preview bubbles: ' + gap);
+    // the names under a drawing
+    await page.evaluate(() => { document.querySelectorAll('.set-sheet, .settings-overlay').forEach((e) => e.remove()); chatLog.innerHTML = ''; state.messages = []; liveDrawReply('draw a pedigree chart', false); });
+    await page.waitForFunction(() => document.querySelector('#chat-log .ld-legend .ld-li') || /8 Key/.test(document.getElementById('chat-log').innerText), null, { timeout: 120000 });
+    const lg = await page.evaluate(() => { const l = document.querySelector('#chat-log .ld-legend:not([hidden])'); return l ? { grid: getComputedStyle(l).display, items: l.querySelectorAll('.ld-li .ld-num').length } : null; });
+    expect(!lg || (lg.grid === 'grid' && lg.items >= 1), 'the names under the drawing: a list in columns, each number in a badge: ' + JSON.stringify(lg));
     expect(!errors.length, 'page errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
 });

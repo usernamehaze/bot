@@ -639,7 +639,10 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
     .ld-lbg { fill: var(--paper); fill-opacity: .9; stroke: var(--line); stroke-width: 1; }
     .ld-anchor { fill: var(--ink); stroke: var(--paper); stroke-width: 1; }
     .ld-marker { stroke-width: 1.5; }
-    .ld-legend { margin: 8px 0 0; font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--p-grey); white-space: pre-wrap; }
+    .ld-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 10px; margin: 8px 0 0; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--p-grey); }
+    .ld-li { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+    .ld-num { flex: none; display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; font-weight: 700; }
+    .ld-name { padding-top: 1px; overflow-wrap: anywhere; }
     .ld-legend[hidden] { display: none; }
     .lv-float .lv-stage { height: 100%; aspect-ratio: auto; overflow: visible; }
     .lv-sticky { margin: 0 0 8px; padding: 8px 12px; max-width: 208px; box-sizing: border-box; background: ${NOTE.paper}; color: ${NOTE.ink}; border: 1px solid ${NOTE.edge}; border-radius: 4px;

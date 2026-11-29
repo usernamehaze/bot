@@ -618,6 +618,12 @@ function isMachine(spec) {
   const m = (words.match(new RegExp(MACHINE_WORDS.source, 'gi')) || []).length, l = (words.match(new RegExp(LIVING_WORDS.source, 'gi')) || []).length;
   return m > 0 && m >= l;
 }
+// (v355) the names under a picture: a tidy list, each number in its own badge, in columns (not one run-on line)
+function legendItem(txt) {
+  const m = String(txt).match(/^(\d+)\s*(.*)$/), li = el('span', 'ld-li'); li.setAttribute('role', 'listitem');
+  if (m) { li.append(el('b', 'ld-num', m[1]), el('span', 'ld-name', m[2])); } else li.textContent = txt;
+  return li;
+}
 export async function render(host, rawSpec, opts = {}) {
   const spec = clean(rawSpec);
   if (!spec) return false;
@@ -668,7 +674,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=354'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=355'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -775,7 +781,7 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
     return { f, track, dots, L: 0 };
   });
   const labels = document.createElementNS(NS, 'g'); labels.setAttribute('class', 'ld-labels'); svg.appendChild(labels);
-  const legend = el('p', 'ld-legend'); legend.hidden = true; stage.after(legend);
+  const legend = el('div', 'ld-legend'); legend.setAttribute('role', 'list'); legend.hidden = true; stage.after(legend);
   // (v253) each name points at its part's ANCHOR, a point on that part's main shape (the AI's, else the centre of
   // the part's first shape). Names go in clear space: never over a stroke, a filled shape or a word in the drawing
   // (every element smaller than a third of the picture is an obstacle; a big outline is avoided where it can be),
@@ -855,7 +861,7 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
       const m = document.createElementNS(NS, 'circle'); m.setAttribute('cx', a[0]); m.setAttribute('cy', a[1]); m.setAttribute('r', 8); m.setAttribute('class', 'ld-lbg ld-marker');
       const t = document.createElementNS(NS, 'text'); t.setAttribute('x', a[0]); t.setAttribute('y', a[1] + 4); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', 11); t.setAttribute('class', 'ld-ltext');
       g.dataset.marker = '1'; g.append(m, t); labels.appendChild(g);
-      legend.hidden = false; legend.textContent = (legend.textContent ? legend.textContent + '   ' : '') + txt; markers++;
+      legend.hidden = false; legend.appendChild(legendItem(txt)); markers++;
       return { g, t, txt: String(i + 1), box: { x: a[0] - 8, y: a[1] - 8, w: 16, h: 16 }, anchor: a };
     }
     taken.push(best);
@@ -3424,7 +3430,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=354'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=355'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -3548,7 +3554,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   };
   const tagEls = groups.map((g, i) => { const p = g.userData.part; if (!p.label) return null; const t = el('button', 'ld-tag', `${spec.parts.indexOf(p) + 1} ${p.label}`); t.type = 'button'; t.hidden = true; t.addEventListener('click', (e) => { e.stopPropagation(); pickAndGo(g); }); tags.appendChild(t); return t; });
   let wasCompact = null;
-  const legend3 = el('p', 'ld-legend', spec.parts.filter((p) => p.label).map((p) => `${spec.parts.indexOf(p) + 1}\u00a0${p.label.replace(/ /g, '\u00a0')}`).join('   ')); legend3.hidden = true; stage.after(legend3);
+  const legend3 = el('div', 'ld-legend'); legend3.setAttribute('role', 'list'); spec.parts.filter((p) => p.label).forEach((p) => legend3.appendChild(legendItem(`${spec.parts.indexOf(p) + 1} ${p.label}`))); legend3.hidden = true; stage.after(legend3);
   let exploded = false, opened = false, picked = null, raf = 0, last = performance.now(), visible = true, calloutAz = null, calloutApart = false;
   const shells = groups.filter((g) => g.userData.part.shell);
   const fade = (g, o) => g.traverse((m) => { if (m.material) { const k = m.userData.keepOpacity || 1; m.material.opacity = o * k; m.material.depthWrite = o > .6 && k >= 1; } });

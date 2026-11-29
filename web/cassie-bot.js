@@ -178,7 +178,8 @@
   const reduced = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   // a device where the 3D Cassie failed (no 3D there, or it didn't load): the flat one from the start, for a week
   const NO3D = 'cassie.no3d';
-  const failed3d = () => { try { const t = +localStorage.getItem(NO3D); return !!t && Date.now() - t < 7 * 864e5; } catch (e) { return false; } };
+  try { if (localStorage.getItem('cassie.no3d.reset') !== '355') { localStorage.removeItem(NO3D); localStorage.setItem('cassie.no3d.reset', '355'); } } catch (e) { /* */ } // (v355: once, a mark left by a load that only failed for a moment is cleared)
+  const failed3d = () => { try { const t = +localStorage.getItem(NO3D); return !!t && Date.now() - t < 864e5; } catch (e) { return false; } }; // (v355: a day, not a week: tried again tomorrow)
   const el = (tag, attrs = {}, html) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (html != null) n.innerHTML = html; return n; };
 
   function create(host, opts = {}) {
@@ -437,7 +438,7 @@
         if (!alive || !svg.isConnected) return;
         deep = m.upgrade(api, host, svg, { pokeable: !!opts.pokeable, glow: !!opts.glow, failed: () => api.reveal(true) }); // (she fades in with her first 3D frame)
         if (!deep) api.reveal(true);
-      }).catch(() => api.reveal(true));
+      }).catch(() => api.reveal(false)); // (v355: the 3D file not loading (a moment without signal) is not a device without 3D: not remembered)
       if (!window.IntersectionObserver) load();
       else { const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting) && alive) { io.disconnect(); load(); } }); io.observe(svg); }
     }

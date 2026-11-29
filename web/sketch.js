@@ -133,7 +133,18 @@
   .csk-more button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .csk-ask.csk-tucked { height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; overflow: hidden; }
   .csk-btn[aria-pressed="true"] { background: var(--csk-ctl-ink); color: var(--csk-ctl-bg); border-color: var(--csk-ctl-ink); }
+  /* (v355) full screen: only the board, with a small bar to undo and come back */
+  .csk-wrap.csk-focus .csk-head, .csk-wrap.csk-focus .csk-tools, .csk-wrap.csk-focus .csk-ask, .csk-wrap.csk-focus .csk-note, .csk-wrap.csk-focus .csk-room { display: none !important; }
+  .csk-wrap.csk-focus .csk-panel { width: 100vw !important; height: 100% !important; max-width: none; max-height: none; border-radius: 0 !important; }
+  .csk-focusbar { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; display: flex; gap: 8px; }
+  .csk-focusbar[hidden] { display: none; }
+  .csk-focusbar .csk-btn { min-height: 44px; padding: 0 12px; gap: 6px; background: var(--csk-ctl-bg); color: var(--csk-ctl-ink); border: 1px solid var(--csk-ctl-line); box-shadow: 0 4px 16px rgba(0,0,0,.18); }
   @media (max-width: 700px) {
+    /* (v355) the tools in one row that slides sideways, not four rows over the board */
+    .csk-tools { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .csk-tools::-webkit-scrollbar { display: none; }
+    .csk-tools > *, .csk-inks > *, .csk-sizes > * { flex: none; }
+    .csk-inks, .csk-sizes { display: inline-flex; flex: none; gap: 6px; }
     .csk-head [data-act="save"], .csk-head [data-act="dock"], .csk-head [data-act="close"], .csk-head [data-extra] { display: none !important; }
     .csk-head .csk-more-btn { display: inline-flex !important; min-width: 44px !important; height: 44px !important; }
     .csk-tools [data-act="undo"], .csk-tools [data-act="redo"] { display: none !important; } /* (they float at the bottom right) */
@@ -561,10 +572,12 @@
           ${opts.onCheck ? `<button class="csk-btn primary" data-act="check" title="Send your sketch to Cassie">${svg('check')}<span>${opts.checkLabel || 'Check my work'}</span></button>` : ''}
           <button class="csk-btn" data-act="save" title="Save or open: picture, PDF or a board file">${svg('save')}</button>
           ${opts.allowDock ? `<button class="csk-btn" data-act="dock" title="Dock to the side / full screen">${svg(opts.dock === 'side' ? 'full' : 'side')}</button>` : ''}
+          <button class="csk-btn csk-focus-btn" data-act="focus" title="Full screen: only the board" aria-label="Full screen">${svg('full')}</button>
           <button class="csk-btn" data-act="close" title="Close board" aria-label="Close">${svg('close')}</button>
           <button class="csk-btn csk-more-btn" data-act="more" title="More: save, close" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svg('more')}</button>
         </div>
         <div class="csk-more" role="menu" aria-label="More" hidden></div>
+        <div class="csk-focusbar" hidden><button class="csk-btn" data-act="focus-undo" aria-label="Undo" title="Undo">${svg('undo')}</button><button class="csk-btn" data-act="focus-exit" aria-label="Exit full screen" title="Exit full screen">${svg('side')}<span>Exit</span></button></div>
         <div class="csk-room" hidden aria-live="polite"></div>
         <div class="csk-note" hidden></div>
         <div class="csk-tools">
@@ -1558,6 +1571,14 @@
       else if (act === 'fit') fitAll();
       else if (act === 'pic') $('.csk-picfile').click();
       else if (act === 'save') savePop();
+      else if (act === 'focus-undo') { const u = $('.csk-tools [data-act="undo"]') || $('[data-act="undo"]'); if (u) u.click(); }
+      else if (act === 'focus-exit') { const f = $('.csk-head [data-act="focus"]'); if (f) f.click(); }
+      else if (act === 'focus') { // (v355) only the board: the toolbars, the ask row and the app around it step away
+        const on = !wrap.classList.contains('csk-focus');
+        wrap.classList.toggle('csk-focus', on); $('.csk-focusbar').hidden = !on;
+        try { if (on && wrap.requestFullscreen && !document.fullscreenElement) wrap.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (x) { /* not on this phone: the board still fills the screen */ }
+        setTimeout(fit, 60);
+      }
       else if (act === 'dock') {
         const side = !wrap.classList.contains('side');
         if (wrap.classList.contains('csk-float')) { wrap.classList.remove('csk-float'); $('.csk-panel').removeAttribute('style'); boxMove.forget(); } // (docked again: no longer floating)
