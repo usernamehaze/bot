@@ -4716,10 +4716,7 @@ html.lite .ld-anim { animation: none !important; }
 .ld-name { padding-top: 2px; color: var(--text); font-weight: 550; overflow-wrap: anywhere; }
 /* (v355) the board open on a phone: the app's tab bar and Cassie step away, so the board has the whole screen */
 html.board-open .tabbar, html.board-open #mascot, html.board-open #mascot-bubble { display: none !important; }
-/* (v355) the bottom bar stretched wider: it spans most of the phone, its buttons spread evenly */
-html.native .tabbar { width: min(calc(100vw - 32px), 440px); box-sizing: border-box; justify-content: space-between; padding: var(--sp-2, 8px) var(--sp-3, 12px); }
-html.native .tabbar .tab { flex: 1 1 0; min-width: 48px; }
-html.native .tabbar .tab.on { flex: 1.9 1 0; }
+/* (v365) the bottom bar is its own compact size again (v355 had stretched it across the phone) */
 /* (v355) Cassie's outfit folds into one row on Appearance (it opened as a long page of outfits) */
 details.of-set > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3, 12px); min-height: var(--tap, 48px); cursor: pointer; }
 details.of-set > summary::-webkit-details-marker { display: none; }
@@ -4756,3 +4753,5 @@ html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { displa
 @media (min-width: 761px) {
   #settings-panel > .settings-card > .set-nav, #settings-panel > .settings-card > .set-head, #settings-panel .appx-colors.appx-pairs { background-image: linear-gradient(var(--lg-tint), var(--lg-tint)), linear-gradient(var(--lg-tint), var(--lg-tint)); }
 }
+/* (v365) Appearance: the UI style buttons no longer sit on the Lite mode card; the same room as between any two cards */
+.appx-wrap { margin-bottom: var(--sp-5, 24px); }

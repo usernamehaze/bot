@@ -31,11 +31,11 @@ import { PUZZLES } from './puzzles.js';
 import { space3dLab } from './space3d.js';
 import { atlasLab } from './atlas.js';
 import { TOOLS } from './tools.js';
-import { MUSEUM } from './museum.js?v=364';
+import { MUSEUM } from './museum.js?v=365';
 import { GAMES } from './games.js';
 import { GAMES2 } from './games2.js';
 import { KIDS } from './kids.js';
-import { LEVEL_LESSONS } from './level-lessons.js?v=364';
+import { LEVEL_LESSONS } from './level-lessons.js?v=365';
 
 // two shelves: things to learn with (simulations, 3D models, the atlas) and games (the daily puzzles)
 export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['computing', 'Computing'], ['geography', 'Geography'], ['history', 'History']];
@@ -297,6 +297,17 @@ function createView() {
   }
   // a list: the Learn labs and 3D views, the study tools, or one filter's labs; a folder of folders
   // (a level, Visual Labs) or a level's lessons
+  // (v365) a pill tapped in a row that scrolls sideways redraws the list: the row and the page stay where they were
+  // (the row used to jump back to its first pill), and the pill tapped stays in view
+  function keepScroll(rowsOnly) {
+    const rows = [...root.querySelectorAll('.ls-chips, .ln-tabs')].map((r) => [r.className, r.scrollLeft]), tops = [lpList, shelf].map((n) => n && n.scrollTop);
+    return (picked) => {
+      rows.forEach(([cls, x]) => { const r = root.querySelector('.' + cls.trim().split(/\s+/).join('.')); if (r) r.scrollLeft = x; });
+      if (!rowsOnly) [lpList, shelf].forEach((n, i) => { if (n && tops[i] != null) n.scrollTop = tops[i]; });
+      const b = picked && root.querySelector(picked);
+      if (b) { const r = b.parentElement, br = b.getBoundingClientRect(), rr = r.getBoundingClientRect(); if (br.left < rr.left) r.scrollLeft -= rr.left - br.left + 16; else if (br.right > rr.right) r.scrollLeft += br.right - rr.right + 16; }
+    };
+  }
   function lpShow(kind, found) {
     ltabSync(lpPath[0] || kind);
     const inner = innerFolders(kind) || (kind.startsWith('lessons:') ? lessonsBox(kind.slice(8)) : null);
@@ -956,12 +967,13 @@ function createView() {
     const lt = e.target.closest('[data-ltab]');
     if (lt && shelf.contains(lt)) {
       const key = lt.dataset.ltab;
-      if (phoneOn()) { if (key === 'home') lpHomeView(); else { lpPath = [key]; previews().then(() => lpShow(key)); } }
-      else { deskPath = key === 'home' ? [] : [key]; renderShelf(); $('.labs-scroll').scrollTop = 0; }
+      const keep = keepScroll(true), pick = '.ln-tabs [data-ltab="' + key + '"]';
+      if (phoneOn()) { if (key === 'home') { lpHomeView(); keep(pick); } else { lpPath = [key]; previews().then(() => { lpShow(key); keep(pick); }); } }
+      else { deskPath = key === 'home' ? [] : [key]; renderShelf(); $('.labs-scroll').scrollTop = 0; keep(pick); }
       return;
     }
     const ss = e.target.closest('[data-simsub]');
-    if (ss && shelf.contains(ss)) { simsSub = ss.dataset.simsub; if (phoneOn()) lpShow(lp.dataset.view); else renderShelf(); return; }
+    if (ss && shelf.contains(ss)) { const keep = keepScroll(); simsSub = ss.dataset.simsub; if (phoneOn()) lpShow(lp.dataset.view); else renderShelf(); keep('[data-simsub="' + simsSub + '"]'); return; }
     if (e.target.closest('[data-ln-setlevel]')) { close(); if (typeof openProfile === 'function') openProfile(false); return; }
     const c = e.target.closest('[data-lab]');
     // the card says "Opening…" at once; the lab is built once that has been drawn (a big lab takes a moment)

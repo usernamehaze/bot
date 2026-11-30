@@ -26,8 +26,8 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- the spec: what the AI wrote, made safe ----------
-const KINDS2 = ['line', 'arrow', 'rect', 'circle', 'ellipse', 'poly', 'path', 'text', 'vehicle', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'animal', 'appliance', 'food']; // (v324: and the nature kit; v327: animals)
-const KINDS3 = ['cylinder', 'tube', 'disc', 'cone', 'torus', 'ring', 'blades', 'sphere', 'box', 'capsule', 'pipe', 'arrow', 'lathe', 'plate', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food']; // (v325: and the nature kit in 3D; v326: vehicles; v327: animals)
+const KINDS2 = ['line', 'arrow', 'rect', 'circle', 'ellipse', 'poly', 'path', 'text', 'vehicle', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'animal', 'appliance', 'food', 'bio']; // (v324: and the nature kit; v327: animals)
+const KINDS3 = ['cylinder', 'tube', 'disc', 'cone', 'torus', 'ring', 'blades', 'sphere', 'box', 'capsule', 'pipe', 'arrow', 'lathe', 'plate', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio']; // (v325: and the nature kit in 3D; v326: vehicles; v327: animals)
 const has = (x, k) => x[k] != null && x[k] !== '';
 // (v320) what a 3D part is really made of, with photographically grounded values from the Blender skills pack
 // (github.com/arjun988/blender-skills, realistic-style/references/pbr-values.md): metals are fully metallic, everything
@@ -723,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=364'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=365'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -1089,7 +1089,7 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
 // One shape each ({"t":"tree","kind":"oak","x":200,"y":230,"h":160}), drawn the way the owner's guide pictures are: soft,
 // rounded, glossy like clay, every form outlined a shade darker, shaded underneath and lit from the top left. x and y are
 // where it stands on the ground (a cloud, the sun, the moon, a snowflake: its middle); h (or w, r) its size.
-const KIT = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'vehicle', 'animal', 'appliance', 'food']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
+const KIT = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'vehicle', 'animal', 'appliance', 'food', 'bio']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
 const KIT_KINDS = {
   tree: ['round', 'oak', 'pine', 'bush', 'palm', 'blossom', 'fruit', 'autumn'],
   flower: ['sunflower', 'daisy', 'tulip', 'rose', 'lily', 'lavender', 'blossom', 'hydrangea'],
@@ -1099,6 +1099,7 @@ const KIT_KINDS = {
   get vehicle() { return VEH_KINDS; },
   get appliance() { return APPL_KINDS; },
   get food() { return FOOD_KINDS; },
+  get bio() { return BIO_KINDS; },
   get animal() { return ANIMAL_KINDS; },
 };
 // the box a kit shape fills (for the checks and the labels): [[x0, y0], [x1, y1]]
@@ -1114,6 +1115,7 @@ function kitBox(sh) {
   if (t === 'animal') return animalBox(sh); // (v327)
   if (t === 'appliance') return applBox(sh); // (v328)
   if (t === 'food') return foodBox(sh); // (v329)
+  if (t === 'bio') return bioBox(sh); // (v365)
   if (t === 'tree') return [[x - h * (sh.kind === 'pine' ? 0.32 : 0.46), y - h], [x + h * (sh.kind === 'pine' ? 0.32 : 0.46), y]];
   if (t === 'flower' || t === 'mushroom') return [[x - h * 0.36, y - h], [x + h * 0.36, y]];
   if (t === 'leaf') return [[x - h * 0.42, y - h], [x + h * 0.42, y]];
@@ -2230,6 +2232,7 @@ function shape2d(s, p) {
   if (t === 'animal') return animalShape(s, mk); // (v327) an animal, whole and moving
   if (t === 'appliance') return applianceShape(s, mk); // (v328) a home appliance, its working parts moving
   if (t === 'food') return foodShape(s, mk); // (v329) a fruit, a vegetable or a dish, whole or cut open
+  if (t === 'bio') return bioShape(s, mk); // (v365) a brain, a nephron, DNA, a dividing cell, the lungs
   if (KIT.includes(t)) return kitShape(s, mk); // (v324) a tree, a flower, a cloud...: drawn whole, in the guide's style
   return null;
 }
@@ -3032,6 +3035,18 @@ export function foodGuide(asked = '') {
   if (/\b(food groups?|go,? grow,? (and )?glow|go foods?|grow foods?|glow foods?|healthy (plate|food|diet|eating)|balanced (diet|meal)|pinggang pinoy|nutrients?|nutrition|food pyramid)\b/i.test(q)) out.push(FOOD_GROUPS);
   return out.join('\n');
 }
+// (v365) what Cassie knows about the biology kit's topics, for her AI when a question is about one
+const BIO_FACTS = [
+  [/\b(nephrons?|kidneys?|urine|glomerul\w*|bowman|loop of henle|collecting duct)\b/i, 'The nephron (draw it with the biology kit, kind "nephron"): blood comes in by the afferent arteriole and leaves by the smaller efferent one, so the pressure in the glomerulus (a knot of capillaries) pushes water, salts, glucose and urea into Bowman\'s capsule. The proximal convoluted tubule takes back most of the water, all the glucose and many salts; the loop of Henle dips into the medulla and saves water; the distal convoluted tubule fine-tunes the salts; the collecting duct carries urine to the pelvis of the kidney and can take back more water (ADH). Each kidney has about a million nephrons.'],
+  [/\b(dna|double helix|base pairs?|nucleotides?|adenine|thymine|guanine|cytosine)\b/i, 'DNA (draw it with the biology kit, kind "dna"): two sugar-phosphate backbones twist into a double helix; bases pair across the middle, adenine with thymine (two hydrogen bonds) and guanine with cytosine (three); a nucleotide is a sugar (deoxyribose), a phosphate and a base; the order of the bases is the genetic code.'],
+  [/\b(mitosis|meiosis|cell division|cell cycle|chromosomes?|gametes?|interphase|prophase|metaphase|anaphase|telophase|cytokinesis)\b/i, 'Cell division (draw each stage with the biology kit, kind "cell" and its stage): mitosis is one division, interphase, prophase, metaphase, anaphase, telophase and cytokinesis, making two identical diploid cells (2n to 2n) for growth and repair. Meiosis is two divisions making four different haploid cells (2n to n), the gametes; in prophase I matching chromosomes pair and cross over, in anaphase I the pairs separate, in anaphase II the sister chromatids separate.'],
+  [/\b(brain|lobes?|cerebrum|cerebellum|brain ?stem|frontal|parietal|temporal|occipital)\b/i, 'The brain (draw it with the biology kit, kind "brain", one part per lobe with its piece): the frontal lobe at the front (thinking, planning, speech, movement), the parietal lobe on top behind it (touch, heat, pain, where your body is), the temporal lobe at the side by the ear (hearing, language, memory), the occipital lobe at the back (seeing); the cerebellum under the back (balance and smooth movement); the brain stem joins the spinal cord (breathing and heartbeat).'],
+  [/\b(lungs?|respirat\w*|breath\w*|trachea|bronch\w*|alveol\w*|diaphragm)\b/i, 'The lungs (draw them with the biology kit, kind "lungs"): air goes in through the nose or mouth, the larynx and the trachea (held open by rings of cartilage), which splits into two bronchi that branch into bronchioles ending in alveoli, where oxygen goes into the blood and carbon dioxide comes out. The right lung has three lobes, the left two with a notch for the heart; the diaphragm pulls down to breathe in.'],
+];
+export function bioGuide(asked = '') {
+  const q = String(asked || '');
+  return BIO_FACTS.filter(([re]) => re.test(q)).slice(0, 2).map(([, t]) => t).join('\n');
+}
 // ---------- (v330) one thing asked for by name ("draw a lion", "show me how a toaster works", "a sandwich in 3D"),
 // built straight from the kits: no AI, so it is right every time and shows at once, even when her drawing brain is
 // busy. The book (drawbook.js fromKit) decides when a question asks for just that thing and nothing more. ----------
@@ -3372,6 +3387,190 @@ export async function sideBySide(image, png, { H = 520 } = {}) {
   x.fillStyle = '#d0d0d0'; x.fillRect(wa + gap / 2 - 1, 0, 2, cv.height);
   return cv.toDataURL('image/jpeg', 0.86);
 }
+// ---------- (v365) the biology kit: a brain with its coloured lobes, a nephron, DNA, a cell dividing, the lungs and airways ----------
+// {"t":"bio","kind":"brain|nephron|dna|cell|lungs","x","y","w","stage":"metaphase"}: x its middle, y the bottom of it, w its width.
+// A cell takes "stage": interphase, prophase, metaphase, anaphase, telophase, cytokinesis (mitosis); prophase1, metaphase1,
+// anaphase1, telophase1, prophase2, metaphase2, anaphase2, telophase2, gametes (meiosis).
+const BIO = { brain: { asp: 0.82 }, nephron: { asp: 1.05 }, dna: { asp: 1.7 }, cell: { asp: 1.0 }, lungs: { asp: 1.05 } };
+const BIO_KINDS = Object.keys(BIO);
+// (one piece of it, drawn alone in its own place, so each can be its own part: [u0, v0, u1, v1] in parts of its width)
+const BIO_PIECES = {
+  brain: { frontal: [-0.48, 0.36, 0.02, 0.84], parietal: [-0.08, 0.43, 0.48, 0.84], temporal: [-0.42, 0.2, 0.3, 0.5], occipital: [0.27, 0.28, 0.48, 0.68], cerebellum: [0.1, 0.08, 0.43, 0.31], stem: [0.0, 0.0, 0.15, 0.31] },
+  nephron: { arterioles: [-0.5, 0.76, -0.1, 0.94], glomerulus: [-0.34, 0.78, -0.22, 0.89], capsule: [-0.4, 0.7, -0.13, 0.97], pct: [-0.17, 0.6, 0.15, 0.86], loop: [0.06, 0.03, 0.28, 0.62], dct: [0.2, 0.6, 0.45, 0.82], duct: [0.38, 0.0, 0.48, 1.0], vessels: [-0.48, 0.04, 0.5, 0.8] },
+  lungs: { trachea: [-0.07, 0.6, 0.07, 1.05], bronchi: [-0.36, 0.3, 0.36, 0.64], rightlung: [-0.47, 0.19, -0.05, 0.91], leftlung: [0.05, 0.19, 0.45, 0.91], heart: [-0.07, 0.21, 0.21, 0.49], diaphragm: [-0.5, 0.02, 0.5, 0.25] },
+};
+const CELL_STAGES = ['interphase', 'prophase', 'metaphase', 'anaphase', 'telophase', 'cytokinesis', 'prophase1', 'metaphase1', 'anaphase1', 'telophase1', 'prophase2', 'metaphase2', 'anaphase2', 'telophase2', 'gametes'];
+const cellWide = (st) => (['telophase', 'telophase1', 'cytokinesis', 'gametes', 'telophase2'].includes(st) ? (st === 'gametes' || st === 'telophase2' ? 2.1 : 1.75) : st === 'anaphase' || st === 'anaphase1' ? 1.3 : 1);
+function bioBox(sh) {
+  const kind = BIO[String(sh.kind || '').toLowerCase()] ? String(sh.kind).toLowerCase() : 'brain', x = +sh.x, y = +sh.y, w = Math.max(10, Math.min(400, +sh.w || 120));
+  const asp = kind === 'cell' ? 1 / cellWide(String(sh.stage || 'interphase')) : BIO[kind].asp;
+  const pb = (BIO_PIECES[kind] || {})[String(sh.piece || '')];
+  if (pb) { const fl = sh.facing === 'right' ? -1 : 1, u0 = fl > 0 ? pb[0] : -pb[2], u1 = fl > 0 ? pb[2] : -pb[0]; return [[x + u0 * w, y - pb[3] * w], [x + u1 * w, y - pb[1] * w]]; }
+  return [[x - w / 2, y - w * asp], [x + w / 2, y]];
+}
+let bioN = 0;
+function bioShape(s, mk) {
+  const kind = BIO[String(s.kind || '').toLowerCase()] ? String(s.kind).toLowerCase() : 'brain';
+  const N = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  const X = N(s.x ?? s.cx, -40, 440, 200), Y = N(s.y ?? s.cy, -40, 300, 220), W = N(s.w ?? s.size, 10, 400, 120), moving = !s.still;
+  const id = `ldbio${++bioN}`, R = krand(X * 7 + Y * 13 + W * 3 + kind.length * 17);
+  const root = mk('g', { class: 'ld-kit ld-bio' });
+  const top = mk('g', s.facing === 'right' ? { transform: `translate(${2 * X},0) scale(-1,1)` } : {}); root.appendChild(top);
+  const defs = mk('defs', {}); top.appendChild(defs);
+  const fx = (n) => n.toFixed(1), P = (u, v) => [X + u * W, Y - v * W], sw = Math.max(0.6, W * 0.008);
+  const path = (parent, d, fill, o = {}) => { const e = mk('path', { d, fill: fill || 'none', stroke: o.stroke || 'none', 'stroke-width': o.w || sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); if (o.op != null) e.setAttribute(fill && fill !== 'none' ? 'fill-opacity' : 'stroke-opacity', o.op); if (o.dash) e.setAttribute('stroke-dasharray', o.dash); parent.appendChild(e); return e; };
+  const circ = (u, v, r) => kc(...P(u, v), r * W), oval = (u, v, rx, ry, rot = 0) => ke(...P(u, v), rx * W, ry * W, rot);
+  const soft = (pts) => ksmooth(pts.map(([u, v]) => P(u, v)));
+  const line = (pts) => 'M' + pts.map(([u, v]) => P(u, v).map(fx).join(',')).join('L');
+  const curve = (pts) => { const q = pts.map(([u, v]) => P(u, v)); let d = `M${fx(q[0][0])},${fx(q[0][1])}`; for (let i = 1; i < q.length - 1; i++) { const mx = (q[i][0] + q[i + 1][0]) / 2, my = (q[i][1] + q[i + 1][1]) / 2; d += `Q${fx(q[i][0])},${fx(q[i][1])} ${fx(i === q.length - 2 ? q[i + 1][0] : mx)},${fx(i === q.length - 2 ? q[i + 1][1] : my)}`; } return d; };
+  const edge = (c, k = 0.42) => kitDark(c, k), lite = (c, k = 0.45) => kitLight(c, k);
+  const grad = (c, { cx = 0.36, cy = 0.3, r = 0.8, l = 0.3, d = 0.3 } = {}) => { const gid = `${id}g${defs.childNodes.length}`, g = mk('radialGradient', { id: gid, cx, cy, r, fx: cx, fy: cy }); [[0, lite(c, l)], [0.55, c], [1, edge(c, d)]].forEach(([o, sc]) => g.appendChild(mk('stop', { offset: o, 'stop-color': sc }))); defs.appendChild(g); return `url(#${gid})`; };
+  const clipTo = (parent, d) => { const cid = `${id}c${defs.childNodes.length}`, cp = mk('clipPath', { id: cid }); cp.appendChild(mk('path', { d })); defs.appendChild(cp); const g = mk('g', { 'clip-path': `url(#${cid})` }); parent.appendChild(g); return g; };
+  // a soft tube: a dark edge, its colour, a light line along it (a tubule, a vessel, an airway)
+  const tube = (parent, pts, wd, c, smooth = true) => { const d = smooth ? curve(pts) : line(pts); path(parent, d, 'none', { stroke: edge(c, 0.45), w: wd * W }); path(parent, d, 'none', { stroke: c, w: wd * W * 0.78 }); path(parent, d, 'none', { stroke: lite(c, 0.55), w: wd * W * 0.22, op: 0.7 }); };
+  const shine = (parent, u, v, rx, ry, rot = -30, op = 0.5) => path(parent, oval(u, v, rx, ry, rot), '#ffffff', { op });
+  const g = mk('g', {}); top.appendChild(g);
+  const pc = BIO_PIECES[kind] && BIO_PIECES[kind][String(s.piece || '')] ? String(s.piece) : 'all', want = (k) => pc === 'all' || pc === k;
+
+  if (kind === 'brain') { // from the side, the front to the left: four coloured lobes with their folds, the cerebellum and the brain stem
+    const COL = { frontal: '#b58ad6', parietal: '#f0c24e', temporal: '#6fa8dc', occipital: '#7cc47f', cerebellum: '#e07a7a', stem: '#e8c9a0' };
+    // brain stem and cerebellum behind and under
+    if (want('stem')) { path(g, soft([[0.02, 0.3], [0.13, 0.3], [0.14, 0.18], [0.12, 0.06], [0.1, 0.0], [0.04, 0.0], [0.03, 0.08], [0.0, 0.2]]), grad(COL.stem, { cx: 0.35, cy: 0.4 }), { stroke: edge(COL.stem) });
+    path(g, curve([[0.04, 0.26], [0.06, 0.14], [0.05, 0.02]]), 'none', { stroke: edge(COL.stem, 0.25), w: sw, op: 0.7 }); }
+    const cb = soft([[0.1, 0.27], [0.2, 0.3], [0.34, 0.29], [0.42, 0.22], [0.4, 0.13], [0.3, 0.09], [0.18, 0.11], [0.11, 0.17]]);
+    if (want('cerebellum')) { path(g, cb, grad(COL.cerebellum, { cx: 0.4, cy: 0.3 }), { stroke: edge(COL.cerebellum) });
+    const cbc = clipTo(g, cb); for (let i = 0; i < 9; i++) path(cbc, curve([[0.08, 0.12 + i * 0.022], [0.25, 0.135 + i * 0.022 + 0.01], [0.45, 0.12 + i * 0.024]]), 'none', { stroke: edge(COL.cerebellum, 0.35), w: sw * 0.8, op: 0.8 }); }
+    // the cerebrum
+    const out = [[-0.47, 0.46], [-0.44, 0.62], [-0.33, 0.74], [-0.15, 0.81], [0.06, 0.82], [0.25, 0.77], [0.39, 0.67], [0.47, 0.53], [0.46, 0.4], [0.4, 0.31], [0.3, 0.27], [0.18, 0.28], [0.08, 0.25], [-0.06, 0.22], [-0.2, 0.24], [-0.3, 0.3], [-0.4, 0.36]];
+    const cer = soft(out), oneLobe = ['frontal', 'parietal', 'temporal', 'occipital'].includes(pc);
+    if (pc === 'all' || oneLobe) {
+    if (pc === 'all') path(g, cer, '#d8c2c2', { stroke: '#7a5a5a', w: sw * 1.2 });
+    const cc = clipTo(g, cer);
+    const lobes = [
+      ['frontal', [[-0.6, 0.38], [-0.6, 0.95], [0.02, 0.95], [-0.04, 0.6], [-0.08, 0.43], [-0.25, 0.4]]],
+      ['parietal', [[0.02, 0.95], [0.6, 0.95], [0.6, 0.66], [0.28, 0.5], [0.1, 0.46], [-0.08, 0.43], [-0.04, 0.6]]],
+      ['occipital', [[0.6, 0.66], [0.6, 0.2], [0.28, 0.2], [0.28, 0.5]]],
+      ['temporal', [[-0.6, 0.38], [-0.25, 0.4], [-0.08, 0.43], [0.1, 0.46], [0.28, 0.5], [0.28, 0.2], [-0.6, 0.15]]],
+    ];
+    lobes.forEach(([k, pts]) => {
+      if (!want(k)) return;
+      const d = 'M' + pts.map(([u, v]) => P(u, v).map(fx).join(',')).join('L') + 'Z';
+      path(cc, d, grad(COL[k], { cx: 0.4, cy: 0.3, l: 0.25, d: 0.25 }));
+      const lc = clipTo(cc, d);
+      path(lc, d, edge(COL[k], 0.28), { op: 0.55 }); // (the grooves: darker under the ridges)
+      const ridges = []; for (let i = 0; i < 150; i++) { let u = -0.55 + R() * 1.1, v = 0.16 + R() * 0.76, ang = R() * Math.PI * 2; const pts2 = [[u, v]]; for (let j = 0; j < 5; j++) { ang += (R() - 0.5) * 1.8; u += Math.cos(ang) * 0.034; v += Math.sin(ang) * 0.034; pts2.push([u, v]); } ridges.push(pts2); }
+      ridges.forEach((pts2) => { const dd = curve(pts2); path(lc, dd, 'none', { stroke: edge(COL[k], 0.42), w: W * 0.05 }); path(lc, dd, 'none', { stroke: COL[k], w: W * 0.038 }); }); // (the folds: winding rounded ridges, gyri, packed together)
+      ridges.forEach((pts2) => path(lc, curve(pts2.map(([uu, vv]) => [uu - 0.004, vv + 0.006])), 'none', { stroke: lite(COL[k], 0.45), w: W * 0.012, op: 0.6 })); // (each lit along its top)
+    });
+    // the deep grooves between lobes: central sulcus and lateral (Sylvian) fissure
+    if (pc === 'all') {
+    path(cc, curve([[0.02, 0.84], [-0.03, 0.68], [-0.05, 0.56], [-0.08, 0.43]]), 'none', { stroke: '#5a3a3a', w: sw * 1.6, op: 0.6 });
+    path(cc, curve([[-0.38, 0.37], [-0.2, 0.4], [0.05, 0.45], [0.25, 0.47]]), 'none', { stroke: '#5a3a3a', w: sw * 1.8, op: 0.65 });
+    path(g, cer, 'none', { stroke: '#6a4a4a', w: sw * 1.2 }); }
+    else { const [, pts] = lobes.find(([k]) => k === pc), d = 'M' + pts.map(([u, v]) => P(u, v).map(fx).join(',')).join('L') + 'Z'; path(clipTo(g, d), cer, 'none', { stroke: '#6a4a4a', w: sw * 2.4 }); path(cc, d, 'none', { stroke: '#6a4a4a', w: sw * 2.4 }); } // (one lobe: its own outline)
+    const lit = mk('radialGradient', { id: `${id}lit`, cx: 0.35, cy: 0.2, r: 0.8 }); [[0, 'rgba(255,255,255,0.35)'], [0.5, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,0.18)']].forEach(([o, c]) => lit.appendChild(mk('stop', { offset: o, 'stop-color': c }))); defs.appendChild(lit);
+    if (pc === 'all') path(g, cer, `url(#${id}lit)`);
+    }
+  } else if (kind === 'nephron') { // the textbook layout: the renal corpuscle top left, the tubules, the loop of Henle down into the medulla, the collecting duct
+    if (pc === 'all') { path(g, line([[-0.5, 0.58], [0.5, 0.58]]), 'none', { stroke: '#b9a08a', w: sw, dash: `${fx(W * 0.02)} ${fx(W * 0.015)}` }); } // (cortex above, medulla below)
+    // blood: afferent arteriole in, efferent out, peritubular capillaries round the tubules
+    if (want('arterioles')) { tube(g, [[-0.5, 0.92], [-0.42, 0.9], [-0.33, 0.86]], 0.035, '#d8342e'); }
+    if (want('arterioles')) { tube(g, [[-0.33, 0.82], [-0.4, 0.78], [-0.48, 0.79]], 0.03, '#b8292a'); }
+    if (want('vessels')) { path(g, curve([[-0.48, 0.79], [-0.3, 0.7], [0.0, 0.74], [0.15, 0.62], [0.05, 0.4], [0.02, 0.15], [0.08, 0.05]]), 'none', { stroke: '#d8342e', w: sw * 1.3, op: 0.55 }); }
+    if (want('vessels')) { path(g, curve([[0.08, 0.05], [0.12, 0.2], [0.1, 0.42], [0.22, 0.62], [0.35, 0.7], [0.5, 0.68]]), 'none', { stroke: '#3c6fd0', w: sw * 1.3, op: 0.55 }); }
+    // Bowman's capsule (a cup) round the glomerulus (a knot of capillaries)
+    if (want('capsule')) { path(g, soft([[-0.4, 0.94], [-0.22, 0.96], [-0.14, 0.86], [-0.17, 0.75], [-0.28, 0.7], [-0.38, 0.73], [-0.35, 0.78], [-0.27, 0.75], [-0.2, 0.8], [-0.2, 0.88], [-0.27, 0.92], [-0.37, 0.89]]), grad('#e8b48a', { cx: 0.4, cy: 0.3 }), { stroke: '#a8744a' }); }
+    if (want('glomerulus')) { let knot = ''; for (let i = 0; i < 16; i++) { const a = i * 0.9, r1 = 0.03 + (i % 3) * 0.012; knot += curve([[-0.285 + Math.cos(a) * r1, 0.835 + Math.sin(a) * r1], [-0.285 + Math.cos(a + 1.2) * (r1 + 0.02), 0.835 + Math.sin(a + 1.2) * (r1 + 0.02)], [-0.285 + Math.cos(a + 2.6) * r1, 0.835 + Math.sin(a + 2.6) * r1]]); }
+    path(g, knot, 'none', { stroke: '#a81e1a', w: sw * 3.4 }); path(g, knot, 'none', { stroke: '#e8574e', w: sw * 1.8 }); path(g, knot, 'none', { stroke: '#f8a09a', w: sw * 0.6, op: 0.7 }); }
+    // proximal convoluted tubule, loop of Henle, distal convoluted tubule, collecting duct
+    const tub = '#e9a77a';
+    if (want('pct')) { tube(g, [[-0.16, 0.79], [-0.08, 0.76], [-0.1, 0.68], [0.0, 0.66], [0.04, 0.74], [-0.04, 0.8], [0.06, 0.84], [0.12, 0.76], [0.06, 0.68], [0.1, 0.6]], 0.07, tub); }
+    if (want('loop')) { tube(g, [[0.1, 0.6], [0.08, 0.42], [0.08, 0.2], [0.11, 0.08], [0.17, 0.05], [0.22, 0.08], [0.24, 0.2], [0.24, 0.42], [0.25, 0.6]], 0.055, '#d9b06a'); }
+    if (want('dct')) { tube(g, [[0.25, 0.6], [0.3, 0.66], [0.22, 0.72], [0.28, 0.8], [0.36, 0.76], [0.32, 0.68], [0.4, 0.66], [0.42, 0.72]], 0.065, '#e39a6a'); }
+    if (want('duct')) { tube(g, [[0.42, 0.98], [0.42, 0.72], [0.43, 0.4], [0.44, 0.0]], 0.08, '#e8d49a', false); }
+    // urine flows: the filtrate moves along the tubule (dots), out down the collecting duct
+    if (moving && pc === 'all') [[-0.15, 0.79], [0.09, 0.5], [0.24, 0.3], [0.43, 0.4]].forEach(([u, v], i) => { const [ox, oy] = P(u, v); const gg = mk('g', { class: 'ld-anim ld-a-glow', style: `transform-origin:${fx(ox)}px ${fx(oy)}px;animation-delay:${i * 0.35}s` }); g.appendChild(gg); path(gg, circ(u, v, 0.012), '#f6e27a', { stroke: '#a8903a', w: sw * 0.6 }); });
+  } else if (kind === 'dna') { // a double helix standing up: the two sugar-phosphate backbones, and the base pairs between them (A-T, G-C)
+    const turns = 2, top = 1.62, amp = 0.34, steps = 160, pairs = 20;
+    const at = (t, ph) => { const a = t * turns * Math.PI * 2 + ph; return { u: Math.sin(a) * amp, z: Math.cos(a), v: 0.04 + t * (top - 0.08) }; };
+    const BASE = { A: '#57b85a', T: '#f2c14e', G: '#4a7fd0', C: '#e0524a' };
+    const strand = (ph, col) => { const runs = []; let cur = null; for (let i = 0; i <= steps; i++) { const p = at(i / steps, ph), fr = p.z >= 0; if (!cur || cur.front !== fr) { const prev = cur && cur.pts[cur.pts.length - 1]; cur = { front: fr, pts: prev ? [prev] : [], col }; runs.push(cur); } cur.pts.push([p.u, p.v]); } return runs.map((r) => ({ z: r.front ? 1 : -1, d: line(r.pts), col: r.col })); };
+    const s1 = strand(0, '#e8742a'), s2 = strand(Math.PI, '#7a4fc0');
+    const back = [...s1, ...s2].filter((q) => q.z < 0), front = [...s1, ...s2].filter((q) => q.z >= 0);
+    const ribbon = (q, k) => { path(g, q.d, 'none', { stroke: edge(q.col, 0.35 + k * 0.1), w: W * 0.07 }); path(g, q.d, 'none', { stroke: k ? lite(q.col, 0.05) : q.col, w: W * 0.055 }); };
+    back.forEach((q) => ribbon(q, 0));
+    const seq = 'ATGCTAGCATCGGATCCATG';
+    for (let i = 0; i < pairs; i++) {
+      const t = (i + 0.5) / pairs, a = at(t, 0), b = at(t, Math.PI), one = seq[i % seq.length], two = { A: 'T', T: 'A', G: 'C', C: 'G' }[one];
+      const mid = (a.u + b.u) / 2, hw = W * 0.016;
+      [[a, one], [b, two]].forEach(([p, base]) => { path(g, line([[p.u, p.v], [mid + (p.u > mid ? 0.008 : -0.008), p.v]]), 'none', { stroke: edge(BASE[base], 0.3), w: hw * 2.1 }); path(g, line([[p.u, p.v], [mid + (p.u > mid ? 0.008 : -0.008), p.v]]), 'none', { stroke: BASE[base], w: hw * 1.6 }); });
+      if (Math.abs(a.u - b.u) > 0.12) path(g, line([[mid - 0.006, a.v], [mid + 0.006, a.v]]), 'none', { stroke: '#ffffff', w: hw * 1.4, op: 0.9 }); // (the hydrogen bonds between the pair)
+      [a, b].forEach((p) => path(g, circ(p.u, p.v, 0.022), grad('#f6d24a', { l: 0.4 }), { stroke: '#b8901a', w: sw * 0.6 })); // (a phosphate)
+    }
+    front.forEach((q) => ribbon(q, 1));
+  } else if (kind === 'cell') { // a cell at one stage of mitosis or meiosis: its membrane, its nucleus or its chromosomes, the spindle
+    const st = CELL_STAGES.includes(String(s.stage)) ? String(s.stage) : 'interphase', meio = /\d$|gametes/.test(st);
+    const wide = cellWide(st), H = 1 / wide, r0 = 0.45 * H; // (r0: one cell's radius, in parts of the width)
+    const MEM = meio ? '#cfe8b8' : '#d6c8ec', NUC = meio ? '#9cd07a' : '#b49ad8';
+    const cell = (cu, cv, r, rx = r, ry = r) => { path(g, oval(cu, cv, rx, ry), grad(MEM, { cx: 0.4, cy: 0.35, l: 0.35, d: 0.12 }), { stroke: edge(MEM, 0.45), w: sw * 1.4 }); shine(g, cu - rx * 0.45, cv + ry * 0.5, rx * 0.25, ry * 0.12, -25, 0.5); };
+    const nucleus = (cu, cv, r, chromatin = true) => { path(g, circ(cu, cv, r), grad(NUC, { cx: 0.4, cy: 0.35, l: 0.25, d: 0.2 }), { stroke: edge(NUC, 0.45) }); if (chromatin) { let d = ''; for (let i = 0; i < 7; i++) d += curve([[cu + (R() - 0.5) * r * 1.2, cv + (R() - 0.5) * r * 1.2], [cu + (R() - 0.5) * r * 1.3, cv + (R() - 0.5) * r * 1.3], [cu + (R() - 0.5) * r * 1.2, cv + (R() - 0.5) * r * 1.2]]); path(g, d, 'none', { stroke: '#5a3a8a', w: sw * 0.8, op: 0.7 }); path(g, circ(cu + r * 0.25, cv + r * 0.2, r * 0.2), edge(NUC, 0.3), { op: 0.7 }); } };
+    const centro = (cu, cv) => { path(g, circ(cu, cv, 0.018 * H), '#f2a83a', { stroke: '#a86a1a', w: sw * 0.6 }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; path(g, line([[cu + Math.cos(a) * 0.025 * H, cv + Math.sin(a) * 0.025 * H], [cu + Math.cos(a) * 0.045 * H, cv + Math.sin(a) * 0.045 * H]]), 'none', { stroke: '#d8a04a', w: sw * 0.6 }); } };
+    const spindle = (cu, cv, half, rows) => { [-1, 1].forEach((sd) => { const pu = cu + sd * half; centro(pu, cv); rows.forEach((rv) => path(g, curve([[pu, cv], [cu + sd * half * 0.45, cv + rv * 0.6], [cu, cv + rv]]), 'none', { stroke: '#7ab86a', w: sw * 0.6, op: 0.75 })); }); };
+    const CH = { r: '#e0524a', b: '#3c6fd0' };
+    // an X chromosome (two sister chromatids joined at the centromere), a V (one chromatid pulled by its centromere), a rod
+    const X = (cu, cv, len, col, rot = 0, mix = null) => { const a = rot * Math.PI / 180, c = Math.cos(a), s2 = Math.sin(a), Q = (p, q) => [cu + p * c - q * s2, cv + p * s2 + q * c]; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sp, sv], k) => { const cl = mix && k >= 2 ? mix : col; path(g, line([Q(0, 0), Q(sp * len * 0.16, sv * len * 0.5)]), 'none', { stroke: edge(cl, 0.35), w: W * 0.03 * H }); path(g, line([Q(0, 0), Q(sp * len * 0.16, sv * len * 0.5)]), 'none', { stroke: cl, w: W * 0.022 * H }); }); path(g, circ(cu, cv, 0.008 * H), edge(col, 0.5)); };
+    const V = (cu, cv, len, col, dir) => { const tip = [cu, cv], d1 = [cu - dir * len * 0.45, cv + len * 0.28], d2 = [cu - dir * len * 0.45, cv - len * 0.28]; [d1, d2].forEach((p) => { path(g, curve([tip, [(tip[0] + p[0]) / 2, (tip[1] + p[1]) / 2 + (p[1] > cv ? 0.01 : -0.01)], p]), 'none', { stroke: edge(col, 0.35), w: W * 0.03 * H }); path(g, curve([tip, [(tip[0] + p[0]) / 2, (tip[1] + p[1]) / 2 + (p[1] > cv ? 0.01 : -0.01)], p]), 'none', { stroke: col, w: W * 0.022 * H }); }); };
+    const rod = (cu, cv, len, col, rot = 0) => { const a = rot * Math.PI / 180; path(g, line([[cu - Math.sin(a) * len / 2, cv - Math.cos(a) * len / 2], [cu + Math.sin(a) * len / 2, cv + Math.cos(a) * len / 2]]), 'none', { stroke: edge(col, 0.35), w: W * 0.03 * H }); path(g, line([[cu - Math.sin(a) * len / 2, cv - Math.cos(a) * len / 2], [cu + Math.sin(a) * len / 2, cv + Math.cos(a) * len / 2]]), 'none', { stroke: col, w: W * 0.022 * H }); };
+    const L1 = 0.2 * H, L2 = 0.13 * H, cv0 = 0.5 * H;
+    if (st === 'interphase' || st === 'prophase' || st === 'prophase1') {
+      cell(0, cv0, r0);
+      if (st === 'interphase') { nucleus(0, cv0, r0 * 0.5); centro(r0 * 0.55, cv0 + r0 * 0.55); }
+      else { path(g, circ(0, cv0, r0 * 0.62), NUC, { op: 0.25, stroke: edge(NUC, 0.4), dash: `${fx(W * 0.02)} ${fx(W * 0.015)}` }); // (the nuclear envelope breaking down)
+        if (st === 'prophase') { X(-0.1 * H, cv0 + 0.08 * H, L1, CH.r, 20); X(0.1 * H, cv0 + 0.1 * H, L1, CH.b, -15); X(-0.08 * H, cv0 - 0.13 * H, L2, CH.r, -30); X(0.1 * H, cv0 - 0.12 * H, L2, CH.b, 25); }
+        else { X(-0.06 * H, cv0 + 0.09 * H, L1, CH.r, 0, CH.b); X(0.06 * H, cv0 + 0.09 * H, L1, CH.b, 0, CH.r); X(-0.05 * H, cv0 - 0.12 * H, L2, CH.r); X(0.05 * H, cv0 - 0.12 * H, L2, CH.b); } // (homologous pairs side by side, crossing over)
+        centro(-r0 * 0.75, cv0); centro(r0 * 0.75, cv0); }
+    } else if (st === 'metaphase' || st === 'metaphase1' || st === 'metaphase2') {
+      cell(0, cv0, r0); spindle(0, cv0, r0 * 0.85, [-0.18 * H, -0.06 * H, 0.06 * H, 0.18 * H]);
+      path(g, line([[0, cv0 - r0 * 0.85], [0, cv0 + r0 * 0.85]]), 'none', { stroke: '#8a7aa8', w: sw * 0.7, dash: `${fx(W * 0.012)} ${fx(W * 0.012)}`, op: 0.6 }); // (the metaphase plate)
+      if (st === 'metaphase') { X(0, cv0 + 0.2 * H, L1, CH.r, 90); X(0, cv0 + 0.07 * H, L1, CH.b, 90); X(0, cv0 - 0.06 * H, L2, CH.r, 90); X(0, cv0 - 0.17 * H, L2, CH.b, 90); }
+      else if (st === 'metaphase1') { X(-0.09 * H, cv0 + 0.1 * H, L1, CH.r, 90, CH.b); X(0.09 * H, cv0 + 0.1 * H, L1, CH.b, 90, CH.r); X(-0.065 * H, cv0 - 0.12 * H, L2, CH.b, 90); X(0.065 * H, cv0 - 0.12 * H, L2, CH.r, 90); }
+      else { X(0, cv0 + 0.1 * H, L1, CH.r, 90, CH.b); X(0, cv0 - 0.12 * H, L2, CH.b, 90); }
+    } else if (st === 'anaphase' || st === 'anaphase1' || st === 'anaphase2') {
+      const rx = st === 'anaphase2' ? r0 : 0.62 * wide * H, half = rx * 0.85;
+      cell(0, cv0, r0, rx, r0 * 0.92); spindle(0, cv0, half, [-0.16 * H, 0.0, 0.16 * H]);
+      if (st === 'anaphase1') { X(-half * 0.55, cv0 + 0.1 * H, L1, CH.r, 90, CH.b); X(half * 0.55, cv0 + 0.1 * H, L1, CH.b, 90, CH.r); X(-half * 0.5, cv0 - 0.12 * H, L2, CH.b, 90); X(half * 0.5, cv0 - 0.12 * H, L2, CH.r, 90); }
+      else { const rows = st === 'anaphase' ? [[0.17, CH.r, L1], [0.06, CH.b, L1], [-0.06, CH.r, L2], [-0.17, CH.b, L2]] : [[0.1, CH.r, L1], [-0.1, CH.b, L2]]; rows.forEach(([dv, col, len]) => [-1, 1].forEach((sd) => V(sd * half * 0.55, cv0 + dv * H, len * 0.9, col, -sd))); }
+    } else if (st === 'telophase' || st === 'telophase1') { // two nuclei forming, the cell pinching in two
+      const cu = 0.25 * wide * H * 1.2, rr = r0 * 0.88;
+      path(g, soft([[-cu - rr, cv0], [-cu - rr * 0.7, cv0 + rr * 0.72], [-cu, cv0 + rr], [-rr * 0.25, cv0 + rr * 0.55], [0, cv0 + rr * 0.35], [rr * 0.25, cv0 + rr * 0.55], [cu, cv0 + rr], [cu + rr * 0.7, cv0 + rr * 0.72], [cu + rr, cv0], [cu + rr * 0.7, cv0 - rr * 0.72], [cu, cv0 - rr], [rr * 0.25, cv0 - rr * 0.55], [0, cv0 - rr * 0.35], [-rr * 0.25, cv0 - rr * 0.55], [-cu, cv0 - rr], [-cu - rr * 0.7, cv0 - rr * 0.72]]), grad(MEM, { cx: 0.4, cy: 0.35, l: 0.35, d: 0.12 }), { stroke: edge(MEM, 0.45), w: sw * 1.4 });
+      [-1, 1].forEach((sd) => { if (st === 'telophase') { nucleus(sd * cu, cv0, rr * 0.5, false); rod(sd * cu - 0.04 * H, cv0 + 0.03 * H, L1 * 0.7, CH.r, 20); rod(sd * cu + 0.04 * H, cv0 + 0.04 * H, L1 * 0.7, CH.b, -15); rod(sd * cu - 0.03 * H, cv0 - 0.08 * H, L2 * 0.7, CH.r, -10); rod(sd * cu + 0.04 * H, cv0 - 0.07 * H, L2 * 0.7, CH.b, 25); }
+        else { X(sd * cu, cv0 + 0.07 * H, L1 * 0.85, sd < 0 ? CH.r : CH.b, 10, sd < 0 ? CH.b : CH.r); X(sd * cu, cv0 - 0.1 * H, L2 * 0.85, sd < 0 ? CH.b : CH.r, -10); } });
+    } else if (st === 'cytokinesis') {
+      const cu = 0.25 * wide * H * 1.1; [-1, 1].forEach((sd) => { cell(sd * cu, cv0, r0 * 0.88); nucleus(sd * cu, cv0, r0 * 0.45); });
+    } else if (st === 'prophase2') { cell(0, cv0, r0); X(-0.02 * H, cv0 + 0.08 * H, L1, CH.r, 25, CH.b); X(0.03 * H, cv0 - 0.11 * H, L2, CH.b, -20); centro(-r0 * 0.75, cv0); centro(r0 * 0.75, cv0); }
+    else if (st === 'telophase2' || st === 'gametes') { // four haploid cells, each different
+      const cu = 0.12 * wide * H * 2.3, rr = r0 * 0.5; const mixes = [[CH.r, CH.b], [CH.b, CH.r], [CH.r, CH.r], [CH.b, CH.b]];
+      [-1.5, -0.5, 0.5, 1.5].forEach((k, i) => { const u = k * cu * 0.78; cell(u, cv0, rr); rod(u - 0.03 * H, cv0 + 0.02 * H, L1 * 0.55, mixes[i][0], 10); rod(u + 0.03 * H, cv0 - 0.03 * H, L2 * 0.55, mixes[i][1], -15); });
+    }
+  } else if (kind === 'lungs') { // from the front: the larynx and trachea, the bronchi branching into each lung, the heart between them, the diaphragm under
+    const LC = '#e89a9a';
+    if (want('diaphragm')) { path(g, soft([[-0.5, 0.08], [-0.3, 0.2], [0, 0.24], [0.3, 0.2], [0.5, 0.08], [0.5, 0.03], [0.3, 0.13], [0, 0.17], [-0.3, 0.13], [-0.5, 0.03]]), grad('#c9584e', { cx: 0.5, cy: 0.3 }), { stroke: '#8a2e28' }); } // (diaphragm)
+    const rl = soft([[-0.07, 0.86], [-0.14, 0.9], [-0.28, 0.82], [-0.4, 0.62], [-0.46, 0.4], [-0.46, 0.22], [-0.3, 0.2], [-0.12, 0.22], [-0.06, 0.38], [-0.07, 0.62]]);
+    const ll = soft([[0.07, 0.86], [0.14, 0.9], [0.27, 0.82], [0.38, 0.62], [0.44, 0.4], [0.44, 0.22], [0.3, 0.2], [0.18, 0.24], [0.12, 0.32], [0.17, 0.42], [0.09, 0.5], [0.07, 0.62]]);
+    [[rl, 'rightlung'], [ll, 'leftlung']].filter(([, k2]) => want(k2)).forEach(([d]) => { path(g, d, grad(LC, { cx: 0.4, cy: 0.3, l: 0.25, d: 0.2 }), { stroke: edge(LC, 0.45), w: sw * 1.3 }); const cl = clipTo(g, d); let sp = ''; for (let i = 0; i < 90; i++) { const [px, py] = [(R() - 0.5) * 0.9, 0.2 + R() * 0.7]; sp += circ(px, py, 0.006); } path(cl, sp, edge(LC, 0.25), { op: 0.35 }); });
+    if (want('rightlung')) { path(g, curve([[-0.42, 0.5], [-0.28, 0.48], [-0.1, 0.56]]), 'none', { stroke: edge(LC, 0.35), w: sw * 1.1 }); path(g, curve([[-0.44, 0.34], [-0.3, 0.38], [-0.14, 0.32]]), 'none', { stroke: edge(LC, 0.35), w: sw * 1.1 }); } // (the right lung's three lobes)
+    if (want('leftlung')) { path(g, curve([[0.4, 0.3], [0.3, 0.45], [0.12, 0.66]]), 'none', { stroke: edge(LC, 0.35), w: sw * 1.1 }); } // (the left lung's two)
+    if (want('heart')) { path(g, soft([[0.02, 0.48], [0.14, 0.44], [0.2, 0.34], [0.12, 0.24], [0.02, 0.22], [-0.06, 0.28], [-0.06, 0.4]]), grad('#c8443a', { l: 0.3 }), { stroke: '#7a1e18' }); } // (the heart, between them)
+    // the airways: larynx, trachea with its rings, bronchi, bronchioles branching
+    if (want('trachea')) { path(g, soft([[-0.05, 1.04], [0.05, 1.04], [0.055, 0.98], [-0.055, 0.98]]), '#c9d6e6', { stroke: '#7a8aa0' }); }
+    if (want('trachea')) { tube(g, [[0, 0.98], [0, 0.62]], 0.06, '#b9cde4', false); }
+    if (want('trachea')) { for (let v = 0.65; v < 0.97; v += 0.035) path(g, line([[-0.028, v], [0.028, v]]), 'none', { stroke: '#8aa2c2', w: sw * 1.1 }); }
+    const branch = (u, v, ang, len, wd, depth) => { const u2 = u + Math.cos(ang) * len, v2 = v + Math.sin(ang) * len; tube(g, [[u, v], [u2, v2]], wd, '#c2d4ea', false); if (depth > 0) { branch(u2, v2, ang + 0.45, len * 0.68, wd * 0.72, depth - 1); branch(u2, v2, ang - 0.45, len * 0.68, wd * 0.72, depth - 1); } else { path(g, circ(u2, v2, 0.012), '#e87a8a', { stroke: '#b84a5a', w: sw * 0.5 }); } };
+    if (want('bronchi')) { branch(0, 0.62, Math.PI * 1.2, 0.15, 0.045, 4); branch(0, 0.62, -Math.PI * 0.2, 0.15, 0.04, 4); }
+  }
+  return root;
+}
+
 // ---------- a picture of a finished drawing (for Cassie to check her own work) ----------
 export async function snapshot(rawSpec) {
   const spec = clean(rawSpec); if (!spec) return null;
@@ -3510,7 +3709,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=364'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=365'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -3877,7 +4076,7 @@ function finishMat(T, colour, finish, { real, matte, glow }) {
 // tree, a flower or a rock stands at y 0; clouds, the sun and the moon float high above; roots grow below it). Surfaces
 // are bent by noise so nothing is a perfect ball: lumpy leafy crowns, rough bark, jagged pine tiers, faceted rocks;
 // every clump a slightly different green, and matte natural materials that catch the light like the real thing.
-const KIT3 = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
+const KIT3 = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
 const KIT3_KINDS = {
   tree: ['round', 'oak', 'pine', 'bush', 'palm', 'blossom', 'fruit', 'autumn', 'bare'],
   flower: ['sunflower', 'daisy', 'tulip', 'rose', 'lily', 'lavender', 'blossom', 'hydrangea'],
@@ -3887,11 +4086,20 @@ const KIT3_KINDS = {
   get animal() { return ANIMAL_KINDS; },
   get appliance() { return APPL_KINDS; },
   get food() { return FOOD_KINDS; },
+  get bio() { return ['dna', 'nephron', 'brain', 'cell']; },
 };
 // the box a kit model fills, from where it stands (for the model's checks and the camera)
 function kit3Box(s, pos) {
   const t = String(s.t || '').toLowerCase(), h = Math.abs(n3(s.h ?? s.size, t === 'tree' ? 3 : 1)), w = Math.abs(n3(s.w ?? s.r ?? s.size, 1)), r = Math.abs(n3(s.r ?? s.size, 0.6));
   const [x, y, z] = pos, sq = (a, lo, hi) => [x - a, y + lo, z - a, x + a, y + hi, z + a];
+  if (t === 'bio') { // (v365) DNA standing up; a nephron piece (or all of it, exploded, the tissue block under it)
+    const L = Math.min(10, Math.max(0.1, Math.abs(n3(s.w ?? s.size, 1)))), k = String(s.kind), pc = String(s.piece || 'all');
+    if (k === 'dna') return [x - 0.4 * L, y, z - 0.4 * L, x + 0.4 * L, y + 1.7 * L, z + 0.4 * L];
+    if (k === 'brain') { const b = { frontal: [-0.52, 0.42, 0.14, 0.98], parietal: [-0.06, 0.55, 0.46, 0.98], temporal: [-0.36, 0.3, 0.36, 0.64], occipital: [0.2, 0.36, 0.52, 0.9], cerebellum: [0.08, 0.24, 0.46, 0.5], stem: [0, 0.02, 0.2, 0.47] }[pc] || [-0.52, 0.02, 0.52, 0.98]; return [x + b[0] * L, y + b[1] * L, z - 0.4 * L, x + b[2] * L, y + b[3] * L, z + 0.4 * L]; }
+    if (k === 'cell') { const st = String(s.stage), hw = /^anaphase/.test(st) ? 0.65 : /^telophase1?$|cytokinesis/.test(st) ? 0.71 : /telophase2|gametes/.test(st) ? 0.85 : 0.5; return [x - hw * L, y, z - 0.5 * L, x + hw * L, y + L, z + 0.5 * L]; }
+    const bx = { glomerulus: [-0.45, 0.1, 0.45, 0.35], capsule: [-0.2, 0, 0.2, 0.2], pct: [-0.35, 0, 0.35, 0.2], loop: [-0.15, 0, 0.15, 0.5], dct: [-0.35, 0, 0.35, 0.18], duct: [0.3, -0.6, 0.5, 1.0], tissue: [-0.55, -1.15, 0.55, -0.4], all: [-0.55, -1.15, 0.55, 2.0] }[pc] || [-0.5, 0, 0.5, 1];
+    return [x + bx[0] * L, y + bx[1] * L, z - 0.3 * L, x + bx[2] * L, y + bx[3] * L, z + 0.3 * L];
+  }
   if (t === 'food') { // (v329) on the table, its width along x
     const A = FOOD[String(s.kind)] || FOOD.apple, L = Math.min(8, Math.max(0.05, Math.abs(n3(s.w ?? s.size, 1)))), both = s.view === 'both' && !!A.cut, cut = s.view === 'cut' && !!A.cut;
     const tall = both ? L * 0.48 * A.asp : cut ? L * (A.b === 'long' ? 0.1 : 0.48) : L * A.asp, deep = L * (A.b === 'long' || A.b === 'banana' || A.b === 'corn' ? 0.3 : 0.5);
@@ -4856,6 +5064,108 @@ function kit3d(T, s, mat) {
     else build(G, L, cutOnly);
     if (anim.length && !s.still) G.userData.animate = (time) => anim.forEach((f) => f(time));
     G.rotation.y = ({ x: Math.PI / 2, '-x': -Math.PI / 2, '-z': Math.PI, left: Math.PI, right: 0 })[s.facing] || 0;
+  } else if (t === 'bio') { // (v365) DNA turning slowly, and a nephron's pieces (glomerulus, capsule, tubules, loop of Henle, collecting duct, kidney tissue)
+    const L = Math.min(10, Math.max(0.1, Math.abs(n3(s.w ?? s.size, 1)))), gloss = (hex, rough = 0.35) => M(hex, rough, { clear: true });
+    const tubeAlong = (pts, r, m, parent = G, seg = 64) => { const c = new T.CatmullRomCurve3(pts.map(([a, b, cc]) => new T.Vector3(a * L, b * L, cc * L))); const e = new T.Mesh(new T.TubeGeometry(c, seg, r * L, 14, false), m); parent.add(e); return e; };
+    const anim = [];
+    if (kind === 'dna') {
+      const H = 1.7, amp = 0.3, turns = 2, n = 200, spin = new T.Group(); G.add(spin);
+      const at = (tt, ph) => [Math.sin(tt * turns * Math.PI * 2 + ph) * amp, 0.05 + tt * (H - 0.1), Math.cos(tt * turns * Math.PI * 2 + ph) * amp];
+      [[0, '#e8742a'], [Math.PI, '#7a4fc0']].forEach(([ph, c]) => tubeAlong(Array.from({ length: n + 1 }, (_, i) => at(i / n, ph)), 0.035, gloss(c, 0.3), spin, 400));
+      const BASE = { A: '#57b85a', T: '#f2c14e', G: '#4a7fd0', C: '#e0524a' }, seq = 'ATGCTAGCATCGGATCCATG', pm = gloss('#f6d24a', 0.25);
+      for (let i = 0; i < 20; i++) {
+        const tt = (i + 0.5) / 20, a = new T.Vector3(...at(tt, 0)).multiplyScalar(L), b = new T.Vector3(...at(tt, Math.PI)).multiplyScalar(L), mid = a.clone().add(b).multiplyScalar(0.5), one = seq[i], two = { A: 'T', T: 'A', G: 'C', C: 'G' }[one];
+        [[a, one], [b, two]].forEach(([p, base]) => { const len = p.distanceTo(mid) * 0.96, cyl = new T.Mesh(new T.CylinderGeometry(0.02 * L, 0.02 * L, len, 10), gloss(BASE[base], 0.4)); cyl.position.copy(p.clone().add(mid).multiplyScalar(0.5)); cyl.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), mid.clone().sub(p).normalize()); spin.add(cyl); });
+        [a, b].forEach((p) => { const ph = new T.Mesh(new T.SphereGeometry(0.045 * L, 14, 10), pm); ph.position.copy(p); spin.add(ph); });
+      }
+      anim.push((tm) => { spin.rotation.y = tm * 0.5; });
+    } else if (kind === 'nephron') {
+      const piece = String(s.piece || 'all'), place = (name, dy) => { const g2 = new T.Group(); g2.position.y = dy * L; G.add(g2); return g2; };
+      const want = (p) => piece === 'all' || piece === p, all = piece === 'all';
+      const red = gloss('#c8302a', 0.4), tub = gloss('#e09a72', 0.45), loopD = gloss('#d98a6a', 0.45), loopA = gloss('#c9b45a', 0.45), duct = gloss('#e6d39a', 0.4);
+      if (want('glomerulus')) { const P2 = place('glomerulus', all ? 1.55 : 0.15); const pts = []; const R2 = krand(31); for (let i = 0; i < 70; i++) { const a = R2() * Math.PI * 2, b = Math.acos(2 * R2() - 1), r = 0.08 + R2() * 0.05; pts.push([Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r * 0.8 + 0.12, Math.sin(b) * Math.sin(a) * r]); } tubeAlong(pts, 0.016, red, P2, 500); tubeAlong([[-0.42, 0.22, 0], [-0.25, 0.2, 0], [-0.1, 0.15, 0]], 0.035, gloss('#d8342e', 0.35), P2); tubeAlong([[0.1, 0.16, 0.02], [0.25, 0.22, 0], [0.42, 0.22, 0]], 0.03, gloss('#a8262a', 0.35), P2); }
+      if (want('capsule')) { const P2 = place('capsule', all ? 1.42 : 0.15); const cup = new T.Mesh(new T.SphereGeometry(0.17 * L, 40, 20, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), gloss('#d9a27a', 0.55)); cup.material = cup.material.clone(); cup.material.side = T.DoubleSide; cup.position.y = 0.17 * L; P2.add(cup); }
+      const coil = (y0, m, r, parent) => { const pts = []; for (let i = 0; i <= 60; i++) { const tt = i / 60, a = tt * Math.PI * 6; pts.push([-0.3 + tt * 0.6, y0 + Math.sin(a) * 0.05, Math.cos(a) * 0.12 + Math.sin(tt * 9) * 0.03]); } return tubeAlong(pts, r, m, parent); };
+      if (want('pct')) { const P2 = place('pct', all ? 1.12 : 0); coil(0.1, tub, 0.042, P2); }
+      if (want('loop')) { const P2 = place('loop', all ? 0.55 : 0); const d = []; const a2 = []; for (let i = 0; i <= 30; i++) { const tt = i / 30; d.push([-0.09, 0.45 - tt * 0.38, 0]); } for (let i = 0; i <= 12; i++) { const a = Math.PI + i / 12 * Math.PI; d.push([Math.cos(a) * 0.09, 0.07 + Math.sin(a) * 0.07, 0]); } for (let i = 0; i <= 30; i++) a2.push([0.09, 0.07 + i / 30 * 0.38, 0]); tubeAlong(d, 0.035, loopD, P2); tubeAlong(a2, 0.042, loopA, P2); }
+      if (want('dct')) { const P2 = place('dct', all ? 0.32 : 0); coil(0.08, gloss('#d88a62', 0.45), 0.04, P2); }
+      if (want('duct')) { const P2 = place('duct', all ? -0.35 : 0); tubeAlong([[0.38, 1.0, 0], [0.38, 0.4, 0], [0.39, -0.1, 0], [0.4, -0.55, 0]], 0.05, duct, P2); [[0.38, 0.7, 1], [0.39, 0.2, -1], [0.4, -0.3, 1]].forEach(([x0, y0, sd]) => tubeAlong([[x0, y0, 0], [x0 + sd * 0.08, y0 + 0.07, 0.02]], 0.03, duct, P2)); }
+      if (want('tissue')) { const P2 = place('tissue', 0); const cortex = new T.Mesh(new T.BoxGeometry(1.1 * L, 0.3 * L, 0.6 * L), gloss('#9a2e26', 0.7)); cortex.position.y = -0.55 * L; P2.add(cortex); const med = new T.Mesh(new T.BoxGeometry(1.1 * L, 0.45 * L, 0.6 * L), gloss('#7a2420', 0.75)); med.position.y = -0.925 * L; P2.add(med); [[-0.25, '#3c6fd0'], [-0.1, '#d8342e'], [0.15, '#3c6fd0'], [0.25, '#d8342e']].forEach(([x0, c]) => { tubeAlong([[x0, -0.42, 0.305], [x0 + 0.03, -0.7, 0.305], [x0 - 0.02, -1.1, 0.305]], 0.014, gloss(c, 0.4), P2); }); }
+    } else if (kind === 'brain') { // the brain from the side, its front toward -x: four lobes in their colours with folds (gyri), the cerebellum and the brain stem; one piece alone where it sits
+      const piece = String(s.piece || 'all'), want = (p) => piece === 'all' || piece === p;
+      const LOBE = { frontal: '#b58ad6', parietal: '#f0c24e', temporal: '#6fa8dc', occipital: '#7cc47f' };
+      const sylv = (x) => -0.14 + (x + 0.3) * 0.32, cl = (y) => -0.03 + y * 0.45, oc = (y) => 0.3 + y * 0.28; // the Sylvian fissure: temporal lobe below it
+      const lobeD = (lb, x, y) => { const o = x - oc(y), tr = Math.min(sylv(x) - y, x + 0.34), c = cl(y) - x; return lb === 'occipital' ? o : lb === 'temporal' ? Math.min(tr, -o) : lb === 'frontal' ? Math.min(c, -tr, -o) : Math.min(-c, -tr, -o); }; // (how far inside a lobe a point is: below 0, outside it)
+      const lobeOf = (x, y) => (x > oc(y) ? 'occipital' : y < sylv(x) && x > -0.34 ? 'temporal' : x < cl(y) ? 'frontal' : 'parietal');
+      const wv = (x, y, z) => { const a = x * 11 + Math.sin(y * 7 + z * 5) * 0.9, b = y * 11 + Math.sin(z * 6 + x * 8) * 0.9, c = z * 11 + Math.sin(x * 6 + y * 9) * 0.9; return Math.sin(a + 0.6 * Math.cos(b)) * Math.cos(b - 0.4) + Math.sin(b + 0.7 * Math.sin(c)) * Math.cos(c + 1.1) + Math.sin(c + 0.5 * Math.cos(a)) * Math.cos(a + 2.1); };
+      const half = (side) => { // one hemisphere: an ellipsoid with its bottom tucked in, folded by the zero lines of a smooth field
+        const g = new T.SphereGeometry(1, 180, 120), p = g.attributes.position, n = p.count, col = new Float32Array(n * 3), lobe = new Array(n), v = new T.Vector3();
+        for (let i = 0; i < n; i++) {
+          v.fromBufferAttribute(p, i); let dx = v.x, dy = v.y, dz = v.z;
+          if (dy < -0.25) dy = -0.25 + (dy + 0.25) * 0.55; // a flatter base
+          const q = side * dz, qf = q < 0 ? -Math.pow(-q, 0.45) : q; // flat where the halves meet
+          let x = dx * 0.5, y = dy * 0.36, z = side * (0.2 + 0.19 * qf);
+          if (dy < -0.1 && dx < -0.25) y += (dx + 0.25) * 0.25 * Math.min(1, (-0.1 - dy) * 4); // the front lifted under the frontal lobe
+          const lb = lobeOf(x, y), f = wv(x * 2.4, y * 2.4, z * 2.4), ridge = Math.min(1, Math.abs(f) / 0.55), cen = Math.abs(x - cl(y)), syl = Math.abs(y - sylv(x)), occ = Math.abs(x - oc(y));
+          let d = 0.014 * (Math.pow(ridge, 0.4) - 0.62);
+          const gw = 0.032, groove = Math.min(cen < gw ? cen / gw : 1, syl < gw && x > -0.36 ? syl / gw : 1, occ < gw ? occ / gw : 1);
+          d -= 0.045 * Math.pow(1 - groove, 1.5);
+          const nx = dx / 0.5, ny = dy / 0.36, nz = side * Math.abs(qf) * Math.sign(q) / 0.19, len = Math.hypot(nx, ny, nz) || 1;
+          x += (nx / len) * d; y += (ny / len) * d; z += (nz / len) * d;
+          p.setXYZ(i, x, y, z); lobe[i] = lb;
+          const sh = (0.55 + 0.45 * Math.sqrt(ridge)) * (0.45 + 0.55 * groove); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh;
+        }
+        g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals();
+        return { g, lobe };
+      };
+      const lit = (hex) => { const m = M(hex, 0.55, { clear: true }).clone(); m.vertexColors = true; return m; };
+      for (const side of [-1, 1]) {
+        const { g, lobe } = half(side), idx = g.index.array, sh = g.attributes.color.array, n = lobe.length, pa = g.attributes.position;
+        for (const lb of Object.keys(LOBE)) { // (each lobe: the whole half, cut smoothly along its border: the vertices outside it are see-through and alphaTest drops them)
+          if (!want(lb)) continue;
+          const c4 = new Float32Array(n * 4); for (let i = 0; i < n; i++) { c4[i * 4] = sh[i * 3]; c4[i * 4 + 1] = sh[i * 3 + 1]; c4[i * 4 + 2] = sh[i * 3 + 2]; c4[i * 4 + 3] = Math.max(0, Math.min(1, 0.5 + lobeD(lb, pa.getX(i), pa.getY(i)) / 0.03)); }
+          const keep = []; for (let i = 0; i < idx.length; i += 3) if (c4[idx[i] * 4 + 3] > 0 || c4[idx[i + 1] * 4 + 3] > 0 || c4[idx[i + 2] * 4 + 3] > 0) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+          const map = new Map(), P3 = [], N3 = [], C4 = [], nr = g.attributes.normal; /* (only the points this lobe uses: its labels and its box are its own) */
+          const ix = keep.map((v) => { if (!map.has(v)) { map.set(v, map.size); P3.push(pa.getX(v), pa.getY(v), pa.getZ(v)); N3.push(nr.getX(v), nr.getY(v), nr.getZ(v)); C4.push(c4[v * 4], c4[v * 4 + 1], c4[v * 4 + 2], c4[v * 4 + 3]); } return map.get(v); });
+          const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(P3, 3)); g2.setAttribute('normal', new T.Float32BufferAttribute(N3, 3)); g2.setAttribute('color', new T.Float32BufferAttribute(C4, 4)); g2.setIndex(ix);
+          const m = lit(LOBE[lb]); m.alphaTest = 0.5; m.side = T.DoubleSide;
+          const e = new T.Mesh(g2, m); e.scale.setScalar(L); e.position.y = 0.62 * L; G.add(e);
+        }
+      }
+      if (want('cerebellum')) { // two rounded halves under the back, with fine folds (folia)
+        for (const side of [-1, 1]) {
+          const g = new T.SphereGeometry(1, 120, 80), p = g.attributes.position, col = new Float32Array(p.count * 3), v = new T.Vector3();
+          for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const r = 1 + 0.035 * Math.sin(v.y * 34 + Math.sin(v.x * 3) * 1.5); p.setXYZ(i, v.x * 0.17 * r, v.y * 0.11 * r, side * 0.11 + v.z * 0.12 * r); const sh = 0.7 + 0.3 * (0.5 + 0.5 * Math.sin(v.y * 34 + Math.sin(v.x * 3) * 1.5)); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh; }
+          g.setAttribute('color', new T.BufferAttribute(col, 3)); g.computeVertexNormals();
+          const e = new T.Mesh(g, lit('#e07a7a')); e.scale.setScalar(L); e.position.set(0.27 * L, 0.36 * L, 0); e.rotation.z = -0.25; G.add(e);
+        }
+      }
+      if (want('stem')) { const e = new T.Mesh(new T.CylinderGeometry(0.075 * L, 0.05 * L, 0.42 * L, 28, 1), M('#e8c9a0', 0.5, { clear: true })); e.position.set(0.1 * L, 0.24 * L, 0); e.rotation.z = -0.22; G.add(e); const pons = new T.Mesh(new T.SphereGeometry(0.085 * L, 28, 20), M('#e8c9a0', 0.5, { clear: true })); pons.scale.set(1, 0.8, 1); pons.position.set(0.06 * L, 0.38 * L, 0); G.add(pons); }
+    } else if (kind === 'cell') { // a dividing cell at one stage: see-through membrane, nucleus, X- and V-shaped chromosomes (red from one parent, blue from the other), spindle fibres
+      const st = CELL_STAGES.includes(String(s.stage)) ? String(s.stage) : 'interphase', mei = /1|2|gametes/.test(st), R0 = 0.5 * L;
+      const memC = mei ? '#8cc46a' : '#a98ad8', nucC = mei ? '#6aa84f' : '#8a6cc8', RED = gloss('#e0524a', 0.35), BLUE = gloss('#3c6fd0', 0.35);
+      const skin = (hex, op) => { const m = M(hex, 0.3, { clear: true }).clone(); m.transparent = true; m.opacity = Math.min(0.7, op * 1.35); m.depthWrite = false; m.side = T.DoubleSide; return m; };
+      const ball = (r, m, x, y = 0, z = 0, sx = 1) => { const e = new T.Mesh(new T.SphereGeometry(r, 40, 28), m); e.position.set(x, y + R0, z); e.scale.x = sx; G.add(e); return e; };
+      const rod = (a, b, m, r = 0.036 * L) => { const A = new T.Vector3(a[0], a[1] + R0, a[2]), B = new T.Vector3(b[0], b[1] + R0, b[2]), len = A.distanceTo(B); const e = new T.Mesh(new T.CapsuleGeometry(r, len, 6, 12), m); e.position.copy(A).add(B).multiplyScalar(0.5); e.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize()); G.add(e); return e; };
+      const X = (x, y, z, m, k = 1, tilt = 0) => { const h = 0.12 * L * k; [[-1, 1], [1, 1]].forEach(([sx]) => { const c = Math.cos(tilt + sx * 0.45), s2 = Math.sin(tilt + sx * 0.45); rod([x - s2 * h, y - c * h, z], [x + s2 * h, y + c * h, z], m); }); const cen = ball(0.03 * L, gloss('#3a2a2a', 0.4), x, y, z); return cen; };
+      const V = (x, y, z, m, dir, k = 1) => { const h = 0.1 * L * k; rod([x, y, z], [x - dir * h, y + h, z], m); rod([x, y, z], [x - dir * h, y - h, z], m); };
+      const I = (x, y, z, m, k = 1) => rod([x, y - 0.07 * L * k, z], [x, y + 0.07 * L * k, z], m);
+      const centro = (x, y = 0) => { ball(0.035 * L, gloss('#f2a33a', 0.3), x, y, 0); };
+      const spindle = (xa, xb, ends) => ends.forEach(([x, y, z]) => [xa, xb].forEach((cx) => rod([cx, 0, 0], [x, y, z], gloss('#8fc28a', 0.5), 0.006 * L)));
+      const chromatin = (cx, r) => { const R2 = krand(cx * 100 + 7), pts = []; let p = [0, 0, 0]; for (let i = 0; i < 40; i++) { p = p.map((q) => Math.max(-r * 0.7, Math.min(r * 0.7, q + (R2() - 0.5) * r * 0.5))); pts.push(new T.Vector3(cx + p[0], p[1] + R0, p[2])); } G.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 200, 0.007 * L, 6, false), gloss(mei ? '#3e7a2c' : '#5a3c9a', 0.5))); };
+      const cellAt = (x, r, sx = 1, nuc = true, inside = null) => { ball(r, skin(memC, 0.34), x, 0, 0, sx); if (nuc) { ball(r * 0.48, skin(nucC, 0.45), x); } if (inside) inside(x, r); };
+      if (st === 'interphase') { cellAt(0, R0, 1, true, (x, r) => { chromatin(x, r * 0.45); ball(r * 0.12, gloss('#4b3478', 0.5), x + r * 0.15, r * 0.12, 0); centro(r * 0.6, r * 0.5); }); }
+      else if (st === 'prophase' || st === 'prophase2') { ball(R0, skin(memC, 0.34), 0); ball(R0 * 0.55, skin(nucC, 0.14), 0); centro(-R0 * 0.75); centro(R0 * 0.75); (st === 'prophase' ? [[-0.1, 0.1, RED], [0.1, 0.12, BLUE], [-0.08, -0.12, RED, 0.7], [0.1, -0.1, BLUE, 0.7]] : [[-0.02, 0.06, RED], [0.04, -0.1, BLUE, 0.7]]).forEach(([x, y, m, k]) => X(x * L, y * L, 0.05 * L, m, k || 1, (x > 0 ? 0.3 : -0.3))); }
+      else if (st === 'metaphase' || st === 'metaphase2') { ball(R0, skin(memC, 0.34), 0); centro(-R0 * 0.85); centro(R0 * 0.85); const ys = st === 'metaphase' ? [[0.17, RED, 1], [0.06, BLUE, 1], [-0.06, RED, 0.7], [-0.16, BLUE, 0.7]] : [[0.07, RED, 1], [-0.09, BLUE, 0.7]]; ys.forEach(([y, m, k]) => X(0, y * L, 0, m, k, Math.PI / 2)); spindle(-R0 * 0.85, R0 * 0.85, ys.map(([y]) => [0, y * L, 0])); }
+      else if (st === 'anaphase' || st === 'anaphase2') { ball(R0, skin(memC, 0.34), 0, 0, 0, 1.3); centro(-R0 * 1.15); centro(R0 * 1.15); const ys = st === 'anaphase' ? [[0.17, RED, 1], [0.06, BLUE, 1], [-0.06, RED, 0.7], [-0.16, BLUE, 0.7]] : [[0.07, RED, 1], [-0.09, BLUE, 0.7]]; ys.forEach(([y, m, k]) => { V(-0.4 * L, y * L, 0, m, 1, k); V(0.4 * L, y * L, 0, m, -1, k); }); spindle(-R0 * 1.15, R0 * 1.15, [[0, 0, 0]]); }
+      else if (st === 'prophase1') { ball(R0, skin(memC, 0.34), 0); ball(R0 * 0.6, skin(nucC, 0.14), 0); centro(-R0 * 0.8); centro(R0 * 0.8); [[-0.06, 0.1, 1], [-0.04, -0.12, 0.7]].forEach(([x, y, k]) => { X(x * L - 0.035 * L, y * L, 0.04 * L, BLUE, k, 0.1); X(x * L + 0.07 * L, y * L, 0.04 * L, RED, k, -0.1); }); }
+      else if (st === 'metaphase1') { ball(R0, skin(memC, 0.34), 0); centro(-R0 * 0.85); centro(R0 * 0.85); const ys = [[0.1, 1], [-0.11, 0.7]]; ys.forEach(([y, k]) => { X(-0.07 * L, y * L, 0, BLUE, k, Math.PI / 2); X(0.07 * L, y * L, 0, RED, k, Math.PI / 2); }); spindle(-R0 * 0.85, R0 * 0.85, ys.map(([y]) => [0, y * L, 0])); }
+      else if (st === 'anaphase1') { ball(R0, skin(memC, 0.34), 0, 0, 0, 1.3); centro(-R0 * 1.15); centro(R0 * 1.15); [[0.1, 1], [-0.11, 0.7]].forEach(([y, k], i) => { X(-0.38 * L, y * L, 0, i ? RED : BLUE, k, Math.PI / 2); X(0.38 * L, y * L, 0, i ? BLUE : RED, k, Math.PI / 2); }); spindle(-R0 * 1.15, R0 * 1.15, [[0, 0, 0]]); }
+      else if (st === 'telophase' || st === 'telophase1') { const r = R0 * 0.78, off = R0 * 0.62; [-1, 1].forEach((sd) => { ball(r, skin(memC, 0.34), sd * off); if (st === 'telophase') { ball(r * 0.48, skin(nucC, 0.45), sd * off); I(sd * off - 0.04 * L, 0.02 * L, 0, RED); I(sd * off + 0.04 * L, -0.01 * L, 0, BLUE, 0.7); } else { X(sd * off - 0.03 * L, 0.06 * L, 0, sd < 0 ? BLUE : RED, 0.8); X(sd * off + 0.03 * L, -0.08 * L, 0, sd < 0 ? RED : BLUE, 0.6); } }); }
+      else if (st === 'cytokinesis') { const r = R0 * 0.66; [-1, 1].forEach((sd) => cellAt(sd * R0 * 0.75, r, 1, true, (x, rr) => chromatin(x, rr * 0.45))); }
+      else if (st === 'telophase2' || st === 'gametes') { const r = R0 * 0.42; [-3, -1, 1, 3].forEach((k, i) => { cellAt(k * r * 1.02, r, 1, false); I(k * r * 1.02 - 0.03 * L, 0, 0.02 * L, i % 2 ? BLUE : RED, 0.7); I(k * r * 1.02 + 0.03 * L, 0, 0.02 * L, i % 2 ? RED : BLUE, 0.6); }); }
+    }
+    if (anim.length && !s.still) G.userData.animate = (time) => anim.forEach((f) => f(time));
   }
   return G;
 }
