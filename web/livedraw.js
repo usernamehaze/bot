@@ -114,6 +114,17 @@ export function salvage(text) {
   const next = (() => { const m = t.slice(0, at).match(/"next"\s*:\s*(\[[^\]]*\])/); try { return m ? JSON.parse(m[1]) : undefined; } catch (e) { return undefined; } })();
   return { title: word('title'), mode: word('mode') === '3d' ? '3d' : '2d', axis: word('axis'), layout: word('layout'), intro: word('intro'), summary: word('summary'), photo: word('photo'), ...(next ? { next } : {}), parts, cut: true };
 }
+// (v330) the AI may name a kit model in plain words ("polar bear", "saging", "rice cooker", "red bell pepper"): the kit's own
+// kind for it, from the kind list or the guides' names; nothing for anything else (the shape keeps what it was given)
+function kitKindOf(t, name) {
+  if (!['animal', 'food', 'appliance', 'vehicle'].includes(t) || typeof name !== 'string' || !name.trim()) return null;
+  const n = name.trim().toLowerCase(), squash = n.replace(/[\s_-]+/g, '');
+  const list = t === 'animal' ? ANIMAL_KINDS : t === 'food' ? FOOD_KINDS : t === 'appliance' ? APPL_KINDS : VEH_KINDS;
+  if (list.includes(n)) return n; if (list.includes(squash)) return squash;
+  const facts = t === 'animal' ? ANIMAL_FACTS.map((a) => [a[0], a[1]]) : t === 'food' ? FOOD_FACTS.map((a) => [a[0], a[1]]) : t === 'appliance' ? APPLIANCES.map((a) => [a.kind, a.is]) : VEHICLES.map((v) => [v.kind, v.is]);
+  const hits = facts.filter(([k, re]) => list.includes(k) && re.test(n)).sort((a, b) => n.match(b[1])[0].length - n.match(a[1])[0].length);
+  return hits.length ? hits[0][0] : null;
+}
 export function clean(raw) {
   let s = raw;
   if (typeof s === 'string') { s = salvage(s); if (!s) return null; }
@@ -136,7 +147,7 @@ export function clean(raw) {
     // (3d, for something that is put together) where the part starts before it slides into its place, as an offset; and the side to look from
     from: mode === '3d' && Array.isArray(p && p.from) && p.from.length === 3 && p.from.every((v) => Number.isFinite(+v)) ? p.from.map((v) => num(v, -12, 12)) : null,
     view: mode === '3d' && ['front', 'back', 'left', 'right', 'side', 'top'].includes(p && p.view) ? p.view : null,
-    shapes: (Array.isArray(p && p.shapes) ? p.shapes : []).slice(0, mode === '3d' ? 8 : 24).filter((x) => x && typeof x === 'object').map((x) => ({ ...x, t: kindOf(x, mode) })),
+    shapes: (Array.isArray(p && p.shapes) ? p.shapes : []).slice(0, mode === '3d' ? 8 : 24).filter((x) => x && typeof x === 'object').map((x) => { const t = kindOf(x, mode), k = kitKindOf(t, x.kind); return k ? { ...x, t, kind: k } : { ...x, t }; }),
     // (v343, 3d) a part that is organs of the Labs' 3D body, by their names there; the body's own outline; seen through
     ...(mode === '3d' && s.atlas === true && Array.isArray(p && p.of) ? { of: p.of.slice(0, 40).map((x) => String(x).replace(/[^a-z0-9_]/gi, '').slice(0, 80)).filter(Boolean), outline: !!p.outline, faint: !!p.faint } : {}),
   })).filter((p) => p.shapes.length || (p.of && p.of.length));
@@ -674,7 +685,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=361'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=362'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -1808,11 +1819,15 @@ const ANIMAL_FACTS = [
 ];
 const HABITATS = { 'sky': 'eagle, falcon, hawk, hummingbird, bat, crow', 'forest and rainforest': 'tiger, jaguar, gorilla, monkey, sloth, macaw, toucan, owl, dartfrog, morpho, snake', 'savanna and grassland': 'lion, cheetah, elephant, giraffe, zebra, rhino, wildebeest, hyena, warthog', 'desert': 'camel, meerkat, lizard, snake, hawk', 'ocean': 'whale, dolphin, shark, octopus, jellyfish, seaturtle, clownfish, crab', 'rivers and wetlands': 'hippo, crocodile, frog, duck, flamingo, buffalo', 'polar': 'polarbear, penguin', 'farm and home': 'cow, pig, sheep, goat, horse, chicken, duck, dog, cat, rabbit, hamster' };
 const AN_CLASS = 'Animals with a backbone (vertebrates): mammals (hair, feed babies milk: lion, whale, bat), birds (feathers, beaks, lay eggs: eagle, penguin), reptiles (dry scales, lay eggs on land: snake, crocodile, turtle), amphibians (moist skin, start life in water: frog), fish (gills and fins: shark, clownfish). Animals without a backbone (invertebrates): insects (six legs: bee, butterfly, ant), arachnids (eight legs: spider), crustaceans (crab), molluscs (octopus), jellyfish.';
+// (v330) a question about something else that shares the word (computer chips, Apple the company, Python the language,
+// the Crab Nebula, the Orange Revolution, microwaves as waves): no animal, appliance or food guide for it
+const OFF_SENSE = /\b(computers?|laptops?|programming|programs?|programmers?|coding|code|software|apps?|websites?|internet|keyboards?|company|companies|inc|corporations?|brands?|logos?|stocks?|iphones?|ipads?|macbooks?|nebula|galax(y|ies)|constellations?|revolution|wars?|empire|dynasty|electromagnetic|spectrum|radiation|radio|frequenc\w*|wavelengths?|economy|economic|languages?|teams?|mascots?|movies?|films?|songs?|bands?|semiconductors?|circuits?|processors?)\b/i;
 export function animalGuide(asked = '') {
   const q = String(asked || ''), out = [];
+  if (OFF_SENSE.test(q) || /\b(cars?|trucks?|motor|vehicles?)\b/i.test(q)) return '';
   const hits = ANIMAL_FACTS.filter((a) => a[1].test(q)).sort((a, b) => q.match(b[1])[0].length - q.match(a[1])[0].length).slice(0, 3);
   hits.forEach(([kind, , cls, home, food, moves, fact]) => out.push(`About the ${AN_NAMES[kind] || kind} (draw it with the animal kit, kind "${kind}", and it moves on its own): class: ${cls}. Home: ${home}. Food: ${food}. How it moves: ${moves}. ${fact}.`));
-  if (/\b(habitats?|ecosystems?|biomes?|where (do|does) .* live|tirahan)\b/i.test(q)) out.push('Animal habitats, each with the animal kit kinds that live there: ' + Object.entries(HABITATS).map(([h, k]) => `${h}: ${k}`).join('; ') + '. Draw each habitat as its own band or layer (sky on top, then forest, desert, savanna, and the ocean at the bottom), each with its own ground and the right animals on it.');
+  if (/\b(habitats?|biomes?|where (do|does) .* live|(animals?|creatures?) (that )?(live|living) in|tirahan)\b/i.test(q)) out.push('Animal habitats, each with the animal kit kinds that live there: ' + Object.entries(HABITATS).map(([h, k]) => `${h}: ${k}`).join('; ') + '. Draw each habitat as its own band or layer (sky on top, then forest, desert, savanna, and the ocean at the bottom), each with its own ground and the right animals on it.');
   if (/\b(classif\w*|vertebrates?|invertebrates?|mammals?|reptiles?|amphibians?|kinds of animals|types of animals|animal groups?)\b/i.test(q)) out.push(AN_CLASS);
   return out.join('\n');
 }
@@ -2480,6 +2495,7 @@ const APPLIANCES = [
   { is: /\b(rice cookers?|rice ?cooker|kaldero)\b/i, kind: 'ricecooker', what: 'a rice cooker', views: 'front: a round white pot with a domed lid, a switch and two lights (cook and warm) on the front, a little steam vent on the lid; open: the inner pot of rice', works: 'A heating plate under the inner pot boils the water. While there is water the pot stays at 100 degrees; once the rice has soaked it all up, the pot gets hotter, a magnet in the thermostat lets go, and the switch flips from cook to keep warm.', parts: ['inner pot', 'heating plate', 'thermostat (magnet)', 'lid', 'steam vent', 'switch and lights'] },
 ];
 export function applianceGuide(asked = '') {
+  if (OFF_SENSE.test(String(asked || ''))) return '';
   const q = String(asked || ''), hits = APPLIANCES.filter((a) => a.is.test(q) && !(a.not && a.not.test(q))).sort((a, b) => q.match(b.is)[0].length - q.match(a.is)[0].length).slice(0, 2);
   return hits.map((a) => `About ${a.what} (draw it with the appliance kit, kind "${a.kind}"; its moving parts move on their own): how it looks: ${a.views}. How it works: ${a.works} Its main parts, each in its real place: ${a.parts.join(', ')}.`).join('\n');
 }
@@ -2570,6 +2586,7 @@ const FOOD = {
   water: { b: 'glass', fill: '#cfe8f7', asp: 1.5, grp: 'drink' },
 };
 const FOOD_KINDS = Object.keys(FOOD);
+const FOOD_TEX = new Map(); // (v330) each fruit's cut face, painted once
 const FOOD_NAMES = { greengrapes: 'green grapes', bellpepper: 'red bell pepper', yellowpepper: 'yellow bell pepper', greenpepper: 'green bell pepper', redcabbage: 'red cabbage', sweetpotato: 'sweet potato', dragonfruit: 'dragon fruit' };
 const FOOD_CUT = (A) => !!A.cut;
 function foodBox(sh) {
@@ -2960,7 +2977,7 @@ const FOOD_FACTS = [
   ["burger", /\b((ham)?burgers?|cheeseburgers?)\b/i, "mixed meal", "protein and carbohydrates", "a meat patty in a bun", "Fast food is fine sometimes, but it has a lot of fat and salt"],
   ["pizza", /\b(pizzas?)\b/i, "mixed meal", "carbohydrates, protein and fat", "baked flat bread with sauce and cheese", "Pizza began in Naples, Italy"],
   ["taco", /\b(tacos?)\b/i, "mixed meal", "carbohydrates, protein and vegetables", "a folded corn or flour tortilla with fillings", "Tacos come from Mexico"],
-  ["fries", /\b((french )?fries|chips)\b/i, "grain-like go food (from potatoes)", "carbohydrates and fat", "potatoes cut and fried in oil", "Frying gives energy but a lot of fat, so eat them only now and then"],
+  ["fries", /\b((french )?fries|potato chips)\b/i, "grain-like go food (from potatoes)", "carbohydrates and fat", "potatoes cut and fried in oil", "Frying gives energy but a lot of fat, so eat them only now and then"],
   ["egg", /\b(eggs?|itlog)\b/i, "protein, grow food", "protein and vitamin D", "laid by hens", "The yolk feeds a growing chick; the white protects it"],
   ["bacon", /\b(bacon)\b/i, "protein, grow food", "protein and fat", "salted and smoked pork", "Bacon is very salty, so it is a treat food"],
   ["sausage", /\b(sausages?|hotdogs?|longganisa)\b/i, "protein, grow food", "protein and fat", "ground meat in a skin", "Longganisa is the Filipino sausage, sweet or garlicky"],
@@ -2972,11 +2989,12 @@ const FOOD_FACTS = [
   ["milk", /\b(milk|gatas)\b/i, "dairy, grow food", "calcium and protein", "from cows, goats or carabaos", "Calcium in milk builds strong bones and teeth"],
   ["juice", /\b(juices?|orange juice|katas)\b/i, "fruit drink, glow food", "vitamin C and sugar", "squeezed from fruit", "A whole fruit is better than juice because it keeps the fibre"],
   ["tea", /\b(tea|tsaa)\b/i, "drink", "water and antioxidants", "brewed from the dried leaves of the tea plant", "After water, tea is the most drunk drink in the world"],
-  ["water", /\b(water|tubig|glass(es)? of water|drinking water)\b/i, "drink", "water: your body is about 60 percent water", "from taps, wells and springs, kept clean", "Drink about 6 to 8 glasses a day, more when it is hot or you play hard"],
+  ["water", /\b(tubig|glass(es)? of water|drink(ing)? (more |enough )?water)\b/i, "drink", "water: your body is about 60 percent water", "from taps, wells and springs, kept clean", "Drink about 6 to 8 glasses a day, more when it is hot or you play hard"],
 ];
 const FOOD_GROUPS = 'Go foods give energy (rice, bread, noodles, potatoes, corn, sweet potatoes, bananas); grow foods build the body (eggs, fish, meat, chicken, milk, cheese, beans and peas); glow foods keep you healthy and fight sickness (fruits and vegetables). A healthy plate is half fruits and vegetables, a quarter go foods (rice) and a quarter grow foods, with a glass of water or milk.';
 export function foodGuide(asked = '') {
   const q = String(asked || ''), out = [];
+  if (OFF_SENSE.test(q)) return '';
   const hits = FOOD_FACTS.filter((a) => a[1].test(q)).sort((a, b) => q.match(b[1])[0].length - q.match(a[1])[0].length).slice(0, 3);
   hits.forEach(([kind, , grp, nut, src, fact]) => out.push(`About ${FOOD_NAMES[kind] || kind} (draw it with the food kit, kind "${kind}"${FOOD[kind] && FOOD[kind].cut ? ', and view "cut" or "both" shows it cut open' : ''}): group: ${grp}. It gives: ${nut}. Where it comes from: ${src}. ${fact}.`));
   if (/\b(food groups?|go,? grow,? (and )?glow|go foods?|grow foods?|glow foods?|healthy (plate|food|diet|eating)|balanced (diet|meal)|pinggang pinoy|nutrients?|nutrition|food pyramid)\b/i.test(q)) out.push(FOOD_GROUPS);
@@ -3430,7 +3448,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=361'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=362'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -4344,10 +4362,19 @@ function kit3d(T, s, mat) {
       g.setAttribute('color', new T.BufferAttribute(cs, 3)); const sk = new T.Mesh(g, skinMat); const sw = pivot(0, 0, 0); sw.add(sk); arms.push([sw, 0]);
       const end = pts[pts.length - 1]; const hd = part(ell(.07 * L, .035 * L, .05 * L, 18), end.x + .03 * L, .045 * L, end.z, null, A.col, sw); eyes(end.x + .06 * L, .065 * L, .035 * L, .008 * L, sw);
       speed = 1.4;
-    } else if (A.b === 'frog') {
-      const body = part(ell(.22 * L, .16 * L, .17 * L, 30, .02), 0, .2 * L, 0, .14); body.rotation.z = .35; pulse = body;
-      if (A.spots) { const cc = body.geometry.attributes.color, bp = body.geometry.attributes.position; for (let i = 0; i < bp.count; i++) if (hash(Math.floor(bp.getX(i) / (.05 * L)), Math.floor(bp.getY(i) / (.05 * L)), Math.floor(bp.getZ(i) / (.05 * L))) > .7) cc.setXYZ(i, .07, .07, .07); cc.needsUpdate = true; }
-      [-1, 1].forEach((sd) => { part(new T.SphereGeometry(.05 * L, 14, 10), .15 * L, .36 * L, sd * .08 * L, null, A.col); eyes(.18 * L, .37 * L, .08 * L, .03 * L); const bl = pivot(-.12 * L, .14 * L, sd * .14 * L); legs.push([bl, 0]); limb3(bl, [[0, 0, 0], [.08 * L, -.06 * L, sd * .05 * L], [-.06 * L, -.12 * L, sd * .06 * L], [.06 * L, -.13 * L, sd * .07 * L]], .05 * L, .03 * L, null, kitDark3b(A.col, .9)); const fl = pivot(.14 * L, .14 * L, sd * .1 * L); limb3(fl, [[0, 0, 0], [.03 * L, -.08 * L, sd * .03 * L], [.06 * L, -.13 * L, sd * .04 * L]], .03 * L, .022 * L, null, A.col); });
+    } else if (A.b === 'frog') { // (v330) a low wide body, a flat broad head, bulging eyes on top, hind legs folded under, webbed feet
+      const body = part(ell(.24 * L, .12 * L, .18 * L, 30, .02), -.02 * L, .15 * L, 0, .1); body.rotation.z = .14; pulse = body;
+      const head = part(ell(.13 * L, .085 * L, .155 * L, 24, .02), .19 * L, .19 * L, 0, .15); head.rotation.z = .18;
+      [body, head].forEach((b) => { if (A.spots) { const cc = b.geometry.attributes.color, bp = b.geometry.attributes.position; for (let i = 0; i < bp.count; i++) if (hash(Math.floor(bp.getX(i) / (.05 * L)), Math.floor(bp.getY(i) / (.05 * L)), Math.floor(bp.getZ(i) / (.05 * L))) > .7) cc.setXYZ(i, .07, .07, .07); cc.needsUpdate = true; } });
+      [-1, 1].forEach((sd) => part(new T.SphereGeometry(.048 * L, 16, 12), .23 * L, .265 * L, sd * .075 * L, null, A.col));
+      eyes(.255 * L, .28 * L, .09 * L, .028 * L);
+      const web = M(kitDark3b(A.col, .85), .5, { clear: true });
+      [-1, 1].forEach((sd) => {
+        const bl = pivot(-.14 * L, .12 * L, sd * .13 * L); legs.push([bl, 0]); limb3(bl, [[0, 0, 0], [.1 * L, .02 * L, sd * .06 * L], [-.02 * L, -.1 * L, sd * .09 * L], [.12 * L, -.112 * L, sd * .1 * L]], .055 * L, .022 * L, null, kitDark3b(A.col, .9));
+        const ft = new T.Mesh(new T.SphereGeometry(.035 * L, 12, 8), web); ft.scale.set(1.6, .25, 1.3); ft.position.set(.14 * L, -.112 * L, sd * .1 * L); bl.add(ft);
+        const fl = pivot(.18 * L, .12 * L, sd * .09 * L); limb3(fl, [[0, 0, 0], [.04 * L, -.06 * L, sd * .03 * L], [.07 * L, -.112 * L, sd * .05 * L]], .03 * L, .02 * L, null, A.col);
+        const ff = new T.Mesh(new T.SphereGeometry(.025 * L, 10, 8), web); ff.scale.set(1.5, .25, 1.3); ff.position.set(.085 * L, -.112 * L, sd * .055 * L); fl.add(ff);
+      });
       speed = 1.2;
     } else if (A.b === 'butterfly' || A.b === 'bee') {
       const bee = A.b === 'bee';
@@ -4532,7 +4559,8 @@ function kit3d(T, s, mat) {
       [0.225, 0.16, 0.09].forEach((r) => { const t3 = new T.Mesh(new T.TorusGeometry(r * k, (r > 0.2 ? 0.006 : 0.003) * k, 8, 64), wire); t3.position.set(0, gy, gz + 0.02 * k); head.add(t3); const t4 = t3.clone(); t4.position.z = gz - 0.03 * k; head.add(t4); });
       for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10; const sp = new T.Mesh(new T.CylinderGeometry(0.002 * k, 0.002 * k, 0.17 * k, 4), wire); sp.position.set(Math.cos(a) * 0.14 * k, gy + Math.sin(a) * 0.14 * k, gz + 0.02 * k); sp.rotation.z = a - Math.PI / 2; head.add(sp); }
       const blades = piv(0, gy, gz - 0.005 * k, head);
-      for (let i = 0; i < 3; i++) { const b = sph(0.1 * k, M('#7fb7e6', 0.3, { clear: true }), 0, 0, 0, blades); b.scale.set(0.85, 0.45, 0.06); b.position.set(Math.cos(i * 2.094) * 0.11 * k, Math.sin(i * 2.094) * 0.11 * k, 0); b.rotation.set(0.35, 0, i * 2.094); }
+      const bm = M('#7fb7e6', 0.3, { clear: true }).clone(); bm.transparent = true; bm.opacity = 0.85; bm.side = T.DoubleSide;
+      for (let i = 0; i < 3; i++) { const sh = new T.Shape(); sh.moveTo(0.02 * k, -0.02 * k); sh.bezierCurveTo(0.08 * k, -0.07 * k, 0.2 * k, -0.07 * k, 0.2 * k, 0.0); sh.bezierCurveTo(0.2 * k, 0.07 * k, 0.1 * k, 0.09 * k, 0.02 * k, 0.03 * k); const gg = new T.ShapeGeometry(sh, 16), pp = gg.attributes.position; for (let j = 0; j < pp.count; j++) pp.setZ(j, pp.getY(j) * 0.45 * (pp.getX(j) / (0.2 * k))); gg.computeVertexNormals(); const b = new T.Mesh(gg, bm); b.userData.keepOpacity = 0.85; b.rotation.z = i * 2.094; blades.add(b); }
       cyl(0.035 * k, 0.03 * k, 0.03 * k, steel, 0, 0, 0.012 * k, 'z', blades);
       anim.push((tm) => { blades.rotation.z = -tm * 22; head.rotation.y = Math.sin(tm * 0.4) * 0.6; });
     } else if (kind === 'ricecooker') {
@@ -4577,7 +4605,7 @@ function kit3d(T, s, mat) {
     const steamPuffs = (x, y, z, rise) => { const st = glassy('#ffffff', 0.55); const puffs = [0, 1, 2, 3].map(() => { const p = mesh(new T.SphereGeometry(0.06 * L, 12, 10), st.clone(), x, y, z); p.userData.keepOpacity = 0.55; return p; }); anim.push((tm) => puffs.forEach((p, i) => { const f = (tm * 0.35 + i / 4) % 1; p.position.set(x + Math.sin(f * 6 + i) * 0.04 * L, y + f * rise, z); p.scale.setScalar(0.5 + f * 1.6); p.material.opacity = 0.55 * (1 - f); })); };
     // the cut face: a flat picture of what is inside, painted the way it really looks
     const cutTex = () => {
-      if (typeof document === 'undefined') return null; const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), c = S / 2, rnd = krand(kind.length * 97);
+      if (typeof document === 'undefined') return null; if (FOOD_TEX.has(kind)) return FOOD_TEX.get(kind); /* (v330: painted once per fruit, then shared) */ const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), c = S / 2, rnd = krand(kind.length * 97);
       const dot = (u, v, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(u, v, r, 0, Math.PI * 2); x.fill(); };
       const ell = (u, v, rx, ry, rot, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(u, v, rx, ry, rot, 0, Math.PI * 2); x.fill(); };
       const fl = A.flesh || '#f4e4a2';
@@ -4604,9 +4632,9 @@ function kit3d(T, s, mat) {
       if (A.cut === 'cucumber') { ell(c, c, c * 0.5, c * 0.5, 0, kitLight(fl, 0.25)); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; ell(c + Math.cos(a) * c * 0.3, c + Math.sin(a) * c * 0.3, c * 0.06, c * 0.1, a, '#f6f9e8'); } }
       if (A.cut === 'plain') for (let i = 0; i < 30; i++) dot(c + (rnd() - 0.5) * c * 1.4, c + (rnd() - 0.5) * c * 1.4, 2, kitDark(fl, 0.15));
       x.fillStyle = rg; x.fillRect(0, 0, S, S); x.fillStyle = 'rgba(120,80,40,0.08)'; x.fillRect(0, 0, S, S); // (a touch darker: the studio light is bright)
-      const tx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; return tx;
+      const tx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; FOOD_TEX.set(kind, tx); return tx;
     };
-    const faceMat = () => { const tx = cutTex(), m = M(A.flesh || '#f4e4a2', 0.85, { face: kind }).clone(); if (tx) { m.map = tx; m.color = new T.Color('#ffffff'); } return m; };
+    const faceMat = () => { const tx = cutTex(), m = M(A.flesh || '#f4e4a2', 0.85, { face: kind }).clone(); if (tx) { m.map = tx; m.color = new T.Color('#d9d9d9'); /* (a little under white: the studio light is bright and washed the flesh out) */ } return m; };
     const uvBox = (g) => { g.computeBoundingBox(); const b = g.boundingBox, p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x || 1); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y || 1); } g.setAttribute('uv', new T.BufferAttribute(uv, 2)); return g; };
 
     const build = (P, w, cut) => { // one item in group P, its width w (in units)
@@ -4624,16 +4652,17 @@ function kit3d(T, s, mat) {
               if (A.col3) c.lerp(c3, Math.max(0, Math.min(1, -x * 2.4 - 0.2)) * 0.7);
               if (A.tex === 'stripes' && Math.sin(a * 14 + Math.sin(y * 18) * 0.9) > 0.1) c.copy(dk);
               if (A.tex === 'dimple' && noise(x * 60, y * 60, z * 60) > 0.75) c.multiplyScalar(0.9);
-              if (A.tex === 'seeds' && Math.sin(a * 34) * Math.sin(y * 140) > 0.94) c.copy(y1);
+              
               if (A.tex === 'net' && Math.abs(noise(x * 22, y * 22, z * 22)) < 0.08) c.copy(net);
               if (A.tex === 'scales' && noise(x * 9, y * 9, z * 9) > 0.7) c.copy(gr);
               if (A.tex === 'eyes' && noise(x * 14, y * 14, z * 14) > 0.85) c.multiplyScalar(0.7); });
           }
           const topY = lying ? 2 * ry : prof(A.sh, rx, ry)[40][1];
+          if (A.tex === 'seeds') { const pr = prof(A.sh, rx, ry), sm = M('#f4d24a', 0.35, { clear: true }), sg = new T.SphereGeometry(0.011 * k, 6, 4), R3 = krand(7); for (let i = 0; i < 70; i++) { const f = 0.12 + R3() * 0.72, q = pr[Math.round(f * 40)], a = R3() * Math.PI * 2, sd = mesh(sg, sm, Math.cos(a) * q[0] * 0.995, q[1], Math.sin(a) * q[0] * 0.995, P); sd.scale.set(1, 1.6, 1); } }
           if (A.stem) stem3(P, 0, topY - 0.03 * k, 0, 0.1 * k, 0.014 * k);
           if (A.leaf) leaf3(P, 0.01 * k, topY + 0.03 * k, 0, 0.24 * k, 0.6, 0.5, '#5c9e35');
           if (A.crown === 1) { const cr = mesh(new T.CylinderGeometry(0.06 * k, 0.04 * k, 0.08 * k, 6, 1, true), skin, 0, topY + 0.03 * k, 0, P); cr.material = skin; }
-          if (A.crown === 2 || A.crown === 3) sepals3(P, 0, topY - 0.01 * k, 0, (A.sh === 'heart' ? 0.16 : 0.12) * k, A.crown === 2 ? '#5a6e2a' : '#3f8a2e');
+          if (A.crown === 2 || A.crown === 3) { const sy = topY + (A.sh === 'heart' ? 0.015 : 0.0) * k; for (let i = 0; i < 7; i++) leaf3(P, 0, sy, 0, (A.sh === 'heart' ? 0.3 : 0.15) * k, i * Math.PI * 2 / 7, -0.25, A.crown === 2 ? '#5a6e2a' : '#3f8a2e', 0.45); stem3(P, 0, sy, 0, 0.06 * k, 0.012 * k, '#4f7a2a', 0.2); }
           if (A.b === 'pumpkin') { stem3(P, 0, topY - 0.02 * k, 0, 0.12 * k, 0.04 * k, '#6b5a2a'); }
           if (A.sh === 'onion') stem3(P, 0, topY - 0.02 * k, 0, 0.06 * k, 0.01 * k, '#c9a07a', 0);
         } else { // a half, lying with its cut face up, what is inside painted on it
@@ -4661,10 +4690,11 @@ function kit3d(T, s, mat) {
         mesh(tb, gloss(A.col, 0.45), 0, 0, 0, P); mesh(new T.SphereGeometry(0.02 * k, 8, 6), M('#3a2a1a', 0.7), 0.46 * k, 0.33 * k, 0, P); stem3(P, -0.46 * k, 0.36 * k, 0, 0.06 * k, 0.018 * k, '#7a8a3a', -0.5);
       } else if (A.b === 'grapes' || A.b === 'cherries' || A.b === 'berries' || A.b === 'drupe') {
         const m = gloss(A.col, A.b === 'berries' ? 0.55 : 0.28);
-        if (A.b === 'grapes') { const rr = 0.085 * k; let n = 0; for (let ri = 0; ri < 7; ri++) { const cnt = [5, 5, 4, 4, 3, 2, 1][ri]; for (let i = 0; i < cnt; i++) for (let j = 0; j < (cnt > 2 ? 2 : 1); j++) { const R2 = krand(++n * 13); mesh(new T.SphereGeometry(rr, 16, 12), m, ((i - (cnt - 1) / 2) * 1.75 + (R2() - 0.5) * 0.4) * rr, (1.0 * k - ri * rr * 1.45 - rr), (j - 0.5) * rr * 1.5 + (R2() - 0.5) * rr * 0.4, P); } } stem3(P, 0, 1.0 * k, 0, 0.16 * k, 0.015 * k); leaf3(P, 0.02 * k, 1.08 * k, 0, 0.3 * k, 0.4, 0.3, '#5c9e35', 0.6); }
+        let berryG = null;
+        if (A.b === 'grapes') { const rr = 0.085 * k; let n = 0; for (let ri = 0; ri < 7; ri++) { const cnt = [5, 5, 4, 4, 3, 2, 1][ri]; for (let i = 0; i < cnt; i++) for (let j = 0; j < (cnt > 2 ? 2 : 1); j++) { const R2 = krand(++n * 13); mesh(berryG || (berryG = new T.SphereGeometry(rr, 16, 12)), m, ((i - (cnt - 1) / 2) * 1.75 + (R2() - 0.5) * 0.4) * rr, (1.0 * k - ri * rr * 1.45 - rr), (j - 0.5) * rr * 1.5 + (R2() - 0.5) * rr * 0.4, P); } } stem3(P, 0, 1.0 * k, 0, 0.16 * k, 0.015 * k); leaf3(P, 0.02 * k, 1.08 * k, 0, 0.3 * k, 0.4, 0.3, '#5c9e35', 0.6); }
         if (A.b === 'cherries') { [[-0.17, 0.18], [0.16, 0.17]].forEach(([u, r]) => { mesh(new T.SphereGeometry(r * k, 24, 18), m, u * k, r * k, 0, P); const cc = new T.CatmullRomCurve3([new T.Vector3(u * k, r * 2 * k, 0), new T.Vector3(u * 0.5 * k, 0.65 * k, 0), new T.Vector3(0.02 * k, 1.0 * k, 0)]); mesh(new T.TubeGeometry(cc, 16, 0.012 * k, 6), M('#5a7a2a', 0.7), 0, 0, 0, P); }); leaf3(P, 0.02 * k, 0.98 * k, 0, 0.3 * k, -0.6, 0.2); }
         if (A.b === 'berries') [[-0.2, 0.17, 0.1], [0.2, 0.16, -0.05], [0, 0.17, -0.2], [0.02, 0.16, 0.18]].forEach(([u, r, z]) => { mesh(new T.SphereGeometry(r * k, 20, 16), m, u * k, r * k, z * k, P); mesh(new T.TorusGeometry(r * 0.25 * k, r * 0.06 * k, 6, 10), M('#1f2a52', 0.6), u * k, r * 1.95 * k, z * k, P).rotation.x = Math.PI / 2; });
-        if (A.b === 'drupe') { const rr = 0.055 * k; let n = 0; for (let ri = 0; ri < 9; ri++) { const v = 0.05 + ri * 0.1, ring = 0.33 * Math.sin(Math.PI * (0.12 + ri / 9.5)); const cnt = Math.max(1, Math.round(ring * 6.283 * k / (rr * 1.8))); for (let i = 0; i < cnt; i++) { const a = i / cnt * 6.283 + ri * 0.4; mesh(new T.SphereGeometry(rr, 10, 8), m, Math.cos(a) * ring * k, (v + 0.05) * k, Math.sin(a) * ring * k, P); n++; } } if (kind === 'raspberry') sepals3(P, 0, A.asp * k - 0.02 * k, 0, 0.1 * k); }
+        if (A.b === 'drupe') { const rr = 0.055 * k; let n = 0; for (let ri = 0; ri < 9; ri++) { const v = 0.05 + ri * 0.1, ring = 0.33 * Math.sin(Math.PI * (0.12 + ri / 9.5)); const cnt = Math.max(1, Math.round(ring * 6.283 * k / (rr * 1.8))); for (let i = 0; i < cnt; i++) { const a = i / cnt * 6.283 + ri * 0.4; mesh(berryG || (berryG = new T.SphereGeometry(rr, 10, 8)), m, Math.cos(a) * ring * k, (v + 0.05) * k, Math.sin(a) * ring * k, P); n++; } } if (kind === 'raspberry') sepals3(P, 0, A.asp * k - 0.02 * k, 0, 0.1 * k); }
       } else if (A.b === 'pineapple') {
         const body = lathe2(prof('round', 0.36 * k, 0.5 * k).map(([r, y]) => [r, y + 0.05 * k]), M(A.col, 0.75), P);
         paintV(body, (x, y, z, c) => { const a = Math.atan2(z, x); c.set(A.col); const f = Math.sin(a * 12 + y * 50) * Math.sin(a * 12 - y * 50); if (f > 0.6) c.set('#6b4a1a'); else if (f < -0.5) c.set(kitDark3(A.col)); });
@@ -4707,7 +4737,9 @@ function kit3d(T, s, mat) {
       } else if (A.b === 'toast') {
         const sh = new T.Shape(); [[-0.42, 0.03], [0.42, 0.03], [0.43, 0.68], [0.46, 0.82], [0.32, 0.96], [0, 0.94], [-0.32, 0.96], [-0.46, 0.82], [-0.43, 0.68]].forEach(([u, v], i) => (i ? sh.lineTo(u * k, v * k) : sh.moveTo(u * k, v * k)));
         const tg = new T.ExtrudeGeometry(sh, { depth: 0.12 * k, bevelEnabled: true, bevelSize: 0.02 * k, bevelThickness: 0.02 * k, bevelSegments: 2, curveSegments: 8 }); tg.rotateX(-Math.PI / 2); mesh(tg, M(A.col, 0.75), 0, 0, 0.5 * k, P); mesh(new T.BoxGeometry(0.22 * k, 0.04 * k, 0.18 * k), M('#f8e08a', 0.3, { clear: true }), 0, 0.16 * k, 0, P);
-      } else if (A.b === 'croissant') { const tg = new T.TorusGeometry(0.3 * k, 0.12 * k, 16, 32, Math.PI * 1.2); const p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), f = 0.5 + 0.5 * Math.sin((a + 0.0) * 1.5); p.setZ(i, p.getZ(i) * (0.4 + f)); } tg.computeVertexNormals(); const e = mesh(tg, M(A.col, 0.45, { clear: true }), 0, 0.12 * k, 0, P); e.rotation.set(-Math.PI / 2, 0, -Math.PI * 0.1);
+      } else if (A.b === 'croissant') { // seven rolled layers along a crescent, fattest in the middle, a darker crease between them
+        const m = gloss(A.col, 0.45), dk = gloss(kitDark3b(A.col, 0.8), 0.55);
+        for (let i = 0; i < 7; i++) { const f = (i - 3) / 3, a = Math.PI / 2 + f * 1.25, R0 = 0.26 * k, sz = 1 - Math.abs(f) * 0.55; const seg = mesh(new T.SphereGeometry(0.15 * k, 24, 16), Math.abs(f) > 0.9 ? dk : m, Math.cos(a) * R0, 0.12 * k * sz + 0.01 * k, -Math.sin(a) * R0 + 0.12 * k, P); seg.scale.set(0.75 * sz + 0.15, 0.8 * sz + 0.1, 1.05 * sz + 0.2); seg.rotation.y = a; }
       } else if (A.b === 'bowl') {
         const bc = A.fill === 'rice' ? '#3f6fb8' : A.fill === 'salad' ? '#f3f1ec' : '#e8eef2';
         const bowl = lathe2([[0.2, 0], [0.22, 0.02], [0.4, 0.2], [0.46, 0.42], [0.44, 0.42], [0.38, 0.22], [0.2, 0.05], [0.001, 0.05]].map(([r, y]) => [r * k, y * k]), M(bc, 0.25, { clear: true }), P); bowl.material = bowl.material.clone(); bowl.material.side = T.DoubleSide;
