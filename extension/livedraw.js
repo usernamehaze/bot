@@ -685,7 +685,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=362'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=363'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -3310,6 +3310,35 @@ export function kitSwap(spec) {
   }
   return spec;
 }
+// ---------- (v363) the student's own photo: a grid of the drawing's coordinates on it, and a side by side to compare ----------
+// A model asked to copy a photo into numbers guesses its positions; with a faint grid whose numbers ARE the drawing's own
+// coordinates (x 0 to 400 across, y 0 to 260 down, the photo fitted inside), it reads them off instead.
+const picLoad = (image) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = String(image.base64 || '').startsWith('data:') ? image.base64 : `data:${image.mimeType || 'image/jpeg'};base64,${image.base64}`; });
+export const GRID_NOTE = 'The picture has a faint grid whose numbers are your drawing\'s own coordinates (x 0 to 400 across, y 0 to 260 down; for 3D, the same layout seen from the front): read where each thing is off the grid and put it there, at its real size.';
+export async function gridPicture(image, { W = 1000 } = {}) {
+  if (typeof document === 'undefined' || !image || !image.base64) return null;
+  const im = await picLoad(image), H = Math.round(W * 260 / 400), k = W / 400;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+  x.fillStyle = '#f4f2ee'; x.fillRect(0, 0, W, H);
+  const f = Math.min(W / im.width, H / im.height), dw = im.width * f, dh = im.height * f; x.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh); // (fitted, never stretched)
+  x.lineWidth = 1; x.font = `${Math.round(11 * k / 2.5)}px sans-serif`;
+  for (let u = 0; u <= 400; u += 25) { const X = u * k, major = u % 50 === 0; x.strokeStyle = major ? 'rgba(20,20,20,.32)' : 'rgba(20,20,20,.14)'; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, H); x.stroke(); if (major && u < 400) { x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(X + 2, 2, 26, 15); x.fillStyle = '#222'; x.fillText(String(u), X + 4, 14); } }
+  for (let v = 0; v <= 260; v += 25) { const Y = v * k, major = v % 50 === 0; x.strokeStyle = major ? 'rgba(20,20,20,.32)' : 'rgba(20,20,20,.14)'; x.beginPath(); x.moveTo(0, Y); x.lineTo(W, Y); x.stroke(); if (major && v > 0) { x.fillStyle = 'rgba(255,255,255,.85)'; x.fillRect(2, Y + 2, 26, 15); x.fillStyle = '#222'; x.fillText(String(v), 4, Y + 14); } }
+  const url = cv.toDataURL('image/jpeg', 0.86);
+  return { mimeType: 'image/jpeg', base64: url.split(',')[1] };
+}
+// the photo (A) and her drawing (B) in one picture, so any vision model, even one that takes a single picture, can compare them
+export async function sideBySide(image, png, { H = 520 } = {}) {
+  if (typeof document === 'undefined' || !image || !png) return null;
+  const a = await picLoad(image), b = await picLoad({ base64: png });
+  const wa = Math.round(a.width * H / a.height), wb = Math.round(b.width * H / b.height), gap = 16, top = 34;
+  const cv = document.createElement('canvas'); cv.width = wa + wb + gap; cv.height = H + top; const x = cv.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, cv.width, cv.height);
+  x.drawImage(a, 0, top, wa, H); x.drawImage(b, wa + gap, top, wb, H);
+  x.fillStyle = '#111'; x.font = 'bold 22px sans-serif'; x.fillText('A: the photo', 8, 25); x.fillText('B: the drawing', wa + gap + 8, 25);
+  x.fillStyle = '#d0d0d0'; x.fillRect(wa + gap / 2 - 1, 0, 2, cv.height);
+  return cv.toDataURL('image/jpeg', 0.86);
+}
 // ---------- a picture of a finished drawing (for Cassie to check her own work) ----------
 export async function snapshot(rawSpec) {
   const spec = clean(rawSpec); if (!spec) return null;
@@ -3448,7 +3477,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=362'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=363'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);

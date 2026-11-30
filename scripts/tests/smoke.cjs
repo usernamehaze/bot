@@ -1414,6 +1414,34 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v363 drawing from the student\'s photo: the photo she draws from carries a grid of the drawing\'s own coordinates (x 0 to 400, y 0 to 260) and she is told to read places off it; her check puts the photo and her drawing side by side and every difference it finds goes into the repair', async (b) => {
+  const spec = { title: 'My cat', mode: '2d', layout: 'a cat sitting on the floor at y 230', intro: 'Your cat, drawn from your photo.', summary: 'A cat sitting.', parts: [{ id: 'cat', label: 'Cat', say: 'Your cat, sitting.', color: '#888888', box: [110, 60, 180, 170], anchor: [200, 150], shapes: [{ t: 'animal', kind: 'cat', x: 200, y: 230, w: 180 }] }, { id: 'floor', label: 'Floor', say: 'The floor it sits on.', color: '#8a6a4a', box: [20, 226, 360, 12], anchor: [60, 232], shapes: [{ t: 'line', x1: 20, y1: 230, x2: 380, y2: 230 }, { t: 'line', x1: 20, y1: 236, x2: 380, y2: 236 }] }], next: [] };
+  const { ctx, page, errors, groqCalls } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' },
+    fakeGroq: (body) => { const all = JSON.stringify(body.messages || []); if (/two halves/.test(all)) return { text: JSON.stringify({ photo: ['the cat in A has a white chest; B has none', 'the tail in A curls to the left'], missing: [], labels: [], shapes: [], facts: [] }) }; return { text: JSON.stringify(spec) }; } });
+  const r = await page.evaluate(async () => {
+    const m = await liveDrawLoad();
+    const cv = document.createElement('canvas'); cv.width = 640; cv.height = 480; const x = cv.getContext('2d'); x.fillStyle = '#c98a4a'; x.fillRect(0, 0, 640, 480); x.fillStyle = '#ffffff'; x.fillRect(260, 200, 120, 160);
+    const photo = { mimeType: 'image/jpeg', base64: cv.toDataURL('image/jpeg', 0.9).split(',')[1] };
+    const size = (url) => new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.width, im.height]); im.onerror = () => ok(null); im.src = url; });
+    const g = await m.gridPicture(photo);
+    const gridSize = g && await size(`data:${g.mimeType};base64,${g.base64}`);
+    const first = await liveDrawFirst('draw my cat from this photo', false, photo);
+    await liveDrawVerify('draw my cat from this photo', first);
+    return { gridSize, kept: first.photo === photo, sent: first.image !== photo, note: m.GRID_NOTE };
+  });
+  const urls = (body) => JSON.stringify(body.messages || []).match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g) || [];
+  const draw = groqCalls.find((c) => /explains by DRAWING|"mode":"2d"|400 by 260/.test(JSON.stringify(c.messages || [])) && !/two halves/.test(JSON.stringify(c.messages || [])));
+  const look = groqCalls.find((c) => /two halves/.test(JSON.stringify(c.messages || [])));
+  const repair = groqCalls.find((c) => /compared with the student's photo/.test(JSON.stringify(c.messages || [])));
+  expect(r.gridSize && r.gridSize[0] === 1000 && r.gridSize[1] === 650, 'the gridded photo is the drawing\'s own 400 by 260 shape: ' + JSON.stringify(r.gridSize));
+  expect(r.kept && r.sent, 'the student\'s own photo is kept to compare against; the gridded one is sent to draw from');
+  expect(draw && JSON.stringify(draw.messages).includes(r.note.slice(0, 60)) && urls(draw).length, 'the drawing call carries the gridded photo and is told to read places off the grid');
+  const sizes = await page.evaluate(async (list) => Promise.all(list.map((u) => new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.width, im.height]); im.onerror = () => ok(null); im.src = u; }))), look ? urls(look) : []);
+  expect(look && sizes.length && sizes[0] && sizes[0][0] > sizes[0][1] * 1.4, 'her check sees the photo and her drawing side by side in one picture: ' + JSON.stringify(sizes));
+  expect(repair && /white chest/.test(JSON.stringify(repair.messages)) && /curls to the left/.test(JSON.stringify(repair.messages)), 'each difference from the photo goes into her repair');
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
 test('v362 review fixes: the kit guides skip a word used in another sense (computer chips, Apple the company, Python the language, the Crab Nebula, microwaves as waves); "ecosystem" is not the habitats drawing; the AI can name a kit model in plain words; the extension builds animals, plants and foods in 3D; the drawing prompt is shorter', async (b) => {
   const { ctx, page, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' } });
   const r = await page.evaluate(async () => {

@@ -2999,7 +2999,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=362'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=363'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -3021,7 +3021,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=362'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=363'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3297,7 +3297,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=362').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=363').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7862,11 +7862,11 @@ async function liveDrawLook(text, png) {
 }
 const ldJson = (t) => { const s = String(t || ''), a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a < 0 || b <= a) return null; try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; } };
 // the look's question: every numbered name, one by one; every shape; and the facts
-function liveDrawLookAsk(question, spec) {
-  return `This picture is a ${spec.mode === '3d' ? '3D model' : 'drawing'} for a student, meant to show: "${question}" (titled "${spec.title}").
+function liveDrawLookAsk(question, spec, photo = false) {
+  return `${photo ? 'This picture has two halves: A (left) is the student\'s own photo, B (right) is the drawing made from it. Check B, and compare it with A: list every thing in A that B leaves out, puts in the wrong place, draws at the wrong size or in the wrong colour.\n' : ''}This picture${photo ? ' B' : ''} is a ${spec.mode === '3d' ? '3D model' : 'drawing'} for a student, meant to show: "${question}" (titled "${spec.title}").
 Its numbered names are: ${spec.parts.map((p, i) => `${i + 1} = ${p.label}`).join('; ')}.
 For EACH number, check that its line points at that very thing in the picture (not something else). For each part, check that its shape looks like the real thing, as in a textbook figure: a part drawn as a symbol or icon (a valentine heart for a real heart, a star, a lightning bolt) is NOT ok. Check every fact, arrow direction and count (blood is never blue: say oxygen poor blood). List every main part a good textbook figure of it shows that this picture leaves out (for a bicycle: the saddle, handlebars, pedals, cranks, chainring, rear gear, fork and brakes).
-Reply {"missing":["each main part it leaves out"],"labels":[{"n":1,"ok":true or false,"points_at":"what number 1 really points at"}],"shapes":[{"n":1,"ok":true or false,"why":"what is wrong with its shape"}],"facts":[{"ok":false,"fix":"a wrong fact and the right one"}]} with an entry for every number.`;
+Reply {${photo ? '"photo":["each difference from photo A: what, and where it should be"],' : ''}"missing":["each main part it leaves out"],"labels":[{"n":1,"ok":true or false,"points_at":"what number 1 really points at"}],"shapes":[{"n":1,"ok":true or false,"why":"what is wrong with its shape"}],"facts":[{"ok":false,"fix":"a wrong fact and the right one"}]} with an entry for every number.`;
 }
 function liveDrawFixes(verdict, spec) {
   if (!verdict || typeof verdict !== 'object') return [];
@@ -7877,6 +7877,8 @@ function liveDrawFixes(verdict, spec) {
   if (verdict.ok === false && Array.isArray(verdict.wrong)) verdict.wrong.forEach((w) => out.push(String(w).slice(0, 160)));
   const gone = (Array.isArray(verdict.missing) ? verdict.missing : []).map((x) => String(x).slice(0, 40)).filter(Boolean).slice(0, 8);
   if (gone.length) out.unshift(`it leaves out parts the real thing has: ${gone.join(', ')}; draw each one in its real place and name it`);
+  const diff = (Array.isArray(verdict.photo) ? verdict.photo : []).map((x) => String(x).slice(0, 140)).filter(Boolean).slice(0, 6); // (v363)
+  if (diff.length) out.unshift(`compared with the student's photo: ${diff.join('; ')}; read the right places off the grid on the photo`);
   return out.slice(0, 10);
 }
 // the first drawing: as soon as one passes the app's own checks (re-asked once with what is wrong); shown at once
@@ -7890,7 +7892,11 @@ async function liveDrawFirst(question, want3d, image = null, opts = {}) {
     const found = await m.findReference(question).catch(() => null);
     if (found) { image = { mimeType: found.mimeType, base64: found.base64 }; ref = found.ref; }
   }
-  const messages = [{ role: 'system', content: liveDrawPrompt(want3d, { picture: !!image, reference: !!ref, flatNote: soft, process: [proc && !want3d ? m.PROCESS_NOTE : '', m.vehicleGuide ? m.vehicleGuide(question) : '', m.animalGuide ? m.animalGuide(question) : '', m.applianceGuide ? m.applianceGuide(question) : '', m.foodGuide ? m.foodGuide(question) : ''].filter(Boolean).join('\n') }) }, { role: 'user', content: question }];
+  // (v363) the student's own photo is kept to compare against; the one sent to draw from has the drawing's grid on it
+  const photo = image && !ref ? image : null;
+  let gridded = false;
+  if (image && m.gridPicture) { const g = await m.gridPicture(image).catch(() => null); if (g) { image = g; gridded = true; } }
+  const messages = [{ role: 'system', content: liveDrawPrompt(want3d, { picture: !!image, reference: !!ref, flatNote: soft, process: [proc && !want3d ? m.PROCESS_NOTE : '', gridded ? m.GRID_NOTE : '', m.vehicleGuide ? m.vehicleGuide(question) : '', m.animalGuide ? m.animalGuide(question) : '', m.applianceGuide ? m.applianceGuide(question) : '', m.foodGuide ? m.foodGuide(question) : ''].filter(Boolean).join('\n') }) }, { role: 'user', content: question }];
   const t0 = Date.now();
   let { text, simple } = await liveDrawCall(messages, !opts.free, image); // (the drawing is the one question it counts as; the other view of it is not another question)
   let spec = m.kitSwap ? m.kitSwap(m.clean(text)) : m.clean(text); // (v331: a part that is one thing the kit knows is drawn with the kit)
@@ -7905,14 +7911,16 @@ async function liveDrawFirst(question, want3d, image = null, opts = {}) {
   }
   if (spec && !want3d && spec.mode === '3d') spec.mode = '2d';
   if (spec) { spec.simple = simple; spec.q = question.slice(0, 300); if (ref) spec.ref = ref; }
-  return { text, spec, messages, issues, image };
+  return { text, spec, messages, issues, image, photo };
 }
 // the look, while she draws: a picture of the drawing, every number checked; one redraw when something is wrong
 async function liveDrawVerify(question, first) {
   const m = await liveDrawLoad();
   const png = await m.snapshot(first.spec);
   if (!png) return null;
-  const fixes = liveDrawFixes(ldJson(await liveDrawLook(liveDrawLookAsk(question, first.spec), png)), first.spec);
+  // (v363) drawn from the student's photo: the photo and the drawing side by side, every difference listed
+  const both = first.photo && m.sideBySide ? await m.sideBySide(first.photo, png).catch(() => null) : null;
+  const fixes = liveDrawFixes(ldJson(await liveDrawLook(liveDrawLookAsk(question, first.spec, !!both), both || png)), first.spec);
   if (!fixes.length) return null;
   const fix = await liveDrawCall([...first.messages, { role: 'assistant', content: JSON.stringify(first.spec) }, { role: 'user', content: `I looked at a picture of your drawing. What is wrong:\n- ${fixes.join('\n- ')}\nRedraw it: send the whole corrected JSON object.` }], false, first.image).catch(() => null);
   const s3 = fix && (m.kitSwap ? m.kitSwap(m.clean(fix.text)) : m.clean(fix.text));
@@ -7924,11 +7932,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=362').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=362'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=363').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=363'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=362').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=363').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -9660,7 +9668,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=362');
+      exploreMod = await import('./explore/cell3d.js?v=363');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9720,7 +9728,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=362');
+      labsMod = await import('./labs/labs.js?v=363');
       islandRest();
     }
     labsMod.open({
@@ -11705,10 +11713,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=362').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=363').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=362', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=363', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.
