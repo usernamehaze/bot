@@ -1414,6 +1414,36 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v364 the context router: a kit model is used only where its subject fits; a part named Mouse in a computer, Microwaves in the spectrum, and the Crab Nebula stay the AI\'s own drawing, while a fruit salad, a farm and a microwave oven still use the kits; the AI names the drawing\'s subject and it is kept', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' } });
+  const r = await page.evaluate(async () => {
+    const m = await liveDrawLoad(), bk = await liveBookLoad();
+    const mk = (label) => ({ id: label.toLowerCase().replace(/\W/g, ''), label, say: label, color: '#888888', box: [100, 100, 80, 60], anchor: [140, 130], shapes: [{ t: 'rect', x: 100, y: 100, width: 80, h: 60 }, { t: 'line', x1: 100, y1: 130, x2: 180, y2: 130 }] });
+    const swap = (q, title, labels, domain) => { const sp = m.clean({ title, mode: '2d', ...(domain ? { domain } : {}), parts: labels.map(mk) }); const out = m.kitSwap(sp, q) || sp; return out.parts.map((p) => (p.kit ? p.shapes[0].kind : 'own')).join(' '); };
+    return {
+      computer: swap('draw a computer', 'A computer', ['Monitor', 'Keyboard', 'Mouse']),
+      spectrum: swap('explain the electromagnetic spectrum', 'The electromagnetic spectrum', ['Radio waves', 'Microwaves', 'Visible light']),
+      byDomain: swap('', 'Types of waves', ['Microwaves', 'Radio waves', 'X-rays'], 'physics'),
+      salad: swap('draw a fruit salad', 'Fruit salad', ['Apple', 'Banana', 'Orange']),
+      farm: swap('draw a farm', 'A farm', ['Cow', 'Pig', 'Tractor']),
+      oven: swap('how does a microwave oven work', 'How a microwave works', ['Microwave', 'Magnetron', 'Turntable']),
+      kitOff: ['draw a computer mouse', 'the crab nebula', 'apple inc history', 'microwaves in the electromagnetic spectrum'].filter((q) => bk.fromKit(q, false, m)),
+      kitOn: ['draw a lion', 'draw a mouse', 'draw an apple', 'draw a crab', 'draw a python snake'].filter((q) => !bk.fromKit(q, false, m)),
+      domain: m.clean({ title: 't', mode: '2d', domain: 'computing', parts: [mk('Chip')] }).domain,
+      prompt: /Put "domain" in the JSON/.test(liveDrawPrompt(false)) && /Put "domain" in the JSON/.test(liveDrawPrompt(true)),
+    };
+  });
+  expect(r.computer === 'own own own', 'a computer\'s mouse is not the animal: ' + r.computer);
+  expect(r.spectrum === 'own own own' && r.byDomain === 'own own own', 'microwaves in the spectrum (by its words, or by the subject the AI names) are not the oven: ' + r.spectrum + ' / ' + r.byDomain);
+  expect(r.salad === 'apple banana orange' && r.farm === 'cow pig tractor' && r.oven === 'microwave own own', 'the kits still draw a fruit salad, a farm and a microwave oven: ' + [r.salad, r.farm, r.oven].join(' / '));
+  expect(!r.kitOff.length, 'no kit drawing for another subject: ' + r.kitOff.join(' | '));
+  expect(!r.kitOn.length, 'the kit still draws the real thing asked for: ' + r.kitOn.join(' | '));
+  expect(r.domain === 'computing' && r.prompt, 'the AI is asked for the drawing\'s subject, and it is kept');
+  const live = require('fs').readFileSync(require('path').join(__dirname, '../../extension/live.js'), 'utf8');
+  expect(/kitSwap\(got\.scene\.spec, asked\)/.test(live) && /Put "domain" in the JSON/.test(live), 'the extension routes the same way');
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
 test('v363 drawing from the student\'s photo: the photo she draws from carries a grid of the drawing\'s own coordinates (x 0 to 400, y 0 to 260) and she is told to read places off it; her check puts the photo and her drawing side by side and every difference it finds goes into the repair', async (b) => {
   const spec = { title: 'My cat', mode: '2d', layout: 'a cat sitting on the floor at y 230', intro: 'Your cat, drawn from your photo.', summary: 'A cat sitting.', parts: [{ id: 'cat', label: 'Cat', say: 'Your cat, sitting.', color: '#888888', box: [110, 60, 180, 170], anchor: [200, 150], shapes: [{ t: 'animal', kind: 'cat', x: 200, y: 230, w: 180 }] }, { id: 'floor', label: 'Floor', say: 'The floor it sits on.', color: '#8a6a4a', box: [20, 226, 360, 12], anchor: [60, 232], shapes: [{ t: 'line', x1: 20, y1: 230, x2: 380, y2: 230 }, { t: 'line', x1: 20, y1: 236, x2: 380, y2: 236 }] }], next: [] };
   const { ctx, page, errors, groqCalls } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' },

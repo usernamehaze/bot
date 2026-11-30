@@ -114,6 +114,44 @@ export function salvage(text) {
   const next = (() => { const m = t.slice(0, at).match(/"next"\s*:\s*(\[[^\]]*\])/); try { return m ? JSON.parse(m[1]) : undefined; } catch (e) { return undefined; } })();
   return { title: word('title'), mode: word('mode') === '3d' ? '3d' : '2d', axis: word('axis'), layout: word('layout'), intro: word('intro'), summary: word('summary'), photo: word('photo'), ...(next ? { next } : {}), parts, cut: true };
 }
+// ---------- (v364) the context router: a kit model is used only where its own subject fits ----------
+// A word alone never picks a kit model. Each kind of kit model has the subjects it belongs to; the question, the drawing's
+// title, its other parts and the subject the AI names for the drawing ("domain") say which subject this is. When they
+// point to another subject (a computer's mouse, microwaves in the spectrum, the Crab Nebula, Apple the company), no kit
+// model and no kit guide is used: the AI draws it itself. A plain word that says the real thing ("the mouse's tail",
+// "a microwave oven") keeps it.
+const SUBJECT_CUES = {
+  computing: /\b(computers?|laptops?|desktops?|pcs?|programming|programs?|programmers?|coding|code|software|apps?|websites?|internet|keyboards?|monitors?|processors?|cpus?|gpus?|semiconductors?|silicon|micro ?chips?|computer chips?|circuit ?boards?|circuits?|transistors?|usb|cursor|scroll wheel|hardware|algorithms?|python (code|language|script)s?)\b/i,
+  astronomy: /\b(nebula[es]?|galax(y|ies)|supernova[es]?|constellations?|outer space|universe|cosmos|planets?|orbits?|telescopes?|pulsars?|light ?years?|solar system)\b/i,
+  physics: /\b(electromagnetic|em (waves?|spectrum)|spectrum|wavelengths?|frequenc(y|ies)|radiation|radio waves?|x-?rays?|gamma rays?|infrared|ultraviolet|photons?)\b/i,
+  chemistry: /\b(molecules?|molecular|atoms?|atomic|chemicals?|chemistry|chemical formula|formula|h2o|compounds?|elements?|chemical bonds?|ions?|protons?|electrons?)\b/i,
+  business: /\b(inc|company|companies|corporations?|brands?|logos?|stocks?|ceo|founders?|iphones?|ipads?|macbooks?|imacs?|startups?)\b/i,
+  history: /\b(revolutions?|wars?|empires?|dynast(y|ies)|elections?|protests?|presidents?|treat(y|ies)|independence)\b/i,
+  media: /\b(songs?|movies?|films?|bands?|albums?|sports? teams?|teams?|mascots?)\b/i,
+  transport: /\b(cars?|trucks?|vehicles?|motorcycles?|automobiles?)\b/i,
+};
+const SUBJECT_OF_DOMAIN = [[/comput|program|software|electronic|technolog|coding/i, 'computing'], [/astro|space|cosmo/i, 'astronomy'], [/physic/i, 'physics'], [/chem/i, 'chemistry'], [/business|compan|econom/i, 'business'], [/histor|politic|civic|social stud/i, 'history']];
+// the subjects that never fit a kind of kit model (a vehicle can be in history or physics: a steam train, how a rocket flies)
+const KIT_NOT = { animal: ['computing', 'astronomy', 'physics', 'chemistry', 'business', 'history', 'media', 'transport'], food: ['computing', 'astronomy', 'physics', 'chemistry', 'business', 'history', 'media'], appliance: ['astronomy', 'physics', 'chemistry', 'business', 'history', 'media'], vehicle: ['computing', 'business', 'media'], scene: ['computing', 'astronomy', 'physics', 'chemistry', 'business', 'history', 'media'], nature: ['computing', 'business', 'history', 'media'] };
+// words that say it IS the real thing, even beside another subject's words
+const KIT_SURE = {
+  mouse: /\b(rodents?|cheese|pet|tail|whiskers?|mammals?|field mouse|house mouse)\b/i, microwave: /\b(oven|kitchen|heat(s|ing)? (up )?(the )?(food|meals?|soup)|popcorn|appliances?)\b/i,
+  apple: /\b(fruits?|apple trees?|eat(ing)?|core|juic[ey]|orchards?|bite)\b/i, snake: /\b(snakes?|reptiles?|scales|venom)\b/i, crab: /\b(crustaceans?|beach|claws?|seashore|shell)\b/i,
+  orange: /\b(fruits?|citrus|juic[ey]|peel|segments?)\b/i, fries: /\b(potato(es)?|snacks?|fried|eat(ing)?)\b/i, water: /\b(drink(ing)?|glass(es)?|thirst[a-z]*|hydrat[a-z]*)\b/i,
+  jaguar: /\b(big cats?|jungle|rainforest|rosettes|prey)\b/i, bat: /\b(echolocat[a-z]*|wings?|caves?|nocturnal|mammals?)\b/i, fan: /\b(electric fan|stand fan|blades?|cool(ing)? (air|down)|breeze)\b/i,
+};
+export function kitSubjects(text, domain = '') {
+  const t = String(text || ''), out = new Set();
+  for (const [k, re] of Object.entries(SUBJECT_CUES)) if (re.test(t)) out.add(k);
+  for (const [re, k] of SUBJECT_OF_DOMAIN) if (re.test(String(domain || ''))) out.add(k);
+  return [...out];
+}
+export function kitFits(type, kind, text, domain = '') {
+  const not = KIT_NOT[type] || [], clash = kitSubjects(text, domain).filter((d) => not.includes(d));
+  if (!clash.length) return true;
+  const sure = KIT_SURE[kind];
+  return !!(sure && sure.test(String(text || '')) && !SUBJECT_OF_DOMAIN.some(([re, k]) => clash.includes(k) && re.test(String(domain || '')))); // (the AI naming the other subject outweighs a sure word)
+}
 // (v330) the AI may name a kit model in plain words ("polar bear", "saging", "rice cooker", "red bell pepper"): the kit's own
 // kind for it, from the kind list or the guides' names; nothing for anything else (the shape keeps what it was given)
 function kitKindOf(t, name) {
@@ -172,7 +210,7 @@ export function clean(raw) {
     return pts.length >= 2 ? { ...base, pts } : via.length >= 2 ? { ...base, via } : null;
   }).filter(Boolean);
   const glb = mode === '3d' && typeof s.glb === 'string' && /^models\/[\w-]{1,40}\.glb$/.test(s.glb) ? s.glb : null; // (v320: a Blender model from the drawing book, only from Cassie's own folder)
-  return { ...(glb ? { glb } : {}), ...(mode === '3d' && s.atlas === true ? { atlas: true, ...(/^[a-z]{3,20}$/.test(s.explore || '') ? { explore: s.explore } : {}) } : {}), ...(next.length ? { next } : {}), ...(flows.length ? { flows } : {}), title: words(s.title, 90) || 'How it works', mode, intro: words(s.intro, 300), summary: words(s.summary, 300), photo: words(s.photo, 300), simple: !!s.simple, axis: ['x', 'y', 'z'].includes(s.axis) ? s.axis : 'x', parts, ref, ...(fresh ? { fresh } : {}), ...(focus ? { focus } : {}) };
+  return { ...(glb ? { glb } : {}), ...(mode === '3d' && s.atlas === true ? { atlas: true, ...(/^[a-z]{3,20}$/.test(s.explore || '') ? { explore: s.explore } : {}) } : {}), ...(next.length ? { next } : {}), ...(flows.length ? { flows } : {}), title: words(s.title, 90) || 'How it works', ...(typeof s.domain === 'string' && s.domain.trim() ? { domain: words(s.domain, 40) } : {}), mode, intro: words(s.intro, 300), summary: words(s.summary, 300), photo: words(s.photo, 300), simple: !!s.simple, axis: ['x', 'y', 'z'].includes(s.axis) ? s.axis : 'x', parts, ref, ...(fresh ? { fresh } : {}), ...(focus ? { focus } : {}) };
 }
 
 // ---------- is it a good drawing? (2d) the points every shape reaches, and what is wrong ----------
@@ -685,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=363'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=364'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -1819,13 +1857,9 @@ const ANIMAL_FACTS = [
 ];
 const HABITATS = { 'sky': 'eagle, falcon, hawk, hummingbird, bat, crow', 'forest and rainforest': 'tiger, jaguar, gorilla, monkey, sloth, macaw, toucan, owl, dartfrog, morpho, snake', 'savanna and grassland': 'lion, cheetah, elephant, giraffe, zebra, rhino, wildebeest, hyena, warthog', 'desert': 'camel, meerkat, lizard, snake, hawk', 'ocean': 'whale, dolphin, shark, octopus, jellyfish, seaturtle, clownfish, crab', 'rivers and wetlands': 'hippo, crocodile, frog, duck, flamingo, buffalo', 'polar': 'polarbear, penguin', 'farm and home': 'cow, pig, sheep, goat, horse, chicken, duck, dog, cat, rabbit, hamster' };
 const AN_CLASS = 'Animals with a backbone (vertebrates): mammals (hair, feed babies milk: lion, whale, bat), birds (feathers, beaks, lay eggs: eagle, penguin), reptiles (dry scales, lay eggs on land: snake, crocodile, turtle), amphibians (moist skin, start life in water: frog), fish (gills and fins: shark, clownfish). Animals without a backbone (invertebrates): insects (six legs: bee, butterfly, ant), arachnids (eight legs: spider), crustaceans (crab), molluscs (octopus), jellyfish.';
-// (v330) a question about something else that shares the word (computer chips, Apple the company, Python the language,
-// the Crab Nebula, the Orange Revolution, microwaves as waves): no animal, appliance or food guide for it
-const OFF_SENSE = /\b(computers?|laptops?|programming|programs?|programmers?|coding|code|software|apps?|websites?|internet|keyboards?|company|companies|inc|corporations?|brands?|logos?|stocks?|iphones?|ipads?|macbooks?|nebula|galax(y|ies)|constellations?|revolution|wars?|empire|dynasty|electromagnetic|spectrum|radiation|radio|frequenc\w*|wavelengths?|economy|economic|languages?|teams?|mascots?|movies?|films?|songs?|bands?|semiconductors?|circuits?|processors?)\b/i;
 export function animalGuide(asked = '') {
   const q = String(asked || ''), out = [];
-  if (OFF_SENSE.test(q) || /\b(cars?|trucks?|motor|vehicles?)\b/i.test(q)) return '';
-  const hits = ANIMAL_FACTS.filter((a) => a[1].test(q)).sort((a, b) => q.match(b[1])[0].length - q.match(a[1])[0].length).slice(0, 3);
+  const hits = ANIMAL_FACTS.filter((a) => a[1].test(q) && kitFits('animal', a[0], q)).sort((a, b) => q.match(b[1])[0].length - q.match(a[1])[0].length).slice(0, 3);
   hits.forEach(([kind, , cls, home, food, moves, fact]) => out.push(`About the ${AN_NAMES[kind] || kind} (draw it with the animal kit, kind "${kind}", and it moves on its own): class: ${cls}. Home: ${home}. Food: ${food}. How it moves: ${moves}. ${fact}.`));
   if (/\b(habitats?|biomes?|where (do|does) .* live|(animals?|creatures?) (that )?(live|living) in|tirahan)\b/i.test(q)) out.push('Animal habitats, each with the animal kit kinds that live there: ' + Object.entries(HABITATS).map(([h, k]) => `${h}: ${k}`).join('; ') + '. Draw each habitat as its own band or layer (sky on top, then forest, desert, savanna, and the ocean at the bottom), each with its own ground and the right animals on it.');
   if (/\b(classif\w*|vertebrates?|invertebrates?|mammals?|reptiles?|amphibians?|kinds of animals|types of animals|animal groups?)\b/i.test(q)) out.push(AN_CLASS);
@@ -2495,8 +2529,7 @@ const APPLIANCES = [
   { is: /\b(rice cookers?|rice ?cooker|kaldero)\b/i, kind: 'ricecooker', what: 'a rice cooker', views: 'front: a round white pot with a domed lid, a switch and two lights (cook and warm) on the front, a little steam vent on the lid; open: the inner pot of rice', works: 'A heating plate under the inner pot boils the water. While there is water the pot stays at 100 degrees; once the rice has soaked it all up, the pot gets hotter, a magnet in the thermostat lets go, and the switch flips from cook to keep warm.', parts: ['inner pot', 'heating plate', 'thermostat (magnet)', 'lid', 'steam vent', 'switch and lights'] },
 ];
 export function applianceGuide(asked = '') {
-  if (OFF_SENSE.test(String(asked || ''))) return '';
-  const q = String(asked || ''), hits = APPLIANCES.filter((a) => a.is.test(q) && !(a.not && a.not.test(q))).sort((a, b) => q.match(b.is)[0].length - q.match(a.is)[0].length).slice(0, 2);
+  const q = String(asked || ''), hits = APPLIANCES.filter((a) => a.is.test(q) && !(a.not && a.not.test(q)) && kitFits('appliance', a.kind, q)).sort((a, b) => q.match(b.is)[0].length - q.match(a.is)[0].length).slice(0, 2);
   return hits.map((a) => `About ${a.what} (draw it with the appliance kit, kind "${a.kind}"; its moving parts move on their own): how it looks: ${a.views}. How it works: ${a.works} Its main parts, each in its real place: ${a.parts.join(', ')}.`).join('\n');
 }
 // ---------- (v329) the food kit: fruits, vegetables and dishes, drawn whole and lifelike, or cut open to show inside ----------
@@ -2994,8 +3027,7 @@ const FOOD_FACTS = [
 const FOOD_GROUPS = 'Go foods give energy (rice, bread, noodles, potatoes, corn, sweet potatoes, bananas); grow foods build the body (eggs, fish, meat, chicken, milk, cheese, beans and peas); glow foods keep you healthy and fight sickness (fruits and vegetables). A healthy plate is half fruits and vegetables, a quarter go foods (rice) and a quarter grow foods, with a glass of water or milk.';
 export function foodGuide(asked = '') {
   const q = String(asked || ''), out = [];
-  if (OFF_SENSE.test(q)) return '';
-  const hits = FOOD_FACTS.filter((a) => a[1].test(q)).sort((a, b) => q.match(b[1])[0].length - q.match(a[1])[0].length).slice(0, 3);
+  const hits = FOOD_FACTS.filter((a) => a[1].test(q) && kitFits('food', a[0], q)).sort((a, b) => q.match(b[1])[0].length - q.match(a[1])[0].length).slice(0, 3);
   hits.forEach(([kind, , grp, nut, src, fact]) => out.push(`About ${FOOD_NAMES[kind] || kind} (draw it with the food kit, kind "${kind}"${FOOD[kind] && FOOD[kind].cut ? ', and view "cut" or "both" shows it cut open' : ''}): group: ${grp}. It gives: ${nut}. Where it comes from: ${src}. ${fact}.`));
   if (/\b(food groups?|go,? grow,? (and )?glow|go foods?|grow foods?|glow foods?|healthy (plate|food|diet|eating)|balanced (diet|meal)|pinggang pinoy|nutrients?|nutrition|food pyramid)\b/i.test(q)) out.push(FOOD_GROUPS);
   return out.join('\n');
@@ -3018,7 +3050,7 @@ export function kitFind(asked = '') {
   KIT_ALIAS.forEach((a) => add(a.type, a.kind, a.is, a.type === 'animal' ? ANIMAL_FACTS.find((f) => f[0] === a.kind) : VEHICLES.find((v) => v.kind === a.kind)));
   KIT_SCENES.forEach((sc) => add('scene', sc.key, sc.is, sc)); // (v335) a group, in its home
   KIT_NATURE.forEach((N) => add('nature', N.t + (N.kind ? ':' + N.kind : ''), N.is, N)); // (v335) the sky's own, a rock
-  return all.filter((h) => h.info).sort((a, b) => b.len - a.len); // (the most exact first: a polar bear before a bear)
+  return all.filter((h) => h.info && kitFits(h.type, h.kind, q)).sort((a, b) => b.len - a.len); // (the most exact first: a polar bear before a bear; v364: never one from another subject)
 }
 // (v343) inside each appliance, in metres from the middle of its floor (front toward +z): its working parts, each named and
 // said what it does, and what flows through them. In 3D the case is see-through to show them (Open it up / Close the case).
@@ -3273,13 +3305,14 @@ function kitOfLabel(label) {
   return null;
 }
 const KIT_T = ['animal', 'appliance', 'food', 'vehicle'];
-export function kitSwap(spec) {
+export function kitSwap(spec, asked = '') { // (v364: asked, the student's question, for the context router)
   if (!spec || !Array.isArray(spec.parts)) return spec;
   for (const p of spec.parts) {
     if (!p || !Array.isArray(p.shapes) || p.shapes.some((x) => KIT_T.includes(String(x.t || '').toLowerCase()))) continue;
     const h = kitOfLabel(p.label);
     if (!h) continue;
     const { type, kind } = h;
+    if (!kitFits(type, kind, [asked, spec.q, spec.title, ...spec.parts.map((x) => x && x.label)].filter(Boolean).join(' '), spec.domain)) continue; // (v364: a computer's mouse stays the AI's drawing)
     if (spec.mode === '3d') {
       const b = p.shapes.map(box3).filter(Boolean);
       if (!b.length) continue;
@@ -3477,7 +3510,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=363'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=364'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
