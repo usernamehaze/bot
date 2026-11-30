@@ -4646,7 +4646,7 @@ html.lite .ld-anim { animation: none !important; }
 /* (v340) pictures of people and characters from the web: side by side, each saying where it is from */
 .web-pics { display: grid; grid-template-columns: minmax(0, 360px); gap: var(--sp-2, 8px); margin-top: var(--sp-3, 12px); } /* (v341: one picture) */
 .web-pic { margin: 0; display: flex; flex-direction: column; gap: var(--sp-1, 4px); }
-.web-pic img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; background: var(--surface-2); }
+.web-pic img { width: 100%; height: auto; max-height: 60vh; object-fit: contain; border-radius: 12px; background: var(--surface-2); cursor: zoom-in; } /* (v366: the whole picture, never cropped; a tap opens it full screen) */
 .web-pic figcaption { font-size: .78rem; color: var(--muted); }
 .web-pic figcaption a { color: inherit; display: inline-flex; min-height: 32px; align-items: center; }
 
@@ -4755,3 +4755,14 @@ html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { displa
 }
 /* (v365) Appearance: the UI style buttons no longer sit on the Lite mode card; the same room as between any two cards */
 .appx-wrap { margin-bottom: var(--sp-5, 24px); }
+
+/* (v366) a picture full screen: the whole of it fits, then pinch, double tap or the buttons zoom */
+.pic-view { position: fixed; inset: 0; z-index: 2147483640; background: #000; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pic-view-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; touch-action: none; padding: calc(56px + env(safe-area-inset-top, 0px)) 0 calc(72px + env(safe-area-inset-bottom, 0px)); }
+.pic-view-stage img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-select: none; transition: transform .12s ease-out; }
+.pic-view.zoomed .pic-view-stage img { transition: none; }
+.pic-view-x { position: absolute; top: calc(var(--sp-3, 12px) + env(safe-area-inset-top, 0px)); right: var(--sp-3, 12px); width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .3); background: rgba(30, 30, 34, .8); color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.pic-view-bar { position: absolute; bottom: calc(var(--sp-3, 12px) + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); display: flex; gap: var(--sp-3, 12px); }
+.pic-view-btn { min-width: 48px; height: 48px; padding: 0 var(--sp-3, 12px); border-radius: 24px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(30, 30, 34, .85); color: #fff; font: 600 1rem/1 inherit; cursor: pointer; }
+.pic-view-credit { position: absolute; top: calc(var(--sp-3, 12px) + env(safe-area-inset-top, 0px)); left: var(--sp-4, 16px); right: 76px; min-height: 48px; display: flex; align-items: center; color: rgba(255, 255, 255, .85); font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { .pic-view-stage img { transition: none; } }

@@ -673,7 +673,7 @@ const matrixLab = {
       if (study) { drawStudy(); return; }
       page.innerHTML = cards.length ? `<p class="tl-hint">${cards.length} cards · tap to flip</p><div class="tl-grid">${cards.map((c, i) => `<div class="tl-card" data-i="${i}" role="button" tabindex="0"><div class="tl-face"><small>${i + 1}</small><p>${esc(c.f)}</p></div><div class="tl-face tl-back"><small>answer</small><p>${esc(c.b)}</p></div>
         <span class="tl-cardacts"><button type="button" data-edit="${i}" aria-label="Edit card ${i + 1}">✎</button><button type="button" data-del="${i}" aria-label="Remove card ${i + 1}">×</button></span></div>`).join('')}</div>`
-        : '<div class="tl-empty"><b>Your cards appear here.</b><p>Paste notes in the “Your notes” box (or open a file), then tap “Make the cards”.</p></div>';
+        : '<div class="tl-empty"><b>Your cards appear here.</b><p>Paste notes in the “Your notes” box (or open a file), then tap “Make the cards”.</p><button type="button" class="lab-btn tl-empty-go">Start below</button></div>';
     }
     // a quick study round: again → back into the pile; good → done for now
     function startStudy() {
@@ -803,7 +803,7 @@ const cornellLab = {
       doc = d; keep('cassie.tools.cornell', doc); cover = false; coverBtn.textContent = 'Cover the notes (test yourself)'; draw(); api.check(0);
     }
     function draw() {
-      if (!doc) { page.innerHTML = '<div class="tl-empty"><b>Your Cornell page appears here.</b><p>Paste raw notes in the “Raw notes or slides” box and tap “Make Cornell notes”.</p></div>'; return; }
+      if (!doc) { page.innerHTML = '<div class="tl-empty"><b>Your Cornell page appears here.</b><p>Paste raw notes in the “Raw notes or slides” box and tap “Make Cornell notes”.</p><button type="button" class="lab-btn tl-empty-go">Start below</button></div>'; return; }
       page.innerHTML = `<article class="tl-cornell-page${cover ? ' tl-covered' : ''}">
         <header><h3 contenteditable="true" data-f="title">${esc(doc.title || 'My notes')}</h3><small>${esc(doc.date || '')}</small></header>
         <div class="tl-crows"><div class="tl-chead"><b>Cues</b><b>Notes</b></div>
@@ -1051,4 +1051,95 @@ const thesisLab = {
   hints: ['Say what you will prove AND why: “X should Y because A and B.”', 'Tap ＋ Evidence under a reason and fill in the quote and its source.', 'Give every reason two pieces of evidence and answer the other side.'],
 };
 
-export const TOOLS = [vocabLab, timelineLab, essayLab, matrixLab, cornellLab, thesisLab];
+
+/* ================= (v366) Read my PDF ================= */
+// A file opened right here in Learn (a PDF, Word file or slides): Cassie reads its words and explains them on this
+// page, with a summary, the key terms, questions to check yourself and flashcards. The file itself stays on the
+// device; only its words go to Cassie.
+function mdLite(t) { // her reply's light markdown as safe HTML: paragraphs, lists, **bold**, ### headings
+  const inl = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\W)\*(\S[^*]*?)\*(?=\W|$)/g, '$1<i>$2</i>');
+  const out = []; let list = null;
+  String(t || '').replace(/\r/g, '').split('\n').forEach((l) => {
+    const li = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/), h = l.match(/^\s*#{1,6}\s+(.*)$/);
+    if (li) { if (!list) { list = []; out.push(list); } list.push(inl(li[1])); return; }
+    list = null;
+    if (h) out.push(`<h4>${inl(h[1])}</h4>`); else if (l.trim()) out.push(`<p>${inl(l.trim())}</p>`);
+  });
+  return out.map((x) => (Array.isArray(x) ? `<ul>${x.map((i) => `<li>${i}</li>`).join('')}</ul>` : x)).join('');
+}
+const pdfLab = {
+  id: 'pdf', name: 'Read my PDF', subject: 'tools', levels: ['hs', 'college', 'grad'], wide: true,
+  blurb: 'Open a PDF, Word file or slides and Cassie reads it and explains it right here: the main ideas, a summary, the key terms and questions to check yourself.',
+  words: 'pdf read my pdf document file explain summarize summary reading word powerpoint slides chapter article paper handout module',
+  icon: '<path d="M12 4h17l9 9v29a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M29 4v9h9M16 22h16M16 28h16M16 34h10"/>',
+  about: 'Cassie reads the words in your file (a PDF, a Word file or PowerPoint slides) and explains them: what it is about, the main ideas in order, and the words you need to know. A scanned PDF has no words to read, only pictures of pages; for those, send a photo of the page to Cassie in the chat instead. The file stays on your device; only its words are sent to Cassie.',
+  mount({ stage, panel, api }) {
+    let doc = keyed('cassie.tools.pdf') || null, text = '';
+    const page = sheet(stage, 'tl-pdf');
+    const g = group(panel, 'Your file');
+    const info = el('p', 'tl-msg'); info.hidden = true;
+    if (api.readFile) {
+      const f = el('label', 'lab-btn tl-file');
+      f.innerHTML = 'Open a file (PDF, Word, PowerPoint)<input type="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden>';
+      g.appendChild(f);
+      f.querySelector('input').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0]; e.target.value = '';
+        if (!file) return;
+        say(info, 'Reading ' + file.name + '…', 'muted');
+        try { text = String(await api.readFile(file) || '').trim(); } catch (err) { text = ''; }
+        if (text.length < 40) { say(info, 'There are no words I can read in that file. If it is a scan, send a photo of the page to Cassie in the chat.', 'bad'); return; }
+        doc = { name: file.name, out: '', what: '' }; keep('cassie.tools.pdf', doc); api.check(0);
+        say(info, `Read ${file.name}. Cassie is explaining it…`, 'muted'); draw(); run('explain', explainBtn);
+      });
+    } else g.appendChild(Object.assign(el('p', 'tl-msg bad'), { textContent: 'Opening files is not ready on this device yet.' }));
+    g.appendChild(info);
+    const r = row(panel);
+    const need = () => { if (text) return false; say(info, doc && doc.name ? `Open ${doc.name} again to ask about it.` : 'Open a file first.', 'bad'); return true; };
+    const explainBtn = button(r, 'Explain it', () => run('explain', explainBtn), 'main');
+    const sumBtn = button(r, 'Summary', () => run('summary', sumBtn));
+    const r2 = row(panel);
+    const termBtn = button(r2, 'Key terms', () => run('terms', termBtn));
+    const quizBtn = button(r2, 'Questions to check me', () => run('quiz', quizBtn));
+    const g2 = group(panel, 'Ask about it');
+    const ask = el('textarea', 'tl-area'); ask.rows = 2; ask.placeholder = 'What does it mean by…'; ask.setAttribute('aria-label', 'Your question about the file'); g2.appendChild(ask); mic(ask);
+    const askBtn = button(row(g2), 'Ask', () => run('ask', askBtn));
+    const g3 = group(panel, 'Keep');
+    const cardBtn = button(row(g3), 'Make flashcards from it', async () => {
+      if (need()) return;
+      if (!api.canAsk()) { say(info, 'Cassie is not available right now. Try again in a moment.', 'bad'); return; }
+      try {
+        const list = jsonIn(await busy(cardBtn, 'Making cards…', () => api.ask(`Make 8 to 15 flashcards from this document for a student to study. Reply with JSON only: [{"f":"the front: a term or a short question","b":"the back: its meaning or answer, one or two sentences"}].\n\nDOCUMENT:\n${text.slice(0, 12000)}`))) || [];
+        const n = api.addCards(list.filter((x) => x && x.f && x.b).map((x) => ({ f: String(x.f).slice(0, 160), b: String(x.b).slice(0, 400) })), (doc.name || 'My file').replace(/\.\w+$/, '').slice(0, 60));
+        say(info, n ? `Added ${n} cards to your Flashcards.` : 'Those cards are already in your Flashcards.', 'good');
+      } catch (err) { say(info, errorWordsFor ? errorWordsFor(err) : 'Something went wrong. Try again.', 'bad'); }
+    });
+    const ASK = {
+      explain: ['Explaining…', 'Explain this document to a student simply. Start with one or two sentences on what it is about. Then the main ideas in order, as short points, each in plain words with an example where it helps. End with the one thing to remember.'],
+      summary: ['Summarizing…', 'Summarize this document in 5 to 8 short bullet points a student can review from. Then one sentence: the big idea.'],
+      terms: ['Finding the terms…', 'List the key terms in this document (up to 12). For each: **the term**: what it means, in one simple sentence.'],
+      quiz: ['Writing questions…', 'Write 5 questions that check if a student understood this document, from easy to harder. Number them. After all the questions, under a heading "Answers", give each answer in one sentence.'],
+    };
+    async function run(what, btn) {
+      if (need()) return;
+      if (what === 'ask' && !ask.value.trim()) { say(info, 'Type your question first.', 'bad'); ask.focus(); return; }
+      if (!api.canAsk()) { say(info, 'Cassie is not available right now. Try again in a moment.', 'bad'); return; }
+      const [label, how] = what === 'ask' ? ['Asking…', `Answer the student's question about this document, simply, using what the document says: "${ask.value.trim().slice(0, 500)}"`] : ASK[what];
+      try {
+        const out = await busy(btn, label, () => api.ask(`${how}\n\nDOCUMENT (${doc.name}):\n${text.slice(0, 12000)}`));
+        doc.out = String(out || '').trim(); doc.what = what === 'ask' ? ask.value.trim() : { explain: 'What it says', summary: 'Summary', terms: 'Key terms', quiz: 'Questions to check yourself' }[what];
+        keep('cassie.tools.pdf', doc); say(info, '', ''); draw();
+        if (what === 'explain' || what === 'summary') api.check(1); else if (what === 'quiz' || what === 'ask') api.check(2);
+        page.scrollTop = 0; if (matchMedia('(max-width: 760px)').matches) stage.scrollIntoView({ block: 'start' });
+      } catch (err) { say(info, (errorWordsFor && errorWordsFor(err)) || 'Something went wrong. Try again.', 'bad'); }
+    }
+    function draw() {
+      if (!doc || !doc.name) { page.innerHTML = '<div class="tl-empty"><b>Cassie explains your file here.</b><p>Open a PDF, Word file or slides in the “Your file” box and she reads it and explains it.</p><button type="button" class="lab-btn tl-empty-go">Start below</button></div>'; return; }
+      page.innerHTML = `<article class="tl-pdf-page"><header><small>${esc(doc.name)}</small><h3>${esc(doc.what || 'Ready')}</h3></header>${doc.out ? mdLite(doc.out) : `<p>${text ? 'Cassie is reading it…' : 'Open this file again below to ask about it.'}</p>`}</article>`;
+    }
+    draw();
+  },
+  tries: ['Open a file', 'Get it explained or summarized', 'Check yourself with questions'],
+  hints: ['Tap “Open a file” and pick a PDF, Word file or slides.', 'Tap “Explain it” or “Summary”.', 'Tap “Questions to check me”, or ask your own question about it.'],
+};
+
+export const TOOLS = [vocabLab, timelineLab, essayLab, matrixLab, cornellLab, thesisLab, pdfLab];

@@ -1319,3 +1319,22 @@ html.lite .lf-ai * { animation: none !important; }
   .lab-acts { gap: var(--sp-3, 12px); flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px -2px -2px auto; }
   .lab-acts::-webkit-scrollbar { display: none; }
 }
+
+/* (v366) a study tool with nothing made yet: on a phone its empty page is short, so the boxes to start with show
+   under it, and Start below takes you to them */
+.tl-empty-go { margin-top: var(--sp-4, 16px); }
+@media (min-width: 761px) { .tl-empty-go { display: none; } }
+@media (max-width: 760px) {
+  .lab-view.lab-tool .lab-body:has(.tl-empty-go) { grid-template-rows: 200px auto; }
+  .lab-view.lab-tool .lab-stage:has(.tl-empty-go) .tl-empty { margin: var(--sp-5, 24px) auto; padding: 0 var(--sp-4, 16px); }
+}
+/* (v366) Read my PDF: Cassie's explanation of the file, as a page */
+.tl-pdf-page { max-width: 720px; margin: 0 auto; padding: var(--sp-5, 24px) var(--sp-4, 16px); line-height: 1.55; }
+.tl-pdf-page header { margin-bottom: var(--sp-3, 12px); }
+.tl-pdf-page header small { color: rgba(255, 255, 255, .65); overflow-wrap: anywhere; }
+.tl-pdf-page h3 { margin: var(--sp-1, 4px) 0 0; font-size: 1.15rem; }
+.tl-pdf-page h4 { margin: var(--sp-4, 16px) 0 var(--sp-1, 4px); }
+.tl-pdf-page p, .tl-pdf-page ul { margin: 0 0 var(--sp-3, 12px); }
+.tl-pdf-page ul { padding-left: var(--sp-5, 24px); }
+.tl-pdf-page li { margin: var(--sp-1, 4px) 0; }
+@media (max-width: 760px) { .lab-view[data-lab="pdf"] .lab-body:not(:has(.tl-empty-go)) { grid-template-rows: minmax(340px, 60vh) auto; } }

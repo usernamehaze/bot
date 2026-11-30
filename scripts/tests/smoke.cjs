@@ -1414,6 +1414,49 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v366 (390x844): a study tool with nothing made yet is a short page with Start below, so its boxes show; Read my PDF is a study tool in Learn that opens a file and explains it right there (Learn stays open, no chat); the board on a phone is the whole screen even after it was moved on a computer; a real photo shows whole and opens full screen to zoom', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', level: 'college' },
+    fakeGroq: (body) => { const all = JSON.stringify(body.messages || []); if (/DOCUMENT/.test(all)) return { text: 'It is about **photosynthesis**.\n- Plants make sugar from light\n- They give off oxygen' }; return { text: 'ok' }; } });
+  const SH = process.env.SHOTS;
+  // 1. an empty study tool: the boxes to fill show on the first screen, and Start below goes to them
+  await page.evaluate(() => openLabs('cornell')); await page.waitForSelector('.tl-empty-go');
+  const em = await page.evaluate(() => { const c = document.querySelector('.lab-controls').getBoundingClientRect(); return Math.round(c.top); });
+  expect(em < 640, 'the boxes to start with show under the empty page: ' + em);
+  await page.click('.tl-empty-go'); await page.waitForTimeout(700);
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.matches('.lab-controls textarea')), 'Start below goes to the first box');
+  if (SH) await page.screenshot({ path: SH + '/v366-empty-tool.png' });
+  // 2. Read my PDF in Learn: the file is read and explained there, Learn stays open
+  await page.evaluate(() => { document.querySelector('.labs-x') && document.querySelector('.labs-x').click(); goLesson('pdf'); }); await page.waitForSelector('.lab-view[data-lab="pdf"] .tl-file input', { state: 'attached' });
+  await page.setInputFiles('.lab-view[data-lab="pdf"] .tl-file input', { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Photosynthesis is how plants make food. They use light, water and carbon dioxide to make sugar and oxygen. '.repeat(4)) });
+  await page.waitForSelector('.tl-pdf-page li', { timeout: 15000 });
+  const pdf = await page.evaluate(() => ({ labs: !document.querySelector('.lab-view').hidden, text: document.querySelector('.tl-pdf-page').textContent, chat: document.querySelectorAll('#chat-log .message').length }));
+  expect(pdf.labs && /photosynthesis/.test(pdf.text) && /oxygen/.test(pdf.text) && !pdf.chat, 'the file is explained in Learn, not the chat: ' + JSON.stringify(pdf));
+  if (SH) await page.screenshot({ path: SH + '/v366-pdf.png' });
+  // 3. the board on a phone: the whole screen, even with a spot saved from moving it on a computer
+  await page.evaluate(() => { document.querySelector('.labs-x') && document.querySelector('.labs-x').click(); localStorage.setItem('cassie.box.board', JSON.stringify({ x: 30, y: 170, w: 300, h: 500 })); openSketch(); });
+  await page.waitForSelector('.csk-panel'); await page.waitForTimeout(600);
+  const bd = await page.evaluate(() => { const r = document.querySelector('.csk-panel').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height), innerWidth, innerHeight, document.querySelector('.csk-wrap').classList.contains('csk-float')]; });
+  expect(bd[0] === 0 && bd[1] === 0 && bd[2] === bd[4] && bd[3] === bd[5] && !bd[6], 'the board fills the phone: ' + JSON.stringify(bd));
+  if (SH) await page.screenshot({ path: SH + '/v366-board.png' });
+  await page.evaluate(() => window.CassieSketch.close());
+  // 4. a real photo: whole in the chat, and full screen to zoom
+  const cv = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 500; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 1600, 500); x.fillStyle = '#e8c07a'; x.beginPath(); x.arc(200, 250, 150, 0, 7); x.arc(1400, 250, 150, 0, 7); x.fill(); return c.toDataURL('image/png'); });
+  await page.evaluate((src) => { const b = renderMessage('assistant', 'Here is a real photo of the solar system from the encyclopedia.'); addWebPictures(b, [{ title: 'Solar system', src, page: 'https://example.org', from: 'the encyclopedia' }]); }, cv);
+  await page.waitForTimeout(500);
+  const card = await page.evaluate(() => { const im = [...document.querySelectorAll('.web-pic img')].pop(), r = im.getBoundingClientRect(); return { fit: getComputedStyle(im).objectFit, ratio: +(r.width / r.height).toFixed(2) }; });
+  expect(card.fit === 'contain' && card.ratio > 2.5, 'the whole photo shows in the chat, nothing cut off: ' + JSON.stringify(card));
+  await page.evaluate(() => [...document.querySelectorAll('.web-pic img')].pop().click()); await page.waitForSelector('.pic-view');
+  const pv = await page.evaluate(() => { const v = document.querySelector('.pic-view').getBoundingClientRect(), im = document.querySelector('.pic-view img').getBoundingClientRect(); return { full: v.width === innerWidth && v.height === innerHeight, whole: im.left >= -1 && im.right <= innerWidth + 1 }; });
+  expect(pv.full && pv.whole, 'the photo opens full screen, all of it in view: ' + JSON.stringify(pv));
+  await page.click('.pic-view-btn[data-z="1"]'); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.querySelector('.pic-view').classList.contains('zoomed')), 'and zooms in');
+  if (SH) await page.screenshot({ path: SH + '/v366-photo.png' });
+  await page.keyboard.press('Escape');
+  expect(!(await page.$('.pic-view')), 'Escape closes it');
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 test('v365 the biology set: the brain (its lobes), the nephron, DNA, the lungs, mitosis, meiosis and the two compared are in the book in 2D and 3D and need no AI; the AI gets the biology kit and its facts; Cassie wears one accessory at a time; the bottom bar is compact again; a tapped subject pill keeps the row where it was; Appearance and a lab\'s top pills have room between them', async (b) => {
   const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', level: 'jhs' } });
   const r = await page.evaluate(async () => {

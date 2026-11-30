@@ -2983,7 +2983,7 @@ function goLesson(go) {
   else if (k === 'quiz') { toChat(); startQuizOn(arg); }
   else if (k === 'ask') { toChat(); runTool({ label: 'Lesson', text: arg, send: true }); }
   else if (k === 'research') hubAct('research');
-  else if (k === 'pdf') { toChat(); const f = document.getElementById('file-input'); if (f) f.click(); }
+  else if (k === 'pdf') openLabs('pdf'); // (v366: Read my PDF is a study tool in Learn: the file is opened and explained there)
   else if (k === 'plan') openExamSheet();
   else if (k === 'let' && arg === 'practice') openBoardPrep({ view: 'sims', exam: state.prep && state.prep.last });
   else if (k === 'let' && arg === 'course') openBoardPrep({ view: 'lessons' });
@@ -2999,7 +2999,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=365'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=366'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -3021,7 +3021,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=365'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=366'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3297,7 +3297,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=365').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=366').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7932,11 +7932,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=365').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=365'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=366').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=366'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=365').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=366').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -8374,6 +8374,7 @@ async function realPhoto(spec, asked, again = false) {
   const bubble = renderMessage('assistant', caption);
   const wrap = document.createElement('div'); wrap.className = 'ld-photo-wrap';
   const img = document.createElement('img'); img.src = src; img.alt = `A real photo of ${spec.title}`; wrap.appendChild(img);
+  img.style.cursor = 'zoom-in'; img.addEventListener('click', () => openPicViewer(src, img.alt)); // (v366: full screen, to zoom in)
   marks.forEach((k) => { const tag = document.createElement('span'); tag.className = 'ld-pin'; tag.textContent = `${want.indexOf(k.label) + 1} ${k.label}`; tag.style.left = (k.x * 100) + '%'; tag.style.top = (k.y * 100) + '%'; wrap.appendChild(tag); });
   bubble.appendChild(wrap);
   const missing = want.filter((w) => !marks.some((k) => k.label === w));
@@ -8485,6 +8486,45 @@ async function webPicturesOf(subject) {
   if (!pic) { try { pic = (await openverseLook(q, 8)).find((p) => fits(p.title + ' ' + (p.tags || ''))); if (pic) pic = { ...pic, from: 'a free picture library' }; } catch (e) { pic = null; } }
   return { name, pics: pic ? [pic] : [], page: who ? who.page : named && person ? named.page : null };
 }
+// (v366) a picture full screen: the whole of it fits the screen at first (nothing cut off); pinch, double tap or the
+// buttons zoom, and a finger moves it round when zoomed; Close, Escape or a tap outside a zoomed-out picture goes back
+function openPicViewer(src, alt = '', credit = null) {
+  const old = document.querySelector('.pic-view'); if (old) old.remove();
+  const box = document.createElement('div'); box.className = 'pic-view'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', alt ? `Picture: ${alt}` : 'Picture');
+  box.innerHTML = `<div class="pic-view-stage"><img alt=""></div><div class="pic-view-bar"><button type="button" class="pic-view-btn" data-z="-1" aria-label="Zoom out">−</button><button type="button" class="pic-view-btn" data-z="0" aria-label="Fit the whole picture">Fit</button><button type="button" class="pic-view-btn" data-z="1" aria-label="Zoom in">+</button></div><button type="button" class="pic-view-x" aria-label="Close">×</button>${credit && credit.href ? `<a class="pic-view-credit" target="_blank" rel="noopener"></a>` : ''}`;
+  const img = box.querySelector('img'); img.src = src; img.alt = alt; img.referrerPolicy = 'no-referrer'; img.draggable = false;
+  if (credit && credit.href) { const c = box.querySelector('.pic-view-credit'); c.href = credit.href; c.textContent = credit.text || 'Source'; }
+  let k = 1, x = 0, y = 0; const pts = new Map(); let pinch = null, pan = null, lastTap = 0;
+  const clamp = () => { k = Math.min(6, Math.max(1, k)); if (k === 1) { x = 0; y = 0; } const r = box.getBoundingClientRect(), w = img.offsetWidth * k, h = img.offsetHeight * k, mx = Math.max(0, (w - r.width) / 2), my = Math.max(0, (h - r.height) / 2); x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y)); };
+  const show = () => { clamp(); img.style.transform = `translate(${x}px, ${y}px) scale(${k})`; box.classList.toggle('zoomed', k > 1); };
+  const zoomAt = (nk, cx, cy) => { const r = box.getBoundingClientRect(), ox = cx - r.left - r.width / 2, oy = cy - r.top - r.height / 2, f = Math.min(6, Math.max(1, nk)) / k; x = ox - (ox - x) * f; y = oy - (oy - y) * f; k = Math.min(6, Math.max(1, nk)); show(); };
+  const stage = box.querySelector('.pic-view-stage');
+  stage.addEventListener('pointerdown', (e) => {
+    stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2 }; pan = null; }
+    else if (pts.size === 1) { pan = { sx: e.clientX, sy: e.clientY, x, y, moved: false }; }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; zoomAt(pinch.k * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pinch.d || 1), pinch.cx, pinch.cy); return; }
+    if (pan) { const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy; if (Math.abs(dx) + Math.abs(dy) > 6) pan.moved = true; if (k > 1) { x = pan.x + dx; y = pan.y + dy; show(); } }
+  });
+  const up = (e) => {
+    const wasPan = pan; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+    if (pts.size === 0 && wasPan && !wasPan.moved) { const now = Date.now(); if (now - lastTap < 320) { zoomAt(k > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; } else { lastTap = now; if (k === 1 && e.target === stage) setTimeout(() => { if (lastTap === now) close(); }, 330); } }
+    if (pts.size === 0) pan = null;
+  };
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(k * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
+  box.querySelector('.pic-view-bar').addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const r = box.getBoundingClientRect(), z = +b.dataset.z; if (!z) { k = 1; show(); } else zoomAt(k * (z > 0 ? 1.6 : 1 / 1.6), r.left + r.width / 2, r.top + r.height / 2); });
+  const was = document.activeElement;
+  const key = (e) => { if (e.key === 'Escape') close(); };
+  function close() { document.removeEventListener('keydown', key); box.remove(); if (was && was.focus) try { was.focus(); } catch (err) { /* gone */ } }
+  box.querySelector('.pic-view-x').addEventListener('click', close);
+  document.addEventListener('keydown', key);
+  document.body.appendChild(box); box.querySelector('.pic-view-x').focus();
+  return box;
+}
 function addWebPictures(bubble, list) {
   const row = document.createElement('div'); row.className = 'web-pics';
   list.forEach((p) => {
@@ -8492,6 +8532,9 @@ function addWebPictures(bubble, list) {
     const im = document.createElement('img'); im.src = p.src; im.alt = p.title || ''; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
     im.addEventListener('error', () => f.remove(), { once: true }); // (a picture the web no longer has is left out)
     const cap = document.createElement('figcaption'); const a = document.createElement('a'); a.href = p.page || p.src; a.target = '_blank'; a.rel = 'noopener'; a.textContent = `From ${p.from || 'the web'}`; cap.appendChild(a);
+    im.tabIndex = 0; im.setAttribute('role', 'button'); im.setAttribute('aria-label', `${p.title || 'Picture'}: open full screen`); // (v366: tap it to see the whole picture, full screen, and zoom in)
+    const big = () => openPicViewer(p.src, p.title || '', { href: p.page || p.src, text: `From ${p.from || 'the web'}` });
+    im.addEventListener('click', big); im.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); big(); } });
     f.append(im, cap); row.appendChild(f);
   });
   bubble.appendChild(row);
@@ -9668,7 +9711,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=365');
+      exploreMod = await import('./explore/cell3d.js?v=366');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9728,7 +9771,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=365');
+      labsMod = await import('./labs/labs.js?v=366');
       islandRest();
     }
     labsMod.open({
@@ -11713,10 +11756,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=365').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=366').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=365', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=366', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

@@ -47,6 +47,14 @@
   .csk-wrap.csk-float { background: none; pointer-events: none; }
   .csk-wrap.csk-float .csk-panel { position: fixed; max-width: none; max-height: none; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   .csk-wrap.csk-float .csk-head { cursor: move; touch-action: none; }
+  /* (v366) a phone: the board is always the whole screen, opaque, under the status bar's safe area; never a floating
+     window at a spot saved earlier (it was coming back small, the chat showing through round it) */
+  @media (max-width: 700px) {
+    .csk-wrap, .csk-wrap.csk-float, .csk-wrap.side { inset: 0; width: auto; background: #000; pointer-events: auto; }
+    .csk-wrap .csk-panel, .csk-wrap.csk-float .csk-panel { position: static; left: auto !important; top: auto !important; width: 100vw !important; height: 100% !important; max-width: none; max-height: none; border-radius: 0 !important; box-shadow: none; }
+    .csk-wrap .csk-head { padding-top: calc(var(--sp-3, 12px) + env(safe-area-inset-top, 0px)); cursor: auto; }
+    .csk-wrap .csk-board { margin-bottom: env(safe-area-inset-bottom, 0px); }
+  }
   .csk-head { display: flex; align-items: center; gap: var(--sp-2, 8px); padding: var(--sp-3, 12px) var(--sp-3, 12px); border-bottom: 1px solid rgba(127,127,127,.25); }
   .csk-title { font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .csk-btn { appearance: none; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; border-radius: 10px;
@@ -627,9 +635,9 @@
     const $ = (s) => wrap.querySelector(s);
     $('.csk-title').textContent = opts.title || 'Board';
     // move it by its title bar, resize it from any edge: it floats where it was put, at that size, next time too
-    const float = () => { if (!wrap.classList.contains('csk-float')) { const r = $('.csk-panel').getBoundingClientRect(); wrap.classList.remove('side'); wrap.classList.add('csk-float'); boxMove.apply({ x: r.left, y: r.top, w: r.width, h: r.height }); } };
+    const float = () => { if (matchMedia('(max-width: 700px)').matches) return; if (!wrap.classList.contains('csk-float')) { const r = $('.csk-panel').getBoundingClientRect(); wrap.classList.remove('side'); wrap.classList.add('csk-float'); boxMove.apply({ x: r.left, y: r.top, w: r.width, h: r.height }); } };
     const boxMove = movable($('.csk-panel'), $('.csk-head'), 'cassie.box.board', { onStart: float });
-    boxMove.restore().then((b) => { if (b) { wrap.classList.remove('side'); wrap.classList.add('csk-float'); } });
+    if (!matchMedia('(max-width: 700px)').matches) boxMove.restore().then((b) => { if (b) { wrap.classList.remove('side'); wrap.classList.add('csk-float'); } }); // (v366: never on a phone: there the board is the whole screen)
     const stage = $('.csk-stage'), boardEl = $('.csk-board');
     const moreBtn = $('[data-act="more"]'), moreMenu = $('.csk-more');
     function closeMore(back) { if (moreMenu.hidden) return; moreMenu.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); if (back) moreBtn.focus(); }

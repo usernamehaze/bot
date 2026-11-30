@@ -31,11 +31,11 @@ import { PUZZLES } from './puzzles.js';
 import { space3dLab } from './space3d.js';
 import { atlasLab } from './atlas.js';
 import { TOOLS } from './tools.js';
-import { MUSEUM } from './museum.js?v=365';
+import { MUSEUM } from './museum.js?v=366';
 import { GAMES } from './games.js';
 import { GAMES2 } from './games2.js';
 import { KIDS } from './kids.js';
-import { LEVEL_LESSONS } from './level-lessons.js?v=365';
+import { LEVEL_LESSONS } from './level-lessons.js?v=366';
 
 // two shelves: things to learn with (simulations, 3D models, the atlas) and games (the daily puzzles)
 export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['computing', 'Computing'], ['geography', 'Geography'], ['history', 'History']];
@@ -347,7 +347,7 @@ function createView() {
   const still = () => document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   // the folders below the Levels: Visual Labs by subject, Study Tools by what they are for
   const SUBJECT_FOLDERS = [['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Earth and Space'], ['math', 'Math'], ['computing', 'Computing'], ['geography', 'Geography'], ['history', 'History'], ['kids', 'Little ones']];
-  const TOOL_FOLDERS = [['notes', 'Notes', ['cornell']], ['cards', 'Flashcards and words', ['cardmatrix', 'vocab']], ['writing', 'Writing and research', ['essay', 'thesis']], ['time', 'Timelines', ['timeline']]];
+  const TOOL_FOLDERS = [['notes', 'Notes and reading', ['cornell', 'pdf']], ['cards', 'Flashcards and words', ['cardmatrix', 'vocab']], ['writing', 'Writing and research', ['essay', 'thesis']], ['time', 'Timelines', ['timeline']]];
   const toolLabs = () => LABS.filter((l) => shelfOf(l) === 'tools');
   function groupLabs(key) {
     const [kind, k] = key.split(':');
@@ -964,6 +964,8 @@ function createView() {
   $('.labs-x').addEventListener('click', () => close());
   window.cassieThemeButtons?.(); // (the sun and moon button: app.js draws it and flips light and dark)
   root.addEventListener('click', (e) => {
+    const sg = e.target.closest('.tl-empty-go'); // (v366) Start below: to the first box to fill in
+    if (sg) { const c = $('.lab-controls'), f = c && c.querySelector('textarea, input:not([type=file]):not([type=checkbox]), select'); if (c) c.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); if (f) setTimeout(() => f.focus({ preventScroll: true }), 350); return; }
     const lt = e.target.closest('[data-ltab]');
     if (lt && shelf.contains(lt)) {
       const key = lt.dataset.ltab;
@@ -986,6 +988,7 @@ function createView() {
     const la = e.target.closest('[data-lesson-ask]');
     if (la && shelf.contains(la)) { const ask = la.dataset.lessonAsk; close(); if (opts.onAsk) opts.onAsk(ask, {}); return; }
     const lg = e.target.closest('[data-lesson-go]');
+    if (lg && shelf.contains(lg) && lg.dataset.lessonGo === 'pdf') { openLab('pdf'); return; } // (v366: Read my PDF opens here in Learn, not in the chat)
     if (lg && shelf.contains(lg)) { const go = lg.dataset.lessonGo; close(); if (typeof goLesson === 'function') goLesson(go); return; }
     if (!lp.contains(e.target) && bpClick(e)) return; // (the phone list has its own)
     // a computer's folders: open one (inside the one that is open), or back one step
