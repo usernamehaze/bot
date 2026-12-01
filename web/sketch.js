@@ -49,6 +49,16 @@
   .csk-wrap.csk-float .csk-head { cursor: move; touch-action: none; }
   /* (v366) a phone: the board is always the whole screen, opaque, under the status bar's safe area; never a floating
      window at a spot saved earlier (it was coming back small, the chat showing through round it) */
+  .csk-tuck-btn { display: none; }
+  @media (max-width: 700px) {
+    .csk-tuck-btn { display: inline-flex; align-items: center; gap: 4px; }
+    .csk-head .csk-title { display: none; } /* (v367: the screen already says it is the board; the buttons get the room) */
+    .csk-tuck-btn svg { transition: transform .2s; }
+    .csk-wrap.csk-tucked .csk-tuck-btn svg { transform: rotate(0deg); }
+    .csk-wrap:not(.csk-tucked) .csk-tuck-btn svg { transform: rotate(180deg); }
+    .csk-wrap.csk-tucked .csk-tools, .csk-wrap.csk-tucked .csk-ask, .csk-wrap.csk-tucked .csk-note { display: none !important; }
+  }
+  @media (max-width: 700px) and (prefers-reduced-motion: reduce) { .csk-tuck-btn svg { transition: none; } }
   @media (max-width: 700px) {
     .csk-wrap, .csk-wrap.csk-float, .csk-wrap.side { inset: 0; width: auto; background: #000; pointer-events: auto; }
     .csk-wrap .csk-panel, .csk-wrap.csk-float .csk-panel { position: static; left: auto !important; top: auto !important; width: 100vw !important; height: 100% !important; max-width: none; max-height: none; border-radius: 0 !important; box-shadow: none; }
@@ -580,6 +590,7 @@
           ${opts.onCheck ? `<button class="csk-btn primary" data-act="check" title="Send your sketch to Cassie">${svg('check')}<span>${opts.checkLabel || 'Check my work'}</span></button>` : ''}
           <button class="csk-btn" data-act="save" title="Save or open: picture, PDF or a board file">${svg('save')}</button>
           ${opts.allowDock ? `<button class="csk-btn" data-act="dock" title="Dock to the side / full screen">${svg(opts.dock === 'side' ? 'full' : 'side')}</button>` : ''}
+          <button class="csk-btn csk-tuck-btn" data-act="tuck" aria-expanded="true" aria-label="Hide the tools" title="Tools"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Tools</span></button>
           <button class="csk-btn csk-focus-btn" data-act="focus" title="Full screen: only the board" aria-label="Full screen">${svg('full')}</button>
           <button class="csk-btn" data-act="close" title="Close board" aria-label="Close">${svg('close')}</button>
           <button class="csk-btn csk-more-btn" data-act="more" title="More: save, close" aria-label="More" aria-haspopup="menu" aria-expanded="false">${svg('more')}</button>
@@ -1204,6 +1215,14 @@
     }, { passive: false });
     live.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // (no autoscroll)
 
+    // (v367) a phone: once you start writing, the tool rows and the ask box tuck away under a Tools drop-down in the
+    // top bar, so the board has the room; the drop-down brings them back (and they stay until you write again)
+    function toolsTuck(on) {
+      wrap.classList.toggle('csk-tucked', !!on);
+      const t = $('[data-act="tuck"]'); if (t) { t.setAttribute('aria-expanded', String(!on)); t.setAttribute('aria-label', on ? 'Show the tools' : 'Hide the tools'); }
+      try { requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); } catch (err) { /* the board sizes itself next time */ }
+    }
+    live.addEventListener('pointerdown', () => { if (matchMedia('(max-width: 700px)').matches && !wrap.classList.contains('csk-tucked') && !wrap.classList.contains('csk-focus')) toolsTuck(true); }, true);
     live.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') {
         if (!touches.size) tapT0 = performance.now();
@@ -1580,6 +1599,7 @@
       else if (act === 'pic') $('.csk-picfile').click();
       else if (act === 'save') savePop();
       else if (act === 'focus-undo') { const u = $('.csk-tools [data-act="undo"]') || $('[data-act="undo"]'); if (u) u.click(); }
+      else if (act === 'tuck') toolsTuck(!wrap.classList.contains('csk-tucked')); // (v367) the tools and the ask row, shown or tucked away
       else if (act === 'focus-exit') { const f = $('.csk-head [data-act="focus"]'); if (f) f.click(); }
       else if (act === 'focus') { // (v355) only the board: the toolbars, the ask row and the app around it step away
         const on = !wrap.classList.contains('csk-focus');

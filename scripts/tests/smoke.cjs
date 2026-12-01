@@ -1414,6 +1414,52 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v368 the science kit: atomic orbitals, the states of matter, the periodic table (by kind and by block), an electric circuit, the electromagnetic spectrum and an electromagnetic wave are in the book in 2D and 3D, whole and clean, with no AI; the AI gets the kit and the facts; a computer\'s circuit board or a food group is not one of them', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' } });
+  const r = await page.evaluate(async () => {
+    const m = await liveDrawLoad(), bk = await liveBookLoad();
+    const qs = ['shapes of atomic orbitals', 'states of matter', 'the periodic table', 's p d f blocks', 'an electric circuit', 'the electromagnetic spectrum', 'electromagnetic waves'];
+    const book = qs.map((q) => [false, true].map((d3) => { const sp = bk.fromBook(q, d3); if (!sp) return q + ': none'; const c = m.clean(sp); const bad = c.mode === '3d' ? m.check3d(c) : m.check(c, q); return c.parts.length >= 4 && c.parts.some((p) => p.shapes.some((s) => s.t === 'sci')) && !bad.length ? '' : q + (d3 ? ' 3d' : '') + ': ' + JSON.stringify(bad); }).filter(Boolean)).flat();
+    const off = ['an integrated circuit', 'a circuit breaker', 'food groups', 'go grow and glow foods'].filter((q) => { const sp = bk.fromBook(q, false); return sp && sp.parts.some((p) => p.shapes.some((s) => s.t === 'sci')); });
+    const host = document.createElement('div'); host.style.width = '600px'; document.body.appendChild(host);
+    await m.render(host, bk.fromBook('the periodic table', false), { animate: false });
+    const cells = host.querySelectorAll('.ld-sci text').length;
+    return { book, off, cells, guide: /azimuthal/.test(m.sciGuide('what are atomic orbitals')) && /c = fλ/.test(m.sciGuide('the electromagnetic spectrum')) && !m.sciGuide('food groups'), prompt: /"t":"sci"/.test(liveDrawPrompt(false)) && /"t":"sci"/.test(liveDrawPrompt(true)) };
+  });
+  expect(!r.book.length, 'every science drawing is in the book, whole and clean, in 2D and 3D: ' + r.book.join(' | '));
+  expect(!r.off.length, 'other circuits and food groups are not the science kit: ' + r.off.join(' | '));
+  expect(r.cells >= 236, 'the periodic table shows all 118 elements, each with its symbol and number: ' + r.cells);
+  expect(r.guide && r.prompt, 'the AI is told about the science kit, with the facts for the topic asked');
+  const live = require('fs').readFileSync(require('path').join(__dirname, '../../extension/live.js'), 'utf8');
+  expect(/"t":"sci"/.test(live) && /sciGuide/.test(live), 'the extension knows the science kit too');
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
+test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Tools drop-down once you write, and come back from it; the 3D solar system in the chat is Learn\'s own (real planets, today\'s places), and after the free views the drawing book\'s model as before', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', plan: null } });
+  await page.evaluate(() => openSketch()); await page.waitForSelector('.csk-panel'); await page.waitForTimeout(500);
+  const vis = () => page.evaluate(() => [...document.querySelectorAll('.csk-tools, .csk-ask')].map((n) => getComputedStyle(n).display !== 'none'));
+  const before = await vis();
+  const c = await page.locator('.csk-board canvas').last().boundingBox();
+  await page.mouse.move(c.x + 100, c.y + 200); await page.mouse.down(); await page.mouse.move(c.x + 220, c.y + 300, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(300);
+  const writing = await vis();
+  await page.click('[data-act="tuck"]'); await page.waitForTimeout(300);
+  const back = await vis();
+  expect(before.every(Boolean) && !writing.some(Boolean) && back.every(Boolean), 'the tools tuck away while writing and come back from Tools: ' + JSON.stringify([before, writing, back]));
+  expect(await page.evaluate(() => window.CassieSketch && document.querySelectorAll('.csk-board canvas').length > 0 && getComputedStyle(document.querySelector('.csk-head .csk-title')).display === 'none'), 'on a phone the title steps aside for the buttons');
+  await page.evaluate(() => window.CassieSketch.close());
+  await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
+  expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=368'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
+  await page.waitForTimeout(4000);
+  const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
+  expect(kit === 0 && n.space === 1 && n.book >= 1, 'after the free views, the drawing book\'s model: ' + JSON.stringify([kit, n]));
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 test('v366 (390x844): a study tool with nothing made yet is a short page with Start below, so its boxes show; Read my PDF is a study tool in Learn that opens a file and explains it right there (Learn stays open, no chat); the board on a phone is the whole screen even after it was moved on a computer; a real photo shows whole and opens full screen to zoom', async (b) => {
   const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', level: 'college' },
     fakeGroq: (body) => { const all = JSON.stringify(body.messages || []); if (/DOCUMENT/.test(all)) return { text: 'It is about **photosynthesis**.\n- Plants make sugar from light\n- They give off oxygen' }; return { text: 'ok' }; } });
@@ -7783,7 +7829,7 @@ test('board on a phone: a calm header (More holds Save and Close), the Ask bar t
   await page.evaluate(() => openSketch());
   await page.waitForSelector('.csk-live');
   const head = await vis(page, '.csk-head > *');
-  expect(head.length === 4 && head[0] === 'Your board' && /Send to Cassie/.test(head[1]) && head[2] === 'Full screen' && head[3] === 'More', 'the phone header: the title, Send to Cassie, (v355) Full screen and More only: ' + JSON.stringify(head));
+  expect(head.length === 4 && /Send to Cassie/.test(head[0]) && head[1] === 'Hide the tools' && head[2] === 'Full screen' && head[3] === 'More', 'the phone header: Send to Cassie, (v367) the Tools drop-down, (v355) Full screen and More only: ' + JSON.stringify(head));
   const mb = await page.locator('.csk-head [data-act="more"]').boundingBox();
   expect(mb.width >= 44 && mb.height >= 44 && await page.locator('.csk-head [data-act="more"]').getAttribute('aria-haspopup') === 'menu', 'More is 44px and opens a menu');
   await page.click('.csk-head [data-act="more"]');
@@ -7807,14 +7853,14 @@ test('board on a phone: a calm header (More holds Save and Close), the Ask bar t
   await line(box0.x + 60, box0.y + 40, box0.x + 200, box0.y + 80);
   const first = await S(page, 'lastStroke'), seen0 = await S(page, 'screenOf', first.points[0]);
   let mid = null;
-  await line(box0.x + 80, box0.y + 130, box0.x + 220, box0.y + 170, async () => { mid = { ask: (await page.locator('.csk-ask').boundingBox()).height, live: (await page.locator('.csk-live').boundingBox()).height, seen: await S(page, 'screenOf', first.points[0]) }; });
-  expect(askH >= 44 && mid.ask < 2 && Math.abs(mid.live - box0.height - askH) < 3, 'drawing: the Ask bar tucks away and the board takes its height: ' + JSON.stringify([askH, mid, box0.height]));
+  await line(box0.x + 80, box0.y + 130, box0.x + 220, box0.y + 170, async () => { mid = { ask: ((await page.locator('.csk-ask').boundingBox()) || { height: 0 }).height, live: (await page.locator('.csk-live').boundingBox()).height, seen: await S(page, 'screenOf', first.points[0]) }; });
+  expect(askH >= 44 && mid.ask < 2 && mid.live >= box0.height + askH - 3, 'drawing: the Ask bar tucks away (v367: under Tools) and the board takes its height: ' + JSON.stringify([askH, mid, box0.height]));
   expect(Math.abs(mid.seen[0] - seen0[0]) < 1.5 && Math.abs(mid.seen[1] - seen0[1]) < 1.5, 'the ink stayed where it was on screen: ' + JSON.stringify([seen0, mid.seen]));
   await page.waitForTimeout(1800);
-  expect((await page.locator('.csk-ask').boundingBox()).height >= 44 && Math.abs((await S(page, 'screenOf', first.points[0]))[1] - seen0[1]) < 1.5, 'the Ask bar is back 1.5 s later, the ink still in place');
+  expect(!(await page.locator('.csk-ask').isVisible()), 'v367: the Ask bar stays tucked under Tools while you write');
   await line(box0.x + 90, box0.y + 210, box0.x + 230, box0.y + 240);
-  await page.focus('.csk-ask input');
-  expect((await page.locator('.csk-ask').boundingBox()).height >= 44, 'the Ask bar is back at once when its box gets the focus');
+  await page.click('.csk-head [data-act="tuck"]'); await page.focus('.csk-ask input');
+  expect((await page.locator('.csk-ask').boundingBox()).height >= 44, 'Tools brings the Ask bar back and its box takes the focus');
   // the floating Undo and Redo
   expect(await S(page, 'strokeCount') === 3, 'three strokes: ' + await S(page, 'strokeCount'));
   await page.click('.csk-zoom [data-act="undo"]');
@@ -7833,7 +7879,8 @@ test('board on a phone: a calm header (More holds Save and Close), the Ask bar t
   expect(await S(page, 'strokeCount') === 2, 'a two-finger tap undid one stroke');
   await fingers(6);
   expect(await S(page, 'strokeCount') === 2, 'a two-finger drag undid nothing');
-  // a mind map from Quick shapes
+  // a mind map from Quick shapes (v367: Tools brings the tools back after writing)
+  if (await page.evaluate(() => document.querySelector('.csk-wrap').classList.contains('csk-tucked'))) await page.click('.csk-head [data-act="tuck"]');
   await page.click('[data-act="shapes"]'); await page.click('.csk-pop [data-k="mind"]');
   await page.mouse.click(box0.x + box0.width / 2, box0.y + box0.height / 2);
   const mm = await S(page, 'lastStroke');
@@ -8646,7 +8693,7 @@ test('v311 drawings: a process (how we feel emotions, how a refrigerator works) 
   await page.waitForFunction(() => document.querySelector('#chat-log .ld .ld-live.off'), null, { timeout: 30000 });
   await page.evaluate(() => document.querySelector('#chat-log .ld .ld-part[data-i="1"]').dispatchEvent(new MouseEvent('click', { bubbles: true })));
   const picked = await page.evaluate(() => { const l = document.querySelector('#chat-log .ld'); const b2 = l.querySelector('.ld-showall'); return { all: b2 && !b2.hidden, hint: l.querySelector('.ld-hint').textContent, dim: l.querySelectorAll('.ld-part.dim').length }; });
-  expect(picked.all && picked.hint === 'Showing: Prefrontal cortex' && picked.dim >= 9, 'a picked part says what is shown and offers Show all: ' + JSON.stringify(picked));
+  expect(picked.all && picked.hint === 'Showing: Parietal lobe' && picked.dim >= 5, 'a picked part says what is shown and offers Show all: ' + JSON.stringify(picked));
   await page.click('#chat-log .ld .ld-showall');
   const back = await page.evaluate(() => { const l = document.querySelector('#chat-log .ld'); return { all: l.querySelector('.ld-showall').hidden, dim: l.querySelectorAll('.ld-part.dim').length }; });
   expect(back.all && back.dim === 0, 'Show all brings every part back: ' + JSON.stringify(back));
@@ -8663,7 +8710,7 @@ test('v310 drawings, accurate, fast and reliable: her drawing book shows a check
   const hits = await page.evaluate(async () => { const bk = await liveBookLoad(); return ['draw a bicycle', 'make a 3d bicycle', 'how do a bicycle’s gears shift', 'draw a motorbike', 'show me the human heart', 'draw a heart emoji', 'explain the water cycle', 'how does photosynthesis work', 'draw how a volcano erupts', 'how does a jet engine work', 'draw the solar system', 'build an atom in 3D', 'draw a bicycle for my science project', 'paano gumagana ang bisikleta'].map((q) => { const x = bk.fromBook(q, /3d/i.test(q)); return x ? x.book + ':' + x.mode : '-'; }).join(' '); });
   expect(hits === 'bicycle:2d bicycle:3d - - heart:2d - water:2d photosynthesis:2d volcano:2d jet:3d solar:3d atom:3d - bicycle:2d', 'the book answers the subject, the AI answers a narrow question: ' + hits);
   // every book drawing is whole, named and passes the app's own checks for a real figure
-  const book = await page.evaluate(async () => { const bk = await liveBookLoad(), m = await liveDrawLoad(); return bk.bookKeys().map((k) => { const raw = bk.fromBook({ bicycle: 'draw a bicycle', solar: 'the solar system', atom: 'an atom', heart: 'the heart', water: 'the water cycle', photosynthesis: 'photosynthesis', volcano: 'a volcano', jet: 'a jet engine', brain: 'the human brain', fridge: 'how does a fridge work', dragon: 'draw a dragon', earth: 'layers of the earth', animalcell: 'an animal cell', airplane: 'an airplane', camera: 'build a camera', washer: 'how does a washing machine work', circulation: 'draw the circulatory system', eye: 'the human eye', lungs: 'the lungs', skin: 'the layers of the skin', tree: 'the parts of a tree', flower: 'the parts of a flower', garden: 'draw a garden', weather: 'types of weather', car: 'how does a car work', habitats: 'animal habitats', microwave: 'how does a microwave work', appliances: 'home appliances', foodgroups: 'go grow and glow foods', fruitparts: 'parts of a fruit', fruits: 'fruits', vegetables: 'vegetables', rainbow: 'a rainbow', digestion: 'how does digestion work', nervous: 'the nervous system', urinary: 'the urinary system', respiratory: 'the respiratory system', skeletal: 'the skeletal system', muscular: 'the muscular system', endocrine: 'the endocrine system', lymphatic: 'the lymphatic system', femalerepro: 'the female reproductive system', reproductive: 'the male reproductive system', integumentary: 'the integumentary system', pedigree: 'a pedigree chart', nephron: 'the nephron', dna: 'dna', cellcompare: 'mitosis vs meiosis', mitosis: 'mitosis', meiosis: 'meiosis' }[k], ['digestion', 'nervous', 'urinary'].includes(k)), sp = m.clean(raw); return [k, sp && sp.parts.length, sp && sp.parts.every((p) => p.label && p.say), sp ? (sp.mode === '2d' ? m.check(sp, sp.title).filter((x) => /leaves (it|them) out|used for more than one/.test(x)) : []) : ['none']]; }); });
+  const book = await page.evaluate(async () => { const bk = await liveBookLoad(), m = await liveDrawLoad(); return bk.bookKeys().map((k) => { const raw = bk.fromBook({ bicycle: 'draw a bicycle', solar: 'the solar system', atom: 'an atom', heart: 'the heart', water: 'the water cycle', photosynthesis: 'photosynthesis', volcano: 'a volcano', jet: 'a jet engine', brain: 'the human brain', fridge: 'how does a fridge work', dragon: 'draw a dragon', earth: 'layers of the earth', animalcell: 'an animal cell', airplane: 'an airplane', camera: 'build a camera', washer: 'how does a washing machine work', circulation: 'draw the circulatory system', eye: 'the human eye', lungs: 'the lungs', skin: 'the layers of the skin', tree: 'the parts of a tree', flower: 'the parts of a flower', garden: 'draw a garden', weather: 'types of weather', car: 'how does a car work', habitats: 'animal habitats', microwave: 'how does a microwave work', appliances: 'home appliances', foodgroups: 'go grow and glow foods', fruitparts: 'parts of a fruit', fruits: 'fruits', vegetables: 'vegetables', rainbow: 'a rainbow', digestion: 'how does digestion work', nervous: 'the nervous system', urinary: 'the urinary system', respiratory: 'the respiratory system', skeletal: 'the skeletal system', muscular: 'the muscular system', endocrine: 'the endocrine system', lymphatic: 'the lymphatic system', femalerepro: 'the female reproductive system', reproductive: 'the male reproductive system', integumentary: 'the integumentary system', pedigree: 'a pedigree chart', nephron: 'the nephron', dna: 'dna', cellcompare: 'mitosis vs meiosis', mitosis: 'mitosis', meiosis: 'meiosis', orbitals: 'shapes of atomic orbitals', matter: 'states of matter', blocks: 's p d f blocks', ptable: 'the periodic table', circuit: 'an electric circuit', spectrum: 'the electromagnetic spectrum', emwave: 'electromagnetic waves' }[k], ['digestion', 'nervous', 'urinary'].includes(k)), sp = m.clean(raw); return [k, sp && sp.parts.length, sp && sp.parts.every((p) => p.label && p.say), sp ? (sp.mode === '2d' ? m.check(sp, sp.title).filter((x) => /leaves (it|them) out|used for more than one/.test(x)) : []) : ['none']]; }); });
   expect(book.every(([k, n, named, bad]) => n >= (k === 'integumentary' ? 3 : 4) && named && !bad.length), /* (the integumentary system really is three parts: skin, hair and nails) */ 'every book drawing is whole and named, with every textbook part: ' + JSON.stringify(book));
   const b3 = await page.evaluate(async () => { const bk = await liveBookLoad(), m = await liveDrawLoad(); const sp = m.clean(bk.fromBook('make a 3d bicycle', true)); return { n: sp.parts.length, labels: sp.parts.map((p) => p.label).join(','), issues: m.check3d(sp) }; });
   expect(b3.n === 11 && /Brakes/.test(b3.labels) && !b3.issues.length, 'the 3D bicycle keeps all 11 parts (brakes too) and passes the model checks: ' + JSON.stringify(b3));

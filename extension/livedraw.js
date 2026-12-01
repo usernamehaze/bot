@@ -26,8 +26,8 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- the spec: what the AI wrote, made safe ----------
-const KINDS2 = ['line', 'arrow', 'rect', 'circle', 'ellipse', 'poly', 'path', 'text', 'vehicle', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'animal', 'appliance', 'food', 'bio']; // (v324: and the nature kit; v327: animals)
-const KINDS3 = ['cylinder', 'tube', 'disc', 'cone', 'torus', 'ring', 'blades', 'sphere', 'box', 'capsule', 'pipe', 'arrow', 'lathe', 'plate', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio']; // (v325: and the nature kit in 3D; v326: vehicles; v327: animals)
+const KINDS2 = ['line', 'arrow', 'rect', 'circle', 'ellipse', 'poly', 'path', 'text', 'vehicle', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v324: and the nature kit; v327: animals)
+const KINDS3 = ['cylinder', 'tube', 'disc', 'cone', 'torus', 'ring', 'blades', 'sphere', 'box', 'capsule', 'pipe', 'arrow', 'lathe', 'plate', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v325: and the nature kit in 3D; v326: vehicles; v327: animals)
 const has = (x, k) => x[k] != null && x[k] !== '';
 // (v320) what a 3D part is really made of, with photographically grounded values from the Blender skills pack
 // (github.com/arjun988/blender-skills, realistic-style/references/pbr-values.md): metals are fully metallic, everything
@@ -723,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=366'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=368'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -1089,7 +1089,7 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
 // One shape each ({"t":"tree","kind":"oak","x":200,"y":230,"h":160}), drawn the way the owner's guide pictures are: soft,
 // rounded, glossy like clay, every form outlined a shade darker, shaded underneath and lit from the top left. x and y are
 // where it stands on the ground (a cloud, the sun, the moon, a snowflake: its middle); h (or w, r) its size.
-const KIT = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'vehicle', 'animal', 'appliance', 'food', 'bio']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
+const KIT = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'vehicle', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
 const KIT_KINDS = {
   tree: ['round', 'oak', 'pine', 'bush', 'palm', 'blossom', 'fruit', 'autumn'],
   flower: ['sunflower', 'daisy', 'tulip', 'rose', 'lily', 'lavender', 'blossom', 'hydrangea'],
@@ -1100,6 +1100,7 @@ const KIT_KINDS = {
   get appliance() { return APPL_KINDS; },
   get food() { return FOOD_KINDS; },
   get bio() { return BIO_KINDS; },
+  get sci() { return SCI_KINDS; },
   get animal() { return ANIMAL_KINDS; },
 };
 // the box a kit shape fills (for the checks and the labels): [[x0, y0], [x1, y1]]
@@ -1116,6 +1117,7 @@ function kitBox(sh) {
   if (t === 'appliance') return applBox(sh); // (v328)
   if (t === 'food') return foodBox(sh); // (v329)
   if (t === 'bio') return bioBox(sh); // (v365)
+  if (t === 'sci') return sciBox(sh); // (v368)
   if (t === 'tree') return [[x - h * (sh.kind === 'pine' ? 0.32 : 0.46), y - h], [x + h * (sh.kind === 'pine' ? 0.32 : 0.46), y]];
   if (t === 'flower' || t === 'mushroom') return [[x - h * 0.36, y - h], [x + h * 0.36, y]];
   if (t === 'leaf') return [[x - h * 0.42, y - h], [x + h * 0.42, y]];
@@ -2232,6 +2234,7 @@ function shape2d(s, p) {
   if (t === 'animal') return animalShape(s, mk); // (v327) an animal, whole and moving
   if (t === 'appliance') return applianceShape(s, mk); // (v328) a home appliance, its working parts moving
   if (t === 'food') return foodShape(s, mk); // (v329) a fruit, a vegetable or a dish, whole or cut open
+  if (t === 'sci') return sciShape(s, mk); // (v368) atomic orbitals, the states of matter, the periodic table, a circuit, the electromagnetic spectrum and wave
   if (t === 'bio') return bioShape(s, mk); // (v365) a brain, a nephron, DNA, a dividing cell, the lungs
   if (KIT.includes(t)) return kitShape(s, mk); // (v324) a tree, a flower, a cloud...: drawn whole, in the guide's style
   return null;
@@ -3043,6 +3046,18 @@ const BIO_FACTS = [
   [/\b(brain|lobes?|cerebrum|cerebellum|brain ?stem|frontal|parietal|temporal|occipital)\b/i, 'The brain (draw it with the biology kit, kind "brain", one part per lobe with its piece): the frontal lobe at the front (thinking, planning, speech, movement), the parietal lobe on top behind it (touch, heat, pain, where your body is), the temporal lobe at the side by the ear (hearing, language, memory), the occipital lobe at the back (seeing); the cerebellum under the back (balance and smooth movement); the brain stem joins the spinal cord (breathing and heartbeat).'],
   [/\b(lungs?|respirat\w*|breath\w*|trachea|bronch\w*|alveol\w*|diaphragm)\b/i, 'The lungs (draw them with the biology kit, kind "lungs"): air goes in through the nose or mouth, the larynx and the trachea (held open by rings of cartilage), which splits into two bronchi that branch into bronchioles ending in alveoli, where oxygen goes into the blood and carbon dioxide comes out. The right lung has three lobes, the left two with a notch for the heart; the diaphragm pulls down to breathe in.'],
 ];
+// (v368) what Cassie knows about the science kit's topics, for her AI when a question is about one
+const SCI_FACTS = [
+  [/\b(orbitals?|quantum numbers?|electron (cloud|shells?|configuration))\b/i, 'Atomic orbitals (draw each with the science kit, kind "orbital", piece s, px, py, pz, dxy, dyz, dxz, dx2y2, dz2 or f): an orbital is the region round the nucleus where an electron is most likely to be found; its shape depends on the azimuthal quantum number l. s (l = 0): a sphere, 1 per shell. p (l = 1): a dumbbell, 3 (px, py, pz) at right angles. d (l = 2): 5, four of them four-lobed (dxy, dyz, dxz, dx²−y²) and dz² two lobes with a ring. f (l = 3): 7, more complex. Each orbital holds at most 2 electrons.'],
+  [/\b(states? of matter|phases? of matter|solids?,? liquids?|melting|freezing|evaporat\w*|boiling point|condensation|sublimation|changes? of state|kinetic (particle )?theory)\b/i, 'States of matter (draw each with the science kit, kind "matter", piece solid, liquid or gas): a solid has a fixed shape and volume, its particles tightly packed and only vibrating; a liquid has a fixed volume but takes its container\'s shape, its particles close but sliding; a gas has no fixed shape or volume, its particles far apart and moving freely. Heating: melting (solid to liquid), evaporation and boiling (liquid to gas), sublimation (solid to gas); cooling: freezing, condensation, deposition. Water melts at 0 °C and boils at 100 °C.'],
+  [/\b(periodic table|table of (the )?elements|alkali metals?|alkaline earth|halogens?|noble gas(es)?|metalloids?|transition metals?|[spdf][ -]blocks?|lanthanides?|actinides?|atomic numbers?)\b/i, 'The periodic table (draw it with the science kit, kind "ptable", view "groups" or "blocks", one part per piece: alkali, alkaline, transition, post, metalloid, nonmetal, halogen, noble, lanthanide, actinide; or s, p, d, f): 118 elements in order of atomic number; 7 rows (periods) and 18 columns (groups); elements in a group behave alike. Group 1 alkali metals, group 2 alkaline earth metals, groups 3 to 12 transition metals, group 17 halogens, group 18 noble gases. Blocks by the orbital the last electron fills: s (2 columns), p (6), d (10), f (14).'],
+  [/\b(electric(al)? circuits?|circuit diagrams?|simple circuits?|electric current|series circuits?|parallel circuits?|closed circuits?|open circuits?)\b/i, 'An electric circuit (draw it with the science kit, kind "circuit", one part per piece: battery, wire, switch, bulb, current, diagram): a complete, unbroken path that lets current flow. The battery (cell) pushes the charge; wires carry it; the switch opens or closes the path; the bulb turns electrical energy into light and heat. Current flows only when the circuit is closed. In the circuit diagram: a long and a short line for the cell, a circle with a cross for the bulb, a gap for an open switch.'],
+  [/\b(electromagnetic|em (spectrum|waves?|radiation)|radio waves?|microwaves?|infrared|ultraviolet|x-?rays?|gamma( rays?)?|visible light|wavelength|frequency)\b/i, 'The electromagnetic spectrum (draw it with the science kit, kind "spectrum", one part per band: radio, micro, ir, visible, uv, xray, gamma, and the arrows wavelength and frequency; an electromagnetic wave: kind "emwave", pieces e, b, direction, wavelength): from longest wavelength to shortest, radio, microwaves, infrared, visible light (red about 700 nm to violet about 400 nm), ultraviolet, X-rays, gamma rays. As the wavelength gets shorter, the frequency and the energy get higher. All travel at the speed of light, c = fλ, about 300,000 km/s. An electromagnetic wave is an electric field and a magnetic field at right angles, both at right angles to the direction it travels.'],
+];
+export function sciGuide(asked = '') {
+  const q = String(asked || '');
+  return SCI_FACTS.filter(([re]) => re.test(q)).slice(0, 2).map(([, t]) => t).join('\n');
+}
 export function bioGuide(asked = '') {
   const q = String(asked || '');
   return BIO_FACTS.filter(([re]) => re.test(q)).slice(0, 2).map(([, t]) => t).join('\n');
@@ -3571,6 +3586,170 @@ function bioShape(s, mk) {
   return root;
 }
 
+// ---------- (v368) the science kit: atomic orbitals, the states of matter, the periodic table, an electric circuit,
+// the electromagnetic spectrum and an electromagnetic wave. Like every kit: x is its middle, y its bottom, w its width;
+// "piece" draws one part alone where it sits, so a drawing can give each part its own tap. ----------
+const SCI = { orbital: { asp: 1.0 }, matter: { asp: 0.9 }, ptable: { asp: 0.6 }, circuit: { asp: 0.72 }, spectrum: { asp: 0.7 }, emwave: { asp: 0.58 } };
+const SCI_KINDS = Object.keys(SCI);
+const ORBITALS = ['s', 'px', 'py', 'pz', 'dxy', 'dyz', 'dxz', 'dx2y2', 'dz2', 'f'];
+const EL = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' ');
+// where each element sits: [row 1..7 (8, 9: the f rows), column 1..18]
+function elPlace(z) {
+  if (z === 1) return [1, 1]; if (z === 2) return [1, 18];
+  if (z >= 57 && z <= 71) return [8, z - 57 + 3]; if (z >= 89 && z <= 103) return [9, z - 89 + 3];
+  const starts = [[3, 2], [11, 3], [19, 4], [37, 5], [55, 6], [87, 7]];
+  let row = 2, first = 3; for (const [s, r] of starts) if (z >= s) { row = r; first = s; }
+  let i = z - first; // position in its row
+  if (row <= 3) return [row, i < 2 ? i + 1 : i + 11];
+  if (row >= 6) { if (i >= 2) i -= 14; } // (the f rows are below)
+  return [row, i + 1];
+}
+const EL_BLOCK = (z) => { const [r, c] = elPlace(z); if (r >= 8) return 'f'; if (z === 2) return 's'; return c <= 2 ? 's' : c >= 13 ? 'p' : 'd'; };
+const EL_CAT = (z) => {
+  const s = EL[z - 1];
+  if (z >= 57 && z <= 71) return 'lanthanide'; if (z >= 89 && z <= 103) return 'actinide';
+  if (['Li', 'Na', 'K', 'Rb', 'Cs', 'Fr'].includes(s)) return 'alkali';
+  if (['Be', 'Mg', 'Ca', 'Sr', 'Ba', 'Ra'].includes(s)) return 'alkaline';
+  if (['B', 'Si', 'Ge', 'As', 'Sb', 'Te'].includes(s)) return 'metalloid';
+  if (['F', 'Cl', 'Br', 'I', 'At', 'Ts'].includes(s)) return 'halogen';
+  if (['He', 'Ne', 'Ar', 'Kr', 'Xe', 'Rn', 'Og'].includes(s)) return 'noble';
+  if (['H', 'C', 'N', 'O', 'P', 'S', 'Se'].includes(s)) return 'nonmetal';
+  if (['Al', 'Ga', 'In', 'Sn', 'Tl', 'Pb', 'Bi', 'Po', 'Nh', 'Fl', 'Mc', 'Lv'].includes(s)) return 'post';
+  return 'transition';
+};
+const PT_COL = { s: '#5b9bd5', p: '#7cc45a', d: '#e2507f', f: '#f2b33d', alkali: '#f08a9b', alkaline: '#f6b77a', transition: '#f4e48a', post: '#9fd6b2', metalloid: '#6fc8de', nonmetal: '#8aa7e6', halogen: '#c3b6ee', noble: '#c79be0', lanthanide: '#d9b8a6', actinide: '#f0a9a0' };
+const SPEC = [['radio', 'Radio', '#3b7fa8', 1.2], ['micro', 'Microwaves', '#ef6a2e', 2.2], ['ir', 'Infrared', '#e2343a', 3.4], ['visible', 'Visible', null, 5], ['uv', 'Ultraviolet', '#8a8fd6', 7], ['xray', 'X-rays', '#a33fa6', 9.5], ['gamma', 'Gamma', '#6a3a9a', 13]];
+const SCI_PIECES = {
+  circuit: ['battery', 'wire', 'bulb', 'switch', 'current', 'diagram'],
+  spectrum: [...SPEC.map((x) => x[0]), 'wavelength', 'frequency'],
+  emwave: ['e', 'b', 'direction', 'wavelength'],
+  matter: ['solid', 'liquid', 'gas'],
+  ptable: ['s', 'p', 'd', 'f', ...Object.keys(PT_COL).filter((k) => k.length > 1)],
+};
+function sciBox(sh) { const [x, y, w, h] = sciRect(sh); return [[x, y], [x + w, y + h]]; } // (the two corners, like every kit)
+function sciRect(sh) {
+  const kind = SCI[String(sh.kind || '').toLowerCase()] ? String(sh.kind).toLowerCase() : 'orbital';
+  const N = (v, d) => (Number.isFinite(+v) ? +v : d), X = N(sh.x ?? sh.cx, 200), Y = N(sh.y ?? sh.cy, 220), W = Math.max(10, N(sh.w ?? sh.size, 120)), H = W * SCI[kind].asp;
+  const pc = String(sh.piece || '');
+  if (kind === 'ptable' && pc) { // the cells of one block or one kind only
+    const cells = EL.map((_, i) => i + 1).filter((z) => EL_BLOCK(z) === pc || EL_CAT(z) === pc);
+    if (cells.length) { const cw = W / 18, ch = H / 9.6, rc = cells.map((z) => elPlace(z)), top = (r) => Y - H + (r - 1 + (r >= 8 ? 0.6 : 0)) * ch; return [X - W / 2 + (Math.min(...rc.map((q) => q[1])) - 1) * cw, top(Math.min(...rc.map((q) => q[0]))), (Math.max(...rc.map((q) => q[1])) - Math.min(...rc.map((q) => q[1])) + 1) * cw, top(Math.max(...rc.map((q) => q[0]))) + ch - top(Math.min(...rc.map((q) => q[0])))]; }
+  }
+  if (kind === 'spectrum' && pc) { const i = SPEC.findIndex((q) => q[0] === pc); if (i >= 0) return [X - W / 2 + i * W / 7, Y - H, W / 7, H * 0.72]; if (pc === 'wavelength') return [X - W / 2, Y - H * 0.24, W, H * 0.12]; if (pc === 'frequency') return [X - W / 2, Y - H * 0.11, W, H * 0.11]; }
+  if (kind === 'circuit' && pc) { const b = { battery: [-0.2, 0.0, 0.4, 0.12], bulb: [-0.27, 0.36, 0.22, 0.24], switch: [0.36, 0.14, 0.14, 0.2], diagram: [0.12, 0.5, 0.38, 0.22], wire: [-0.48, 0.02, 0.96, 0.5], current: [-0.48, 0.02, 0.96, 0.5] }[pc]; if (b) return [X + b[0] * W, Y - (b[1] + b[3]) * W, b[2] * W, b[3] * W]; }
+  return [X - W / 2, Y - H, W, H];
+}
+let sciN = 0;
+function sciShape(s, mk) {
+  const kind = SCI[String(s.kind || '').toLowerCase()] ? String(s.kind).toLowerCase() : 'orbital';
+  const N = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+  const X = N(s.x ?? s.cx, -40, 440, 200), Y = N(s.y ?? s.cy, -40, 300, 220), W = N(s.w ?? s.size, 10, 400, 120), moving = !s.still;
+  const id = `ldsci${++sciN}`, R = krand(X * 7 + Y * 13 + W * 3 + kind.length * 19), H = SCI[kind].asp;
+  const root = mk('g', { class: 'ld-kit ld-sci' }), defs = mk('defs', {}); root.appendChild(defs);
+  const fx = (n) => n.toFixed(1), P = (u, v) => [X + u * W, Y - v * W], sw = Math.max(0.6, W * 0.008);
+  const path = (parent, d, fill, o = {}) => { const e = mk('path', { d, fill: fill || 'none', stroke: o.stroke || 'none', 'stroke-width': o.w || sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }); if (o.op != null) e.setAttribute('opacity', o.op); if (o.dash) e.setAttribute('stroke-dasharray', o.dash); parent.appendChild(e); return e; };
+  const line = (pts) => 'M' + pts.map(([u, v]) => P(u, v).map(fx).join(',')).join('L');
+  const circ = (u, v, r) => kc(...P(u, v), r * W), oval = (u, v, rx, ry, rot = 0) => ke(...P(u, v), rx * W, ry * W, rot);
+  const rr = (u0, v0, u1, v1, r) => { const [a, b] = P(u0, v1), [c, d] = P(u1, v0), k = r * W; return `M${fx(a + k)},${fx(b)}H${fx(c - k)}Q${fx(c)},${fx(b)} ${fx(c)},${fx(b + k)}V${fx(d - k)}Q${fx(c)},${fx(d)} ${fx(c - k)},${fx(d)}H${fx(a + k)}Q${fx(a)},${fx(d)} ${fx(a)},${fx(d - k)}V${fx(b + k)}Q${fx(a)},${fx(b)} ${fx(a + k)},${fx(b)}Z`; };
+  const edge = (c, k = 0.42) => kitDark(c, k), lite = (c, k = 0.45) => kitLight(c, k);
+  const grad = (c, { cx = 0.36, cy = 0.3, r = 0.8, l = 0.35, d = 0.3 } = {}) => { const gid = `${id}g${defs.childNodes.length}`, g = mk('radialGradient', { id: gid, cx, cy, r, fx: cx, fy: cy }); [[0, lite(c, l)], [0.55, c], [1, edge(c, d)]].forEach(([o, sc]) => g.appendChild(mk('stop', { offset: o, 'stop-color': sc }))); defs.appendChild(g); return `url(#${gid})`; };
+  const text = (parent, u, v, t, size, o = {}) => { const [x, y] = P(u, v), e = mk('text', { x: fx(x), y: fx(y), 'font-size': fx(size * W), 'text-anchor': o.anchor || 'middle', fill: o.fill || '#2b2b30', 'font-weight': o.bold ? 700 : 500, 'font-family': 'system-ui, sans-serif' }); e.textContent = t; parent.appendChild(e); return e; };
+  const anim = (parent, cls, u, v, style = '') => { const [ox, oy] = P(u, v), g = mk('g', moving ? { class: `ld-anim ${cls}`, style: `transform-origin:${fx(ox)}px ${fx(oy)}px;transform-box:view-box;${style}` } : {}); parent.appendChild(g); return g; };
+  const arrowHead = (parent, u, v, ang, size, c) => { const a = (d) => [u + Math.cos(ang + d) * size, v + Math.sin(ang + d) * size]; path(parent, line([a(Math.PI * 0.85), [u, v], a(-Math.PI * 0.85)]) + 'Z', c, { stroke: c }); };
+  const pc = String(s.piece || 'all'), want = (k) => pc === 'all' || pc === k;
+  const g = mk('g', {}); root.appendChild(g);
+
+  if (kind === 'orbital') { // an orbital on its own x, y and z axes: lobes for the two phases (+ and −)
+    const orb = ORBITALS.includes(pc) ? pc : ORBITALS.includes(String(s.orbital)) ? String(s.orbital) : 's';
+    const c0 = [0, 0.5], A = { x: [-0.55, -0.42], y: [1, 0], z: [0, 1] }, L = 0.42;
+    const pj = (x, y, z) => [c0[0] + (A.x[0] * x + A.y[0] * y + A.z[0] * z) * L, c0[1] + (A.x[1] * x + A.y[1] * y + A.z[1] * z) * L];
+    const axis = (k, lbl) => { const v = A[k], a = [c0[0] - v[0] * L * 1.08, c0[1] - v[1] * L * 1.08], b = [c0[0] + v[0] * L * 1.12, c0[1] + v[1] * L * 1.12]; path(g, line([a, b]), 'none', { stroke: '#3a3a40', w: sw * 1.4 }); arrowHead(g, b[0], b[1], Math.atan2(v[1], v[0]), 0.03, '#3a3a40'); text(g, b[0] + v[0] * 0.05 + (k === 'z' ? 0.03 : 0), b[1] + v[1] * 0.05 - 0.012, lbl, 0.055, { bold: true, fill: '#3a3a40' }); };
+    const PLUS = { s: '#e85a8a', p: '#e85a8a', d: '#7cc44f', f: '#f2b33d' }[orb[0]], MINUS = { s: '#e85a8a', p: '#4f8fd8', d: '#e85a8a', f: '#9a6ad0' }[orb[0]];
+    const lobe = (x, y, z, c, len = 0.36, wid = 0.11) => { const t = pj(x * 1, y * 1, z * 1), dx = t[0] - c0[0], dy = t[1] - c0[1], n = Math.hypot(dx, dy) || 1, fore = 0.35 + 0.65 * n / L; const lx = dx / n, ly = dy / n, l2 = len * Math.max(0.55, fore); const tip = [c0[0] + lx * l2, c0[1] + ly * l2], wv = wid * (0.8 + 0.2 * fore); const nx = -ly * wv, ny = lx * wv; const p1 = [c0[0] + lx * l2 * 0.35 + nx, c0[1] + ly * l2 * 0.35 + ny], p2 = [c0[0] + lx * l2 * 0.35 - nx, c0[1] + ly * l2 * 0.35 - ny], e1 = [tip[0] + nx * 0.9, tip[1] + ny * 0.9], e2 = [tip[0] - nx * 0.9, tip[1] - ny * 0.9]; const Q = (pp) => P(...pp).map(fx).join(','); const far = [tip[0] + lx * wv * 0.9, tip[1] + ly * wv * 0.9]; const d = `M${Q(c0)}C${Q(p1)} ${Q(e1)} ${Q(far)}C${Q(e2)} ${Q(p2)} ${Q(c0)}Z`; return { d, z: x * -0.3 + z * 0.1 - y * 0.05, c }; };
+    const lobes = [];
+    const r2 = Math.SQRT1_2, r3 = 1 / Math.sqrt(3);
+    if (orb === 'px') lobes.push(lobe(1, 0, 0, PLUS), lobe(-1, 0, 0, MINUS));
+    if (orb === 'py') lobes.push(lobe(0, 1, 0, PLUS), lobe(0, -1, 0, MINUS));
+    if (orb === 'pz') lobes.push(lobe(0, 0, 1, PLUS), lobe(0, 0, -1, MINUS));
+    if (orb === 'dxy') [[1, 1, PLUS], [-1, -1, PLUS], [1, -1, MINUS], [-1, 1, MINUS]].forEach(([a, b, c]) => lobes.push(lobe(a * r2, b * r2, 0, c, 0.33, 0.1)));
+    if (orb === 'dyz') [[1, 1, PLUS], [-1, -1, PLUS], [1, -1, MINUS], [-1, 1, MINUS]].forEach(([a, b, c]) => lobes.push(lobe(0, a * r2, b * r2, c, 0.33, 0.1)));
+    if (orb === 'dxz') [[1, 1, PLUS], [-1, -1, PLUS], [1, -1, MINUS], [-1, 1, MINUS]].forEach(([a, b, c]) => lobes.push(lobe(a * r2, 0, b * r2, c, 0.33, 0.1)));
+    if (orb === 'dx2y2') [[1, 0, PLUS], [-1, 0, PLUS], [0, 1, MINUS], [0, -1, MINUS]].forEach(([a, b, c]) => lobes.push(lobe(a, b, 0, c, 0.33, 0.1)));
+    if (orb === 'dz2') lobes.push(lobe(0, 0, 1, PLUS, 0.38, 0.1), lobe(0, 0, -1, PLUS, 0.38, 0.1));
+    if (orb === 'f') [[1, 1, 1], [-1, -1, 1], [1, -1, -1], [-1, 1, -1], [1, -1, 1], [-1, 1, 1], [1, 1, -1], [-1, -1, -1]].forEach(([a, b, c], i) => lobes.push(lobe(a * r3, b * r3, c * r3, i < 4 ? PLUS : MINUS, 0.3, 0.085)));
+    axis('x', 'x'); axis('y', 'y'); axis('z', 'z');
+    const spin = anim(g, 'ld-a-pulse', c0[0], c0[1]);
+    if (orb === 's') { path(spin, circ(c0[0], c0[1], 0.2), grad(PLUS), { stroke: edge(PLUS) }); path(spin, oval(c0[0] - 0.06, c0[1] + 0.07, 0.07, 0.04, -30), '#ffffff', { op: 0.55 }); }
+    if (orb === 'dz2') { path(spin, oval(c0[0], c0[1], 0.17, 0.06), 'none', { stroke: edge(MINUS), w: W * 0.05 }); path(spin, oval(c0[0], c0[1], 0.17, 0.06), 'none', { stroke: MINUS, w: W * 0.038 }); }
+    lobes.sort((a, b) => a.z - b.z).forEach((l) => { path(spin, l.d, grad(l.c, { cx: 0.4, cy: 0.35 }), { stroke: edge(l.c) }); });
+    return root;
+  }
+
+  if (kind === 'matter') { // a box of particles: a solid packed and shaking in place, a liquid close and sliding, a gas far apart and flying
+    const st = SCI_PIECES.matter.includes(pc) ? pc : SCI_PIECES.matter.includes(String(s.state)) ? String(s.state) : 'solid';
+    const C = { solid: '#e05a5a', liquid: '#4fb456', gas: '#4a8fd8' }[st];
+    path(g, rr(-0.48, 0.02, 0.48, 0.88, 0.06), st === 'liquid' ? '#eef8ee' : st === 'gas' ? '#eef4fb' : '#fbefef', { stroke: edge(C, 0.2), w: sw * 2 });
+    const r = 0.055, ball = (parent, u, v) => { path(parent, circ(u, v, r), grad(C), { stroke: edge(C) }); path(parent, oval(u - r * 0.35, v + r * 0.35, r * 0.35, r * 0.2, -30), '#ffffff', { op: 0.6 }); };
+    if (st === 'solid') for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const u = -0.32 + i * 0.16, v = 0.13 + j * 0.16; ball(anim(g, 'ld-a-jit', u, v, `animation-delay:-${(R() * 0.3).toFixed(2)}s`), u, v); }
+    if (st === 'liquid') { const pts = []; let tries = 0; while (pts.length < 19 && tries++ < 900) { const u = -0.38 + R() * 0.76, v = 0.1 + R() * 0.56; if (pts.every(([a, b]) => Math.hypot(a - u, b - v) > 0.125)) pts.push([u, v]); } pts.forEach(([u, v]) => ball(anim(g, 'ld-a-roam', u, v, `--mx:${fx((R() - 0.5) * W * 0.06)}px;--my:${fx((R() - 0.5) * W * 0.05)}px;--t:${(1.6 + R()).toFixed(2)}s`), u, v)); }
+    if (st === 'gas') { [[-0.3, 0.72], [0.18, 0.76], [0.05, 0.5], [-0.2, 0.3], [0.32, 0.38], [-0.36, 0.12], [0.22, 0.14], [0.36, 0.62]].forEach(([u, v]) => { const mx = (R() - 0.5) * 0.22, my = (R() - 0.5) * 0.18, m = anim(g, 'ld-a-roam', u, v, `--mx:${fx(mx * W)}px;--my:${fx(-my * W)}px;--t:${(1.1 + R() * 0.7).toFixed(2)}s`); path(m, line([[u - mx * 0.5 - 0.06, v - my * 0.5], [u - mx * 0.5 - 0.11, v - my * 0.5]]), 'none', { stroke: edge(C, 0.1), w: sw * 1.2, op: 0.5 }); ball(m, u, v); }); }
+    return root;
+  }
+
+  if (kind === 'ptable') { // the periodic table, each element in its place, coloured by block (s, p, d, f) or by kind
+    const view = s.view === 'groups' || /^(alkali|alkaline|transition|post|metalloid|nonmetal|halogen|noble|lanthanide|actinide)$/.test(pc) ? 'groups' : 'blocks';
+    const cw = 1 / 18, ch = H / 9.6, top = (r) => H - (r - 1 + (r >= 8 ? 0.6 : 0)) * ch;
+    EL.forEach((sym, i) => {
+      const z = i + 1, [r, c] = elPlace(z), key = view === 'groups' ? EL_CAT(z) : EL_BLOCK(z);
+      if (pc !== 'all' && pc !== key) return;
+      const u0 = -0.5 + (c - 1) * cw, v1 = top(r), col = PT_COL[key];
+      path(g, rr(u0 + 0.002, v1 - ch + 0.002, u0 + cw - 0.002, v1 - 0.002, 0.006), col, { stroke: edge(col, 0.3), w: sw * 0.6 });
+      text(g, u0 + cw / 2, v1 - ch * 0.68, sym, ch * 0.42, { bold: true, fill: '#1f1f24' });
+      text(g, u0 + cw * 0.08, v1 - ch * 0.3, String(z), ch * 0.24, { anchor: 'start', fill: '#3a3a40' });
+    });
+    if (pc === 'all') [[6, 3, '57-71'], [7, 3, '89-103']].forEach(([r, c, t]) => { const u0 = -0.5 + (c - 1) * cw, v1 = top(r); path(g, rr(u0 + 0.002, v1 - ch + 0.002, u0 + cw - 0.002, v1 - 0.002, 0.006), '#eeeeee', { stroke: '#bbbbbb', w: sw * 0.6 }); text(g, u0 + cw / 2, v1 - ch * 0.62, t, ch * 0.2, { fill: '#555' }); });
+    return root;
+  }
+
+  if (kind === 'circuit') { // a battery, wires, a switch and a bulb in one loop; the current flows round it (and its circuit diagram)
+    const wire = '#2f5fa8', on = s.on !== false && s.switch !== 'off';
+    const loop = [[-0.46, 0.06], [-0.46, 0.5], [0.42, 0.5], [0.42, 0.06], [-0.46, 0.06]];
+    if (want('wire')) { path(g, line(loop), 'none', { stroke: edge(wire, 0.3), w: W * 0.016 }); path(g, line(loop), 'none', { stroke: wire, w: W * 0.011 }); }
+    if (want('current') && on) { const d = line(loop); const e = path(g, d, 'none', { stroke: '#e0433a', w: W * 0.008, dash: `${fx(W * 0.03)} ${fx(W * 0.09)}` }); if (moving) { e.setAttribute('class', 'ld-anim ld-a-dash'); e.setAttribute('style', `--dash:${fx(W * 0.24)}px`); } [[-0.2, 0.5, 0], [0.42, 0.3, -Math.PI / 2], [0.1, 0.06, Math.PI], [-0.46, 0.25, Math.PI / 2]].forEach(([u, v, a]) => arrowHead(g, u, v, a, 0.025, '#d8352c')); }
+    if (want('battery')) { const B = (u0, u1, c) => path(g, rr(u0, 0.02, u1, 0.1, 0.02), c, { stroke: edge(c, 0.4) }); B(-0.16, 0.12, '#3a3a3e'); B(0.12, 0.16, '#c0c4c8'); B(-0.18, -0.16, '#c0c4c8'); path(g, rr(-0.15, 0.035, 0.11, 0.05, 0.004), '#ffffff', { op: 0.25 }); text(g, -0.115, 0.045, '+', 0.06, { bold: true, fill: '#ffffff' }); text(g, 0.075, 0.045, '−', 0.06, { bold: true, fill: '#ffffff' }); text(g, -0.01, 0.075, '1.5 V', 0.028, { fill: '#e8e8e8' }); }
+    if (want('bulb')) { const u = -0.16; if (on) path(anim(g, 'ld-a-glow', u, 0.66), circ(u, 0.66, 0.13), '#ffe27a', { op: 0.45 }); path(g, rr(u - 0.035, 0.5, u + 0.035, 0.56, 0.008), '#a9a9ad', { stroke: '#6d6d72' }); [0.515, 0.535].forEach((v) => path(g, line([[u - 0.035, v], [u + 0.035, v]]), 'none', { stroke: '#77777c', w: sw })); path(g, `${circ(u, 0.64, 0.075)}`, on ? '#fff4b8' : '#eef2f6', { stroke: '#a0a6ad', w: sw }); path(g, line([[u - 0.015, 0.56], [u - 0.018, 0.63], [u - 0.006, 0.66], [u + 0.006, 0.63], [u + 0.018, 0.66], [u + 0.015, 0.56]]), 'none', { stroke: on ? '#f08a1c' : '#777', w: sw * 1.4 }); path(g, oval(u - 0.03, 0.67, 0.02, 0.012, -30), '#ffffff', { op: 0.7 }); }
+    if (want('switch')) { path(g, rr(0.37, 0.15, 0.47, 0.33, 0.015), '#dfe6d2', { stroke: '#8c9a78' }); path(g, rr(0.4, 0.18, 0.44, 0.3, 0.008), '#ffffff', { stroke: '#9aa58a' }); path(g, rr(0.405, on ? 0.24 : 0.19, 0.435, on ? 0.29 : 0.24, 0.006), '#7a8a66'); text(g, 0.355, 0.3, 'ON', 0.025, { fill: '#555', anchor: 'end' }); text(g, 0.355, 0.17, 'OFF', 0.025, { fill: '#555', anchor: 'end' }); }
+    if (want('diagram')) { const ox = 0.12, oy = 0.53, dw = 0.36, dh = 0.17, k = (u, v) => [ox + u * dw, oy + v * dh]; path(g, rr(ox - 0.01, oy - 0.01, ox + dw + 0.01, oy + dh + 0.01, 0.015), '#ffffff', { stroke: '#cfcfd4', w: sw }); path(g, line([k(0.1, 0.35), k(0.1, 0.05), k(0.9, 0.05), k(0.9, 0.85), k(0.62, 0.85)]), 'none', { stroke: '#222', w: sw * 1.3 }); path(g, line([k(0.38, 0.85), k(0.1, 0.85), k(0.1, 0.62)]), 'none', { stroke: '#222', w: sw * 1.3 }); path(g, line([k(0.1, 0.62), k(0.1, 0.55)]), 'none', { stroke: '#222', w: sw * 1.3 }); path(g, line([k(0.1, 0.45), k(0.1, 0.38)]), 'none', { stroke: '#222', w: sw * 1.3 }); path(g, line([k(0.01, 0.55), k(0.19, 0.55)]), 'none', { stroke: '#222', w: sw * 1.3 }); path(g, line([k(0.06, 0.45), k(0.14, 0.45)]), 'none', { stroke: '#222', w: sw * 2.6 }); path(g, circ(...k(0.5, 0.85), 0.03), '#ffffff', { stroke: '#222', w: sw * 1.3 }); path(g, line([k(0.45, 0.78), k(0.55, 0.92)]), 'none', { stroke: '#222', w: sw }); path(g, line([k(0.45, 0.92), k(0.55, 0.78)]), 'none', { stroke: '#222', w: sw }); path(g, line([k(0.9, 0.35), k(0.78, 0.55)]), 'none', { stroke: '#222', w: sw * 1.3 }); }
+    return root;
+  }
+
+  if (kind === 'spectrum') { // seven bands from radio to gamma, each wave shorter than the last; wavelength falls and frequency rises
+    const bw = 1 / 7, v0 = 0.3, v1 = 0.66;
+    SPEC.forEach(([k, name, c, cyc], i) => {
+      if (!want(k)) return;
+      const u0 = -0.5 + i * bw + 0.006, u1 = u0 + bw - 0.012;
+      let fill = c; if (!c) { const gid = `${id}v`, lg = mk('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }); ['#e23b3b', '#f08a24', '#f4d22c', '#4fb456', '#3a7fd8', '#5a3fc0', '#9a3fc0'].forEach((sc, j) => lg.appendChild(mk('stop', { offset: j / 6, 'stop-color': sc }))); defs.appendChild(lg); fill = `url(#${gid})`; }
+      path(g, rr(u0, v0, u1, v1, 0.02), fill, { stroke: c ? edge(c, 0.3) : '#7a4fc0' });
+      const pts = Array.from({ length: 81 }, (_, j) => { const t = j / 80; return [(u0 + u1) / 2 + Math.sin(t * cyc * Math.PI * 2) * (bw * 0.3), v1 - 0.02 - t * (v1 - v0 - 0.04)]; });
+      path(anim(g, 'ld-a-pulse', (u0 + u1) / 2, (v0 + v1) / 2), line(pts), 'none', { stroke: '#ffffff', w: sw * 1.5 });
+      text(g, (u0 + u1) / 2, v1 + 0.03, name, 0.026, { bold: true, fill: c ? edge(c, 0.1) : '#5a3fc0' });
+    });
+    if (want('wavelength')) { path(g, line([[-0.47, 0.19], [0.5, 0.19]]), 'none', { stroke: '#3b8fc0', w: W * 0.014 }); arrowHead(g, -0.49, 0.19, Math.PI, 0.03, '#3b8fc0'); text(g, 0.02, 0.215, 'Longer wavelength', 0.026, { fill: '#2a6f98', bold: true }); }
+    if (want('frequency')) { path(g, line([[-0.5, 0.07], [0.47, 0.07]]), 'none', { stroke: '#d0567a', w: W * 0.014 }); arrowHead(g, 0.49, 0.07, 0, 0.03, '#d0567a'); text(g, -0.02, 0.095, 'Higher frequency and energy', 0.026, { fill: '#a8385a', bold: true }); }
+    return root;
+  }
+
+  if (kind === 'emwave') { // an electric field and a magnetic field, at right angles, travelling together
+    const y0 = 0.27, n = 160, cyc = 2.5, amp = 0.17, kx = 0.18, ky = 0.42;
+    if (want('direction')) { path(g, line([[-0.48, y0], [0.47, y0]]), 'none', { stroke: '#333', w: sw * 1.5 }); arrowHead(g, 0.49, y0, 0, 0.03, '#333'); }
+    const wave = (vert, c) => { const pts = Array.from({ length: n + 1 }, (_, j) => { const t = j / n, s2 = Math.sin(t * cyc * Math.PI * 2) * amp; return vert ? [-0.46 + t * 0.9, y0 + s2] : [-0.46 + t * 0.9 + s2 * kx, y0 - s2 * ky]; }); const m = anim(g, 'ld-a-turn', 0, y0); for (let j = 0; j <= n; j += 8) { const [u, v] = pts[j]; path(m, line([[-0.46 + (j / n) * 0.9, y0], [u, v]]), 'none', { stroke: c, w: sw * 0.7, op: 0.6 }); } path(m, line(pts), 'none', { stroke: c, w: sw * 2.2 }); };
+    if (want('e')) { wave(true, '#e0433a'); if (!s.bare) text(g, -0.46, y0 + amp + 0.035, 'Electric field (E)', 0.032, { fill: '#c0322a', bold: true, anchor: 'start' }); }
+    if (want('b')) { wave(false, '#3a6fd0'); if (!s.bare) text(g, 0.46, y0 - amp - 0.06, 'Magnetic field (B)', 0.032, { fill: '#2a55b0', bold: true, anchor: 'end' }); }
+    if (want('wavelength')) { const a = -0.46 + 0.9 * (1.25 / cyc), b = -0.46 + 0.9 * (2.25 / cyc), v = y0 + amp + 0.06; path(g, line([[a, v - 0.02], [a, v + 0.02]]), 'none', { stroke: '#333', w: sw }); path(g, line([[b, v - 0.02], [b, v + 0.02]]), 'none', { stroke: '#333', w: sw }); path(g, line([[a, v], [b, v]]), 'none', { stroke: '#333', w: sw }); if (!s.bare) text(g, (a + b) / 2, v + 0.025, 'one wavelength (λ)', 0.028, { fill: '#333' }); }
+    return root;
+  }
+  return root;
+}
 // ---------- a picture of a finished drawing (for Cassie to check her own work) ----------
 export async function snapshot(rawSpec) {
   const spec = clean(rawSpec); if (!spec) return null;
@@ -3709,7 +3888,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=366'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=368'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -4076,7 +4255,7 @@ function finishMat(T, colour, finish, { real, matte, glow }) {
 // tree, a flower or a rock stands at y 0; clouds, the sun and the moon float high above; roots grow below it). Surfaces
 // are bent by noise so nothing is a perfect ball: lumpy leafy crowns, rough bark, jagged pine tiers, faceted rocks;
 // every clump a slightly different green, and matte natural materials that catch the light like the real thing.
-const KIT3 = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
+const KIT3 = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
 const KIT3_KINDS = {
   tree: ['round', 'oak', 'pine', 'bush', 'palm', 'blossom', 'fruit', 'autumn', 'bare'],
   flower: ['sunflower', 'daisy', 'tulip', 'rose', 'lily', 'lavender', 'blossom', 'hydrangea'],
@@ -4087,11 +4266,20 @@ const KIT3_KINDS = {
   get appliance() { return APPL_KINDS; },
   get food() { return FOOD_KINDS; },
   get bio() { return ['dna', 'nephron', 'brain', 'cell']; },
+  get sci() { return ['orbital', 'matter', 'ptable', 'circuit', 'emwave']; },
 };
 // the box a kit model fills, from where it stands (for the model's checks and the camera)
 function kit3Box(s, pos) {
   const t = String(s.t || '').toLowerCase(), h = Math.abs(n3(s.h ?? s.size, t === 'tree' ? 3 : 1)), w = Math.abs(n3(s.w ?? s.r ?? s.size, 1)), r = Math.abs(n3(s.r ?? s.size, 0.6));
   const [x, y, z] = pos, sq = (a, lo, hi) => [x - a, y + lo, z - a, x + a, y + hi, z + a];
+  if (t === 'sci') { // (v368) an orbital round its centre; a box of particles; the periodic table lying flat; a circuit on the table; a wave along x
+    const L = Math.min(10, Math.max(0.1, Math.abs(n3(s.w ?? s.size, 1)))), k = String(s.kind);
+    if (k === 'matter') return [x - 0.46 * L, y, z - 0.31 * L, x + 0.46 * L, y + 0.81 * L, z + 0.31 * L];
+    if (k === 'ptable') return [x - 0.5 * L, y, z - 0.33 * L, x + 0.5 * L, y + 0.07 * L, z + 0.33 * L];
+    if (k === 'circuit') return [x - 0.44 * L, y, z - 0.4 * L, x + 0.44 * L, y + 0.24 * L, z + 0.3 * L];
+    if (k === 'emwave') return [x - 0.52 * L, y + 0.1 * L, z - 0.2 * L, x + 0.56 * L, y + 0.6 * L, z + 0.2 * L];
+    return [x - 0.5 * L, y, z - 0.5 * L, x + 0.5 * L, y + 1.0 * L, z + 0.5 * L];
+  }
   if (t === 'bio') { // (v365) DNA standing up; a nephron piece (or all of it, exploded, the tissue block under it)
     const L = Math.min(10, Math.max(0.1, Math.abs(n3(s.w ?? s.size, 1)))), k = String(s.kind), pc = String(s.piece || 'all');
     if (k === 'dna') return [x - 0.4 * L, y, z - 0.4 * L, x + 0.4 * L, y + 1.7 * L, z + 0.4 * L];
@@ -5164,6 +5352,64 @@ function kit3d(T, s, mat) {
       else if (st === 'telophase' || st === 'telophase1') { const r = R0 * 0.78, off = R0 * 0.62; [-1, 1].forEach((sd) => { ball(r, skin(memC, 0.34), sd * off); if (st === 'telophase') { ball(r * 0.48, skin(nucC, 0.45), sd * off); I(sd * off - 0.04 * L, 0.02 * L, 0, RED); I(sd * off + 0.04 * L, -0.01 * L, 0, BLUE, 0.7); } else { X(sd * off - 0.03 * L, 0.06 * L, 0, sd < 0 ? BLUE : RED, 0.8); X(sd * off + 0.03 * L, -0.08 * L, 0, sd < 0 ? RED : BLUE, 0.6); } }); }
       else if (st === 'cytokinesis') { const r = R0 * 0.66; [-1, 1].forEach((sd) => cellAt(sd * R0 * 0.75, r, 1, true, (x, rr) => chromatin(x, rr * 0.45))); }
       else if (st === 'telophase2' || st === 'gametes') { const r = R0 * 0.42; [-3, -1, 1, 3].forEach((k, i) => { cellAt(k * r * 1.02, r, 1, false); I(k * r * 1.02 - 0.03 * L, 0, 0.02 * L, i % 2 ? BLUE : RED, 0.7); I(k * r * 1.02 + 0.03 * L, 0, 0.02 * L, i % 2 ? RED : BLUE, 0.6); }); }
+    }
+    if (anim.length && !s.still) G.userData.animate = (time) => anim.forEach((f) => f(time));
+  } else if (t === 'sci') { // (v368) orbitals as real 3D lobes, particles in a solid, liquid and gas, the periodic table as tiles, a circuit, an electromagnetic wave
+    const L = Math.min(10, Math.max(0.1, Math.abs(n3(s.w ?? s.size, 1)))), gloss = (hex, rough = 0.35) => M(hex, rough, { clear: true });
+    const pc = String(s.piece || 'all'), want = (p) => pc === 'all' || pc === p, anim = [];
+    const mesh = (geo, m, x = 0, y = 0, z = 0, parent = G) => { const e = new T.Mesh(geo, m); e.position.set(x * L, y * L, z * L); parent.add(e); return e; };
+    const rod = (a, b, r, m, parent = G) => { const A = new T.Vector3(...a).multiplyScalar(L), B = new T.Vector3(...b).multiplyScalar(L), e = new T.Mesh(new T.CylinderGeometry(r * L, r * L, A.distanceTo(B), 10), m); e.position.copy(A).add(B).multiplyScalar(0.5); e.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), B.clone().sub(A).normalize()); parent.add(e); return e; };
+    const tubeAlong = (pts, r, m, parent = G, seg = 64) => { const c = new T.CatmullRomCurve3(pts.map(([a, b, cc]) => new T.Vector3(a * L, b * L, cc * L))); const e = new T.Mesh(new T.TubeGeometry(c, seg, r * L, 10, false), m); parent.add(e); return e; };
+    if (kind === 'orbital') { // lobes along their axes, the two phases in two colours, on x, y and z axes
+      const orb = ORBITALS.includes(pc) ? pc : 's', C0 = 0.5, spin = new T.Group(); spin.position.y = C0 * L; G.add(spin);
+      const PLUS = { s: '#e85a8a', p: '#e85a8a', d: '#7cc44f', f: '#f2b33d' }[orb[0]], MINUS = { s: '#e85a8a', p: '#4f8fd8', d: '#e85a8a', f: '#9a6ad0' }[orb[0]];
+      const ax = gloss('#3a3a40', 0.5);
+      [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((d) => { rod(d.map((v) => -v * 0.48), d.map((v) => v * 0.48), 0.006, ax, spin); const tip = new T.Mesh(new T.ConeGeometry(0.02 * L, 0.05 * L, 12), ax); tip.position.set(d[0] * 0.5 * L, d[1] * 0.5 * L, d[2] * 0.5 * L); tip.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...d)); spin.add(tip); });
+      // a lobe: a teardrop from the nucleus outwards (a lathe profile), pointing along dir; three.js y is "z" (up)
+      const lobeGeo = (len, wid) => new T.LatheGeometry(Array.from({ length: 24 }, (_, i) => { const t = i / 23; return new T.Vector2(Math.max(0.0001, Math.sin(Math.PI * t) ** 0.8 * (0.2 + 0.8 * t) * wid * L), t * len * L); }), 32);
+      const lobe = (d, c, len = 0.36, wid = 0.12) => { const e = new T.Mesh(lobeGeo(len, wid), gloss(c, 0.3)); e.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(d[0], d[2], d[1]).normalize()); spin.add(e); };
+      const r2 = Math.SQRT1_2, r3 = 1 / Math.sqrt(3);
+      if (orb === 's') { const b = new T.Mesh(new T.SphereGeometry(0.2 * L, 40, 28), gloss(PLUS, 0.3)); spin.add(b); }
+      if (orb === 'px') { lobe([1, 0, 0], PLUS); lobe([-1, 0, 0], MINUS); }
+      if (orb === 'py') { lobe([0, 1, 0], PLUS); lobe([0, -1, 0], MINUS); }
+      if (orb === 'pz') { lobe([0, 0, 1], PLUS); lobe([0, 0, -1], MINUS); }
+      const four = (f) => [[1, 1, PLUS], [-1, -1, PLUS], [1, -1, MINUS], [-1, 1, MINUS]].forEach(([a, b, c]) => lobe(f(a, b), c, 0.32, 0.1));
+      if (orb === 'dxy') four((a, b) => [a * r2, b * r2, 0]);
+      if (orb === 'dyz') four((a, b) => [0, a * r2, b * r2]);
+      if (orb === 'dxz') four((a, b) => [a * r2, 0, b * r2]);
+      if (orb === 'dx2y2') [[1, 0, PLUS], [-1, 0, PLUS], [0, 1, MINUS], [0, -1, MINUS]].forEach(([a, b, c]) => lobe([a, b, 0], c, 0.32, 0.1));
+      if (orb === 'dz2') { lobe([0, 0, 1], PLUS, 0.38, 0.11); lobe([0, 0, -1], PLUS, 0.38, 0.11); const ring = new T.Mesh(new T.TorusGeometry(0.15 * L, 0.04 * L, 16, 48), gloss(MINUS, 0.3)); ring.rotation.x = Math.PI / 2; spin.add(ring); }
+      if (orb === 'f') [[1, 1, 1], [-1, -1, 1], [1, -1, -1], [-1, 1, -1], [1, -1, 1], [-1, 1, 1], [1, 1, -1], [-1, -1, -1]].forEach(([a, b, c], i) => lobe([a * r3, b * r3, c * r3], i < 4 ? PLUS : MINUS, 0.3, 0.08));
+      anim.push((tm) => { spin.rotation.y = tm * 0.35; });
+    } else if (kind === 'matter') { // a glass box of particles: a solid packed and shaking, a liquid sliding, a gas flying
+      const st = ['solid', 'liquid', 'gas'].includes(pc) ? pc : 'solid', C = { solid: '#e05a5a', liquid: '#4fb456', gas: '#4a8fd8' }[st];
+      const glass = M('#dfeff5', 0.1, { clear: true }).clone(); glass.transparent = true; glass.opacity = 0.18; glass.depthWrite = false;
+      mesh(new T.BoxGeometry(0.9 * L, 0.8 * L, 0.6 * L), glass, 0, 0.4, 0);
+      const edges = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(0.9 * L, 0.8 * L, 0.6 * L)), new T.LineBasicMaterial({ color: new T.Color(kitDark(C, 0.2)) })); edges.position.y = 0.4 * L; G.add(edges);
+      const R2 = krand(st.length * 31), bg = new T.SphereGeometry(0.05 * L, 20, 14), bm = gloss(C, 0.3), balls = [];
+      if (st === 'solid') for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 3; k++) balls.push({ e: mesh(bg, bm, -0.3 + i * 0.15, 0.08 + j * 0.15, -0.15 + k * 0.15), h: [-0.3 + i * 0.15, 0.08 + j * 0.15, -0.15 + k * 0.15], amp: 0.008, sp: 30 + R2() * 10, ph: R2() * 6 });
+      if (st === 'liquid') for (let i = 0; i < 34; i++) { const h = [-0.36 + R2() * 0.72, 0.06 + R2() * 0.42, -0.22 + R2() * 0.44]; balls.push({ e: mesh(bg, bm, ...h), h, amp: 0.05, sp: 1.5 + R2(), ph: R2() * 6 }); }
+      if (st === 'gas') for (let i = 0; i < 12; i++) { const h = [-0.3 + R2() * 0.6, 0.12 + R2() * 0.56, -0.2 + R2() * 0.4]; balls.push({ e: mesh(bg, bm, ...h), h, amp: 0.13, sp: 2.4 + R2() * 1.5, ph: R2() * 6, gas: true }); }
+      anim.push((tm) => balls.forEach((b) => { const a = b.amp, w = tm * b.sp + b.ph; b.e.position.set((b.h[0] + Math.sin(w) * a) * L, (b.h[1] + Math.sin(w * 1.3 + 1) * a * (b.gas ? 0.8 : 0.5)) * L, (b.h[2] + Math.cos(w * 0.9) * a) * L); }));
+    } else if (kind === 'ptable') { // the periodic table as tiles, by block or by kind, each block a different height
+      const view = s.view === 'groups' || /^(alkali|alkaline|transition|post|metalloid|nonmetal|halogen|noble|lanthanide|actinide)$/.test(pc) ? 'groups' : 'blocks', cw = 1 / 18, H = { s: 0.06, p: 0.045, d: 0.035, f: 0.025 };
+      const mats = {};
+      EL.forEach((sym, i) => { const z = i + 1, [r, c] = elPlace(z), key = view === 'groups' ? EL_CAT(z) : EL_BLOCK(z); if (pc !== 'all' && pc !== key) return; const h = view === 'groups' ? 0.04 : H[EL_BLOCK(z)]; const m = mats[key] || (mats[key] = gloss(PT_COL[key], 0.45)); const e = mesh(new T.BoxGeometry(cw * 0.9 * L, h * L, cw * 0.9 * L), m, -0.5 + (c - 0.5) * cw, h / 2, -0.33 + (r - 1 + (r >= 8 ? 0.6 : 0)) * cw); e.userData.symbol = sym; });
+    } else if (kind === 'circuit') { // a battery, wires, a switch and a glowing bulb in one loop; the current runs round it
+      const wire = gloss('#2f5fa8', 0.4), on = s.on !== false;
+      const loop = [[-0.42, 0.03, 0], [-0.42, 0.03, -0.3], [0.42, 0.03, -0.3], [0.42, 0.03, 0.2], [-0.42, 0.03, 0.2], [-0.42, 0.03, 0]];
+      if (want('wire')) for (let i = 0; i < loop.length - 1; i++) rod(loop[i], loop[i + 1], 0.01, wire);
+      if (want('battery')) { const B = new T.Group(); B.position.set(0, 0.06 * L, 0.2 * L); G.add(B); const body = mesh(new T.CylinderGeometry(0.06 * L, 0.06 * L, 0.3 * L, 32), gloss('#2c2c30', 0.35), 0, 0, 0, B); body.rotation.z = Math.PI / 2; const cap = mesh(new T.CylinderGeometry(0.061 * L, 0.061 * L, 0.06 * L, 32), gloss('#c9a24a', 0.3), 0.18, 0, 0, B); cap.rotation.z = Math.PI / 2; const nub = mesh(new T.CylinderGeometry(0.02 * L, 0.02 * L, 0.03 * L, 16), gloss('#c0c4c8', 0.3), 0.225, 0, 0, B); nub.rotation.z = Math.PI / 2; }
+      if (want('bulb')) { const Bb = new T.Group(); Bb.position.set(-0.1 * L, 0.03 * L, -0.3 * L); G.add(Bb); mesh(new T.CylinderGeometry(0.035 * L, 0.03 * L, 0.06 * L, 24), gloss('#a9a9ad', 0.3), 0, 0.03, 0, Bb); const gm = M('#fff4b8', 0.1, { clear: true, glow: on ? '#ffd24a' : '#000000', gi: 0.9 }).clone(); gm.transparent = true; gm.opacity = 0.85; const glassB = mesh(new T.SphereGeometry(0.08 * L, 32, 24), gm, 0, 0.13, 0, Bb); if (on) { const light = new T.PointLight(0xffd27a, 0.8, 2 * L); light.position.set(0, 0.13 * L, 0); Bb.add(light); anim.push((tm) => { gm.emissiveIntensity = 0.75 + Math.sin(tm * 3) * 0.15; }); } glassB.userData.glow = on; }
+      if (want('switch')) { const Sw = new T.Group(); Sw.position.set(0.42 * L, 0.03 * L, -0.05 * L); G.add(Sw); mesh(new T.BoxGeometry(0.1 * L, 0.03 * L, 0.12 * L), gloss('#dfe6d2', 0.5), 0, 0, 0, Sw); const lever = mesh(new T.BoxGeometry(0.02 * L, 0.07 * L, 0.02 * L), gloss('#7a8a66', 0.4), 0, 0.04, 0, Sw); lever.rotation.x = on ? -0.4 : 0.4; }
+      if (want('current') && on) { const path3 = new T.CatmullRomCurve3(loop.map(([a, b, c]) => new T.Vector3(a * L, (b + 0.02) * L, c * L)), true, 'catmullrom', 0.01); const dots = Array.from({ length: 14 }, () => mesh(new T.SphereGeometry(0.014 * L, 10, 8), M('#ff6a3a', 0.4, { glow: '#ff6a3a', gi: 0.8 }))); anim.push((tm) => dots.forEach((d, i) => { const p = path3.getPointAt(((tm * 0.12 + i / dots.length) % 1 + 1) % 1); d.position.copy(p); })); }
+    } else if (kind === 'emwave') { // the electric field (up and down) and the magnetic field (side to side), at right angles, moving forward
+      const n = 160, cyc = 2.5, amp = 0.18, mk3 = (vert) => Array.from({ length: n + 1 }, (_, j) => { const t = j / n, sv = Math.sin(t * cyc * Math.PI * 2) * amp; return vert ? [-0.5 + t, 0.3 + sv, 0] : [-0.5 + t, 0.3, sv]; });
+      if (want('direction')) { rod([-0.52, 0.3, 0], [0.52, 0.3, 0], 0.006, gloss('#333', 0.5)); const tip = mesh(new T.ConeGeometry(0.02 * L, 0.05 * L, 12), gloss('#333', 0.5), 0.54, 0.3, 0); tip.rotation.z = -Math.PI / 2; }
+      const field = (vert, c) => { const grp = new T.Group(); G.add(grp); const m = gloss(c, 0.35); tubeAlong(mk3(vert), 0.008, m, grp, 400); const pts = mk3(vert); for (let j = 0; j <= n; j += 8) { const [x, y, z] = pts[j]; if (Math.hypot(y - 0.3, z) > 0.01) rod([x, 0.3, 0], [x, y, z], 0.003, m, grp); } return grp; };
+      const E = want('e') ? field(true, '#e0433a') : null, B = want('b') ? field(false, '#3a6fd0') : null;
+      anim.push((tm) => { const off = (tm * 0.12) % (1 / cyc); [E, B].forEach((g2) => { if (g2) g2.position.x = off * L - 0 * L; }); });
+      if (want('wavelength')) { const a = -0.5 + 1.25 / cyc, b = -0.5 + 2.25 / cyc; rod([a, 0.56, 0], [b, 0.56, 0], 0.004, gloss('#333', 0.5)); rod([a, 0.53, 0], [a, 0.59, 0], 0.004, gloss('#333', 0.5)); rod([b, 0.53, 0], [b, 0.59, 0], 0.004, gloss('#333', 0.5)); }
     }
     if (anim.length && !s.still) G.userData.animate = (time) => anim.forEach((f) => f(time));
   }
