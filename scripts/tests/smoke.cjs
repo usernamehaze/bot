@@ -1432,6 +1432,8 @@ test('v372 the website leads with the drawing (a live drawing in the hero), then
   await page.waitForFunction(() => { const r = document.querySelector('#draw-demo').shadowRoot; const t = r && r.querySelector('.ld .ld-title'); return t && /water cycle/i.test(t.textContent); }, null, { timeout: 15000 });
   const drew = await f.locator('.ld .ld-title').textContent();
   expect(/water cycle/i.test(drew), 'a chip builds its subject (in 3D, or flat where the browser has no 3D): ' + drew);
+  // (v374) the wheel over the model scrolls the page (a pinch or Ctrl + wheel zooms the model)
+  { const bx = await page.locator('#draw-demo').boundingBox(); await page.mouse.move(bx.x + bx.width / 2, bx.y + Math.min(300, bx.height / 2)); const y0 = await page.evaluate(() => scrollY); await page.mouse.wheel(0, 300); await page.waitForTimeout(700); const y1 = await page.evaluate(() => scrollY); expect(y1 - y0 > 150, 'the wheel over the model scrolls the page: ' + [y0, y1]); }
   // the second feature: browser tabs over the lesson page, and highlighting works on each
   await page.locator('#tabs').scrollIntoViewIfNeeded();
   await page.click('.try-tabs [data-tab="wiki"]');
@@ -1527,7 +1529,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=373'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=374'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -1575,7 +1577,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=373'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=374'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
@@ -4765,7 +4767,7 @@ test('v279: the app draws like the extension: a photo sent with “draw this” 
   expect(!g.pic, 'a graph stays the math board’s: ' + JSON.stringify(g));
   // a model in the chat: real finishes and a floor that catches its shadow, names beside it
   const src = fs.readFileSync(fileAt('livedraw.js'), 'utf8');
-  expect(/draw3d\(stage, spec, \{ animate, setSay, hint, real: true, callout: true \}\)/.test(src), 'the app’s own 3D view is the realistic one');
+  expect(/draw3d\(stage, spec, \{ animate, setSay, hint, real: true, callout: true(, onPage: !!opts\.onPage)? \}\)/.test(src), 'the app’s own 3D view is the realistic one');
   expect(!errors.length, 'no script errors: ' + errors.join(' | '));
   await ctx.close();
 });

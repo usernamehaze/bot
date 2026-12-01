@@ -718,12 +718,12 @@ export async function render(host, rawSpec, opts = {}) {
     // (v334) then time to read it before the next part: about a fifth of a second a word, 1.2 to 4 seconds
     if (label !== undefined) await sleep(Math.min(4000, Math.max(1200, text.split(/\s+/).length * 200)) * (window.CASSIE_READ_SPEED ?? 1));
   };
-  const view = spec.mode === '3d' ? await draw3d(stage, spec, { animate, setSay, hint, real: true, callout: true }) : draw2d(stage, spec, { animate, setSay, hint });
+  const view = spec.mode === '3d' ? await draw3d(stage, spec, { animate, setSay, hint, real: true, callout: true, onPage: !!opts.onPage }) : draw2d(stage, spec, { animate, setSay, hint });
   // (v319) Machine view: the same 3D model drawn the Anatomy way (isoview.js), with no WebGL; on a phone with no 3D it is the view
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=373'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=374'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -3992,14 +3992,15 @@ export async function model3d(stage, rawSpec, opts = {}) {
   return view ? { spec, view } : null;
 }
 const glOk = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } };
-async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom = true, matte = false, callout = false, real = false }) {
+async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom = true, matte = false, callout = false, real = false, onPage = false }) {
+  if (onPage) zoom = false; // (v374: a model on a web page: the wheel scrolls the page, a pinch or Ctrl + wheel zooms the model)
   if (!glOk()) return null;
   let lib; try { lib = await loadThree(); } catch (e) { return null; }
   const { T, OrbitControls } = lib;
   const W = () => stage.clientWidth || 340, H = () => stage.clientHeight || 260;
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W(), H()); renderer.outputColorSpace = T.SRGBColorSpace;
-  const canvas = renderer.domElement; canvas.className = 'ld-canvas'; canvas.style.touchAction = 'none'; stage.prepend(canvas);
+  const canvas = renderer.domElement; canvas.className = 'ld-canvas'; canvas.style.touchAction = onPage ? 'pan-y' : 'none'; stage.prepend(canvas); // (on a page: a swipe up or down scrolls it, a sideways drag turns the model, two fingers zoom)
   const tags = el('div', 'ld-tags'); stage.appendChild(tags);
   const lines = document.createElementNS(NS, 'svg'); lines.setAttribute('class', 'ld-tag-lines'); lines.setAttribute('aria-hidden', 'true'); stage.insertBefore(lines, tags); // (each name's thin line to its part)
   const offscreen = !!stage.closest('.ld-shot'); // (the copy she takes a picture of: always drawn)
@@ -4060,7 +4061,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=373'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=374'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
