@@ -166,6 +166,12 @@
     .csk-head [data-act="save"], .csk-head [data-act="dock"], .csk-head [data-act="close"], .csk-head [data-extra] { display: none !important; }
     .csk-head .csk-more-btn { display: inline-flex !important; min-width: 44px !important; height: 44px !important; }
     .csk-tools [data-act="undo"], .csk-tools [data-act="redo"] { display: none !important; } /* (they float at the bottom right) */
+    /* (v369) the row of tools fades out at an edge where there are more, so it reads as a row to slide, not one cut off;
+       the top buttons share the whole width */
+    .csk-tools.csk-fr { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+    .csk-tools.csk-fl { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px); mask-image: linear-gradient(90deg, transparent, #000 56px); }
+    .csk-tools.csk-fl.csk-fr { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
+    .csk-head > .csk-btn:not([hidden]) { flex: 1 1 auto; justify-content: center; }
   }
   .csk-picmenu .csk-btn { min-height: 44px; height: 44px; padding: 0 var(--sp-3, 12px); border-color: transparent; }
   .csk-pop { position: absolute; z-index: 6; left: 12px; right: 12px; margin: 0 auto; max-width: 380px; max-height: 70%; overflow: auto; box-sizing: border-box;
@@ -626,7 +632,7 @@
           <input type="file" accept="image/*" class="csk-hidden csk-picfile">
           <input type="file" accept=".json,application/json" class="csk-hidden csk-boardfile">
         </div>
-        ${opts.onAsk ? `<form class="csk-ask"><input type="text" placeholder="${opts.askPlaceholder || 'Ask Cassie about this…'}" aria-label="Ask Cassie">${opts.hear ? `<button class="csk-btn csk-mic" type="button" aria-label="Say it instead of typing" title="Say it instead of typing">${MIC}</button>` : ''}<button class="csk-btn primary" type="submit">Ask</button></form>` : ''}
+        ${opts.onAsk ? `<form class="csk-ask"><input type="text" placeholder="${(opts.askShort && window.matchMedia && matchMedia('(max-width: 700px)').matches ? opts.askShort : opts.askPlaceholder) || 'Ask Cassie about this…'}" aria-label="Ask Cassie">${opts.hear ? `<button class="csk-btn csk-mic" type="button" aria-label="Say it instead of typing" title="Say it instead of typing">${MIC}</button>` : ''}<button class="csk-btn primary" type="submit">Ask</button></form>` : ''}
         <div class="csk-stage"><div class="csk-board">
           <canvas class="csk-bg"></canvas><canvas class="csk-ink"></canvas><canvas class="csk-obj"></canvas><canvas class="csk-live"></canvas><canvas class="csk-fx"></canvas>
           <div class="csk-picmenu" role="toolbar" aria-label="Picture" hidden>
@@ -1996,6 +2002,10 @@
     if (opts.note) showNote(opts.note);
     boxLoad('cassie.board.snap').then((v) => { snapOn = v === true; const b = $('[data-act="snap"]'); if (b) b.setAttribute('aria-pressed', String(snapOn)); });
     if (askForm) askForm.addEventListener('focusin', () => tuck(false));
+    { // (v369) the fades at the ends of the row of tools, where there are more to slide to
+      const row = $('.csk-tools'), edges = () => { if (!row) return; const more = row.scrollWidth - row.clientWidth > 2; row.classList.toggle('csk-fl', more && row.scrollLeft > 2); row.classList.toggle('csk-fr', more && row.scrollLeft < row.scrollWidth - row.clientWidth - 2); };
+      if (row) { row.addEventListener('scroll', edges, { passive: true }); window.addEventListener('resize', edges); requestAnimationFrame(edges); setTimeout(edges, 400); }
+    }
     requestAnimationFrame(fit);
     current = { wrap, close, snapshot, showNote, setTitle, draw, remote, setRoom, parts, presence, others, dropCards, toast,
       paper: () => sheet,

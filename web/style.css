@@ -4778,6 +4778,9 @@ html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { displa
 .ld-a-jit { animation: ldJit .16s linear infinite alternate; }
 .ld-a-roam { animation: ldRoam var(--t, 2.2s) ease-in-out infinite alternate; }
 .ld-a-dash { animation: ldDash 1.2s linear infinite; }
+.ld .ld-el { cursor: pointer; }
+.ld .ld-stage.ld-space-bg { background: radial-gradient(ellipse at 50% 45%, #1a2036 0%, #090b14 70%, #05060a 100%); }
+.ld .ld-el.on path { stroke: #111; stroke-width: 1.6px; filter: drop-shadow(0 0 2px rgba(255, 255, 255, .9)); }
 @keyframes ldJit { from { transform: translate(-1px, 0); } to { transform: translate(1px, .7px); } }
 @keyframes ldRoam { to { transform: translate(var(--mx, 8px), var(--my, 0)); } }
 @keyframes ldDash { to { stroke-dashoffset: calc(-1 * var(--dash, 20px)); } }

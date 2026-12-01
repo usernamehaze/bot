@@ -195,7 +195,7 @@ Supported specs:
 - Worked steps: {"type":"steps","title":"Solve x^2 - 5x + 6 = 0","steps":["Factor: (x-2)(x-3)=0","So x=2 or x=3"]}
 
 Keep numbers real and correct: the board draws exactly what you give it.
-When the user asks you to graph, plot, sketch, or draw a function, line, or shape, ALWAYS use the board. Never draw a graph with ASCII characters/symbols and never give plotting code (matplotlib, etc.) unless they explicitly ask for code.
+When the user asks you to graph, plot, sketch, or draw a function, line, or shape, ALWAYS use the board. Never draw a graph with ASCII characters/symbols and never give plotting code (matplotlib, etc.) unless they explicitly ask for code. Never draw a diagram (a linked list, stack, queue, tree, flowchart or table of boxes) with ASCII art or box characters either: the app draws data structures itself, so explain them in words.
 This includes problems in a picture or snip: read the function (or the answer you picked from the choices) out of the picture and graph THAT on the board, with its zeros as points and an xrange that shows them all. Write factored forms with explicit multiplication, e.g. x^2*(x+6)^3*(x-4).`;
 
 // What the app does around her answers, so she never claims she can't.
@@ -2999,7 +2999,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=368'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=369'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -3021,7 +3021,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=368'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=369'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3297,7 +3297,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=368').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=369').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7278,6 +7278,8 @@ async function handleSend(text, opts = {}) {
   if (!opts.noDraw && !doc && liveDrawFollowFits(text)) return liveDrawFollow(text); // (v306: a question about the drawing on screen is answered on it)
   // (v323) a chat draws again, in the chat itself: "draw", "sketch", "build", "make", "show" (and their kin: SHOW_WORDS)
   // asking for something to be shown pops up "How should I show it?"; a question to be explained is only explained
+  // (v369) a data structure to be shown ("create a diagram of a singly linked list with 0, 20, 30, 40"): drawn at once, as a textbook draws it
+  if (!opts.noDraw && !doc && LIVE_DS_RE.test(text) && LIVE_DS_SHOW_RE.test(text) && !(window.CassieCare && window.CassieCare.check(text))) { const m = await liveDrawLoad().catch(() => null); if (m && m.dsSpec && m.dsSpec(text)) return liveDrawReply(text, false); }
   if (!opts.noDraw && !doc && !isDrawChat() && liveShowWords(text) && !(window.CassieCare && window.CassieCare.check(text))) return liveShowAsk(text);
   if (!opts.noDraw && liveDrawRequest(text)) return liveShowAsk(text); // (v253: she asks how to show it, then draws it live)
   // (v322) in Draw It everything asked is drawn (how it works: drawn, moving; a thing: drawn with its parts named);
@@ -7487,6 +7489,8 @@ async function tryGenerateImage(prompt, model) {
    (Pollinations) does. Graphs and plots stay on Cassie's board, which draws
    them exactly. */
 const IMAGE_ASK_RE = /(?:^|[\s,.!?])(?:generate|create|make|draw|paint|render|design|produce|show\s+me|give\s+me|send\s+me|find|search\s+(?:for\s+)?|look\s+(?:for|up)|get|pull\s+up|i\s+(?:want|need)|gawa(?:n|in)?\s+mo\s+ako\s+ng)\s+(?:me\s+)?(?:an?\s+|some\s+|the\s+|ng\s+)?(?:(?:ai|realistic|cartoon|cute|simple|colorful|colourful|labeled|labelled|detailed|3d|nice|cool|new)\s+)*(?:image|images|picture|pictures|pic|pics|photo|photos|illustration|illustrations|drawing|painting|artwork|art|poster|logo|wallpaper|icon|sticker|infographic|larawan)\b\s*(?:of|showing|about|for|with|that\s+shows|depicting|na|ng)?\s*[:\-]?\s*(.*)$/i;
+const LIVE_DS_RE = /\b(linked[\s-]*lists?|stacks?|queues?|arrays?|binary[\s-]*(search[\s-]*)?trees?|bst)\b/i;
+const LIVE_DS_SHOW_RE = /\b(draw|diagram|represent|show|illustrate|visuali[sz]e|sketch|picture|create|make|build|construct|depict)\b/i;
 const DRAW_ASK_RE = /(?:^|[\s,.!?])(?:draw|paint|illustrate)\s+(?:me\s+|us\s+)?((?:an?|the|some|my)\s+.+)$/i;
 // also: "a picture of a cat", "image of the solar system please" (no verb at all)
 const NOUN_ASK_RE = /^\s*(?:an?\s+)?(?:(?:ai|realistic|cartoon|cute|simple|labeled|labelled|detailed|3d)\s+)*(?:image|picture|pic|photo|illustration|drawing)\s+(?:of|showing)\s+(.+)$/i;
@@ -7818,7 +7822,7 @@ ${LIVE_MOTION_2D}
 {"title","mode","layout","intro":one sentence,"summary":one sentence,"next":[2 short questions the student could ask next to go deeper, each about one of its parts],"photo":what a real photo of it shows,"parts":[{"id","label":1 to 3 words,"say":1 or 2 short sentences,"color":"#hex","box","anchor","shapes":[...]}]}
 2d shapes: {"t":"line","x1","y1","x2","y2"}, {"t":"arrow",...same} for movement, {"t":"path","d":"M L Q C Z, CAPITAL letters only"}, {"t":"poly","pts":[[x,y],...]}, {"t":"rect","x","y","w2","h"}, {"t":"circle","cx","cy","r"}, {"t":"ellipse","cx","cy","rx","ry"}, {"t":"text","x","y","text"} for values only ("H2O"); "fill":true, "dash":true. Never write a part's name as text: the app does.
 Nature comes ready drawn (the nature kit): for a tree, a flower, a leaf, a cloud, the sun, the moon, rain, snow, lightning, a rainbow, grass, a rock, a log or a mushroom, use ONE kit shape instead of drawing it stroke by stroke. It is drawn finished, in its real colours, soft and shaded: {"t":"tree","kind":"round|oak|pine|bush|palm|blossom|fruit|autumn","x","y","h"} (x,y: where it stands on the ground), {"t":"flower","kind":"sunflower|daisy|tulip|rose|lily|lavender|blossom|hydrangea","x","y","h"}, {"t":"leaf","kind":"oval|maple|oak|ginkgo|fern|heart","x","y","h","rot":degrees} (x,y: its stalk; it points up unless turned), {"t":"cloud","kind":"white|grey|rain|storm|snow","x","y","w"} (x,y: its middle), {"t":"sun","x","y","r"}, {"t":"moon","x","y","r"}, {"t":"rainbow","x","y","r"}, {"t":"snowflake","x","y","r"}, {"t":"bolt","x","y","h"} (lightning in the weather), {"t":"drops","x","y","w"} (falling rain), {"t":"grass","kind":"grass|flowers","x","y","w"}, {"t":"rock","kind":"stone|mossy","x","y","w"}, {"t":"log","kind":"log|stump","x","y","w"}, {"t":"mushroom","x","y","h"}; "fill":"#hex" gives one its own colour.
-Vehicles come ready drawn too (the vehicle kit): {"t":"vehicle","kind":"sedan|sports|hatchback|suv|pickup|van|taxi|police|classic|ambulance|bus|schoolbus|truck|dumptruck|firetruck|tractor|excavator|bulldozer|train|bicycle|motorcycle|scooter|airplane|helicopter|boat|ship|sailboat|rowboat|submarine|rocket|balloon|drone","x","y","w","view":"side|front|back|top","facing":"right|left"} (x: its middle; y: the ground under its wheels, or the water line for a boat; w: its length, or its width from the front or back; a rocket's or balloon's w is its height or width). Draw the vehicle with it, then its working parts as parts of their own over it in their real places (the engine under the hood, the battery under the floor, the chain to the back wheel), each with a short path or arrow showing what it does. Put "domain" in the JSON too: the school subject this drawing is about, in a word or two (biology, food, computing, physics, chemistry, astronomy, history, home appliances); a ready-made kit model is only used where its own subject fits, so a computer's mouse or the microwaves of the spectrum stay your own drawing. Home appliances come ready drawn too (the appliance kit), their working parts moving: {"t":"appliance","kind":"fridge|washer|microwave|blender|toaster|coffeemaker|vacuum|aircon|fan|ricecooker","x","y","h","view":"front|side|open","facing":"right|left"} (x: its middle; y: the floor under it; h: its height; "open" shows inside: a fridge's shelves, a washer's drum, a microwave's cavity, a toaster's hot wires from above). Draw the appliance with it, then its working parts as parts of their own over it in their real places, each with a short path or arrow showing what it does. Chemistry and physics come ready drawn too (the science kit): {"t":"sci","kind":"orbital|matter|ptable|circuit|spectrum|emwave","piece":"orbital: s, px, py, pz, dxy, dyz, dxz, dx2y2, dz2 or f; matter: solid, liquid or gas; ptable: s, p, d, f, or alkali, alkaline, transition, post, metalloid, nonmetal, halogen, noble, lanthanide, actinide (leave it out for the whole table); circuit: battery, wire, switch, bulb, current or diagram; spectrum: radio, micro, ir, visible, uv, xray, gamma, wavelength or frequency; emwave: e, b, direction or wavelength","view":"ptable only: groups or blocks","x","y","w"} (x: its middle; y: its bottom; w: its width). Use it for atomic orbitals, the states of matter, the periodic table, an electric circuit, the electromagnetic spectrum and an electromagnetic wave, one part per piece at the same x, y and w so each can be tapped. Biology comes ready drawn too (the biology kit): {"t":"bio","kind":"brain|nephron|dna|cell|lungs","piece":"one part alone (brain: frontal, parietal, temporal, occipital, cerebellum, stem; nephron: arterioles, glomerulus, capsule, pct, loop, dct, duct, vessels; lungs: trachea, bronchi, rightlung, leftlung, heart, diaphragm) or leave it out for the whole","stage":"for a cell: interphase, prophase, metaphase, anaphase, telophase, cytokinesis, prophase1, metaphase1, anaphase1, telophase1, prophase2, metaphase2, anaphase2, gametes","x","y","w"} (x: its middle; y: its bottom; w: its width). Use it for the brain and its lobes, a nephron, DNA, the lungs, and each stage of mitosis or meiosis (one cell per stage, in a row with arrows). Fruits, vegetables and dishes come ready drawn too (the food kit), real looking, whole or cut open: {"t":"food","kind":"the food in plain words: apple, mango, kiwi, watermelon, carrot, broccoli, corn, rice, pancakes, burger, fried egg, milk, any common fruit, vegetable or dish","x","y","w","view":"whole|cut|both"} (x: its middle; y: the table under it; w: its width; "cut" shows it cut through the middle, "both" the whole one beside a cut half). Draw the food with it, then what you explain about it as parts of their own over it in their real places (the seeds inside the cut half, the skin round the edge). Animals come ready drawn too (the animal kit), lifelike and moving on their own: {"t":"animal","kind":"the animal in plain words: lion, polar bear, eagle, shark, clownfish, T. rex, frog, butterfly, any common animal","x","y","w","facing":"right|left","pose":"fly","still":true} (x: its middle; y: the ground under its feet, or its middle for a fish, a bat or a flying bird; w: its length; pose "fly" for a bird in the air; still only when it must not move). Draw the animal with it, then what you explain about it as parts of their own over it, and each animal in its real home (water, sky, sand, grass). A kit shape is a whole drawing of that thing: a garden, a forest, the weather, photosynthesis or the water cycle is made of them, with arrows and the parts' own paths (roots, veins, a pistil) added around them.
+Vehicles come ready drawn too (the vehicle kit): {"t":"vehicle","kind":"sedan|sports|hatchback|suv|pickup|van|taxi|police|classic|ambulance|bus|schoolbus|truck|dumptruck|firetruck|tractor|excavator|bulldozer|train|bicycle|motorcycle|scooter|airplane|helicopter|boat|ship|sailboat|rowboat|submarine|rocket|balloon|drone","x","y","w","view":"side|front|back|top","facing":"right|left"} (x: its middle; y: the ground under its wheels, or the water line for a boat; w: its length, or its width from the front or back; a rocket's or balloon's w is its height or width). Draw the vehicle with it, then its working parts as parts of their own over it in their real places (the engine under the hood, the battery under the floor, the chain to the back wheel), each with a short path or arrow showing what it does. Put "domain" in the JSON too: the school subject this drawing is about, in a word or two (biology, food, computing, physics, chemistry, astronomy, history, home appliances); a ready-made kit model is only used where its own subject fits, so a computer's mouse or the microwaves of the spectrum stay your own drawing. Home appliances come ready drawn too (the appliance kit), their working parts moving: {"t":"appliance","kind":"fridge|washer|microwave|blender|toaster|coffeemaker|vacuum|aircon|fan|ricecooker","x","y","h","view":"front|side|open","facing":"right|left"} (x: its middle; y: the floor under it; h: its height; "open" shows inside: a fridge's shelves, a washer's drum, a microwave's cavity, a toaster's hot wires from above). Draw the appliance with it, then its working parts as parts of their own over it in their real places, each with a short path or arrow showing what it does. Data structures come ready drawn too (the data structures kit): {"t":"ds","kind":"list|stack|queue|array|bst","vals":["the values, in order"],"dbl":true for a doubly linked list,"circ":true for a circular one,"piece":"list: head, tail, loop or node0, node1...; stack: item0... (item0 at the bottom), top or ops; queue: item0... (item0 at the front), front, rear or ops; array: item0... or index; bst: node0... (in the order put in) or root"}: one part for each piece, the whole drawing laid out for you, so give no x, y or size. Chemistry and physics come ready drawn too (the science kit): {"t":"sci","kind":"orbital|matter|ptable|circuit|spectrum|emwave","piece":"orbital: s, px, py, pz, dxy, dyz, dxz, dx2y2, dz2 or f; matter: solid, liquid or gas; ptable: s, p, d, f, or alkali, alkaline, transition, post, metalloid, nonmetal, halogen, noble, lanthanide, actinide (leave it out for the whole table); circuit: battery, wire, switch, bulb, current or diagram; spectrum: radio, micro, ir, visible, uv, xray, gamma, wavelength or frequency; emwave: e, b, direction or wavelength","view":"ptable only: groups or blocks","x","y","w"} (x: its middle; y: its bottom; w: its width). Use it for atomic orbitals, the states of matter, the periodic table, an electric circuit, the electromagnetic spectrum and an electromagnetic wave, one part per piece at the same x, y and w so each can be tapped. Biology comes ready drawn too (the biology kit): {"t":"bio","kind":"brain|nephron|dna|cell|lungs","piece":"one part alone (brain: frontal, parietal, temporal, occipital, cerebellum, stem; nephron: arterioles, glomerulus, capsule, pct, loop, dct, duct, vessels; lungs: trachea, bronchi, rightlung, leftlung, heart, diaphragm) or leave it out for the whole","stage":"for a cell: interphase, prophase, metaphase, anaphase, telophase, cytokinesis, prophase1, metaphase1, anaphase1, telophase1, prophase2, metaphase2, anaphase2, gametes","x","y","w"} (x: its middle; y: its bottom; w: its width). Use it for the brain and its lobes, a nephron, DNA, the lungs, and each stage of mitosis or meiosis (one cell per stage, in a row with arrows). Fruits, vegetables and dishes come ready drawn too (the food kit), real looking, whole or cut open: {"t":"food","kind":"the food in plain words: apple, mango, kiwi, watermelon, carrot, broccoli, corn, rice, pancakes, burger, fried egg, milk, any common fruit, vegetable or dish","x","y","w","view":"whole|cut|both"} (x: its middle; y: the table under it; w: its width; "cut" shows it cut through the middle, "both" the whole one beside a cut half). Draw the food with it, then what you explain about it as parts of their own over it in their real places (the seeds inside the cut half, the skin round the edge). Animals come ready drawn too (the animal kit), lifelike and moving on their own: {"t":"animal","kind":"the animal in plain words: lion, polar bear, eagle, shark, clownfish, T. rex, frog, butterfly, any common animal","x","y","w","facing":"right|left","pose":"fly","still":true} (x: its middle; y: the ground under its feet, or its middle for a fish, a bat or a flying bird; w: its length; pose "fly" for a bird in the air; still only when it must not move). Draw the animal with it, then what you explain about it as parts of their own over it, and each animal in its real home (water, sky, sand, grass). A kit shape is a whole drawing of that thing: a garden, a forest, the weather, photosynthesis or the water cycle is made of them, with arrows and the parts' own paths (roots, veins, a pistil) added around them.
 Be creative, the way a children's book illustrator is, while every fact stays right: set the subject in its real place (a tree on a hill under the sky, a fish in water with weeds, a volcano by the sea), give the picture depth (the ground across the bottom, bigger things in front, smaller and lighter far away), vary the kit's kinds and sizes (three trees of different kinds, never three the same), and add one or two small living details that belong there and teach something (a bee at a flower, a bird on a branch, a cloud with rain over the land). Colours are rich and real; nothing is a grey placeholder.
 Three good drawings (this level of care, not these subjects):
 ${JSON.stringify(LD_EXAMPLE_PHOTO)}
@@ -7932,11 +7936,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=368').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=368'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=369').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=369'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=368').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=369').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -7992,10 +7996,11 @@ async function liveDrawLoose(subject, want3d) { // (v333) the book's or a kit's 
   spec.q = String(subject).slice(0, 300); spec.book = raw.book;
   return { text: JSON.stringify(raw), spec, book: true };
 }
-async function liveDrawBook(subject, want3d) {
+async function liveDrawBook(subject, want3d, full = '') {
   if (window.CASSIE_NO_BOOK) return null; // (tests of the AI's own drawing turn the book off)
   const bk = await liveBookLoad(), m = await liveDrawLoad();
-  const raw = bk && (bk.isOnly && bk.isOnly(subject) ? bk.fromBookOrKit(subject, want3d, m) : bk.fromBook(subject, want3d) || (bk.fromVerified && bk.fromVerified(subject, want3d, teamDrawings())) || (bk.fromKit && bk.fromKit(subject, want3d, m))); // (v316: and the drawings the team approved; v330: and one animal, appliance, food or vehicle, from the kits; v336: "only ...": the kit's whole object first)
+  const ds = m.dsSpec ? m.dsSpec(full || subject) || m.dsSpec(subject) : null; // (v369) a linked list, stack, queue, array or tree, with its values: drawn at once, as a textbook draws it
+  const raw = ds || bk && (bk.isOnly && bk.isOnly(subject) ? bk.fromBookOrKit(subject, want3d, m) : bk.fromBook(subject, want3d) || (bk.fromVerified && bk.fromVerified(subject, want3d, teamDrawings())) || (bk.fromKit && bk.fromKit(subject, want3d, m))); // (v316: and the drawings the team approved; v330: and one animal, appliance, food or vehicle, from the kits; v336: "only ...": the kit's whole object first)
   const spec = raw && m.clean(raw);
   if (!spec) return null;
   spec.q = String(subject).slice(0, 300); spec.book = raw.book;
@@ -8010,10 +8015,10 @@ let liveDrawFresh = false;
 // free 3D views of it last (the same 2 a week as in Learn); after that, the drawing book's model as before.
 async function solarFromLabs(container) {
   try {
-    const kit = await import('./labs/kit.js?v=368');
+    const kit = await import('./labs/kit.js?v=369');
     kit.setPremium(PREMIUM); // (the real limits: Learn may not have been opened yet)
     if (!(kit.premium.has() || kit.premium.left('3d:space3d') > 0)) return false;
-    const { space3dLab } = await import('./labs/space3d.js?v=368');
+    const { space3dLab } = await import('./labs/space3d.js?v=369');
     labsCss();
     const box = document.createElement('div'); box.className = 'ld ld-space';
     box.innerHTML = '<p class="ld-kind">CASSIE BUILT IT IN 3D</p><h3 class="ld-space-title">The solar system</h3><div class="lab-stage ld-space-stage"></div><p class="ld-space-hint">Drag to turn it. Pinch to zoom. Tap a planet to fly to it. Zoom out past Neptune for the Milky Way.</p><details class="ld-space-more"><summary>Time, scale and distances</summary><div class="lab-controls ld-space-panel"></div></details>';
@@ -8158,8 +8163,8 @@ async function liveDrawReply(text, want3d = LIVE_3D_RE.test(text), image = null,
   if (image && image.dataUrl && asked) addImageToBubble(asked, image.dataUrl);
   promptInput.value = ''; autoGrow(); clearFollowups();
   // (v310) her drawing book needs no AI: it draws with no key and with no internet
-  let fromBook = image ? null : await liveDrawBook(subject, want3d).catch(() => null);
-  if (fromBook && (opts.other || want3d) && (fromBook.spec.mode === '3d') !== want3d) fromBook = null; // (the book has it one way only: the AI draws the other; v315: asked in 3D, it is built in 3D)
+  let fromBook = image ? null : await liveDrawBook(subject, want3d, opts.subject ? '' : label).catch(() => null);
+  if (fromBook && (opts.other || want3d) && (fromBook.spec.mode === '3d') !== want3d && fromBook.spec.book !== 'kit:ds') fromBook = null; // (the book has it one way only: the AI draws the other; v315: asked in 3D, it is built in 3D)
   if (!fromBook && !canChat()) { const b = renderMessage('assistant', 'I need a key to draw. Add one in Settings.'); b.classList.add('need-key-msg'); openSettings(); return; }
   mascotReact('image'); setCursorMode('thinking'); botMood('drawing');
   const typing = renderTyping(); setTypingStatus(typing, 'Cassie is sketching…');
@@ -9014,6 +9019,7 @@ function openSketch(opts = {}) {
       return '';
     },
     askPlaceholder: 'Ask Cassie, or tell her what to draw (e.g. “graph y = x² − 4”)',
+    askShort: 'Ask, or tell Cassie what to draw', // (v369: a phone: the whole hint fits)
     onAsk: (png, q, parts) => askBoard(png, q, parts),
     hear: boardHear(),
     ...boardDecks(),
@@ -9113,6 +9119,7 @@ async function startRoom(code, title) {
     checkLabel: 'Send to Cassie',
     onCheck: (png) => { attachDataUrl(png, 'Check our work on this study-room board. What did we get right, and what should we fix?'); return ''; },
     askPlaceholder: 'Ask Cassie about the board (only you see her answer)',
+    askShort: 'Ask Cassie about the board',
     onAsk: (png, q, parts) => askBoard(png, q, parts),
     hear: boardHear(),
     ...boardDecks(),
@@ -9740,7 +9747,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=368');
+      exploreMod = await import('./explore/cell3d.js?v=369');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9800,7 +9807,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=368');
+      labsMod = await import('./labs/labs.js?v=369');
       islandRest();
     }
     labsMod.open({
@@ -11785,10 +11792,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=368').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=369').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=368', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=369', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

@@ -1414,6 +1414,49 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v369 (390x844): a data structure is drawn at once as a textbook draws it (a linked list with its values, data and next, head and NULL); a periodic table element can be tapped to read about it, in the chat and in Learn (Chemistry); the board on a phone fills its width and its tools fade at the edge', async (b) => {
+  const calls = [];
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' }, fakeGroq: (body) => { calls.push(1); return { text: 'ok' }; } });
+  // 1. the kit reads the values from the question
+  const k = await page.evaluate(async () => {
+    const m = await liveDrawLoad();
+    const a = m.dsSpec('create a diagram of a singly linked list with four nodes containing the values 0 - 20 - 30 - 40. Label each node including data and next pointer');
+    const d = m.dsSpec('represent a doubly linked list with the values A <-> B <-> C. Show both the next and previous pointers');
+    const t = m.dsSpec('draw a binary search tree with 50 30 70 20 40');
+    return { a: a && a.parts[1].shapes[0].vals, d: d && d.parts[0].shapes[0].vals, dbl: d && d.parts[0].shapes[0].dbl, tail: d && d.parts.some((p) => p.id === 'tail'), t: t && t.parts.length, plates: m.dsSpec('draw a stack of plates'), code: m.dsSpec('write code for a linked list in python'), issues: [a, d, t].map((s) => m.check(m.clean(s), '').length) };
+  });
+  expect(JSON.stringify(k.a) === '["0","20","30","40"]' && JSON.stringify(k.d) === '["A","B","C"]' && k.dbl && k.tail && k.t === 6 && !k.plates && !k.code && k.issues.every((n) => n === 0), 'the kit reads the values and passes the checks: ' + JSON.stringify(k));
+  // 2. in the chat: drawn at once, with no AI and no "How should I show it?"
+  calls.length = 0;
+  await page.fill('#prompt-input', 'create a diagram of a singly linked list with four nodes containing the values 0 - 20 - 30 - 40. Label each node including data and next pointer'); await page.click('#send-btn');
+  await page.waitForSelector('#chat-log .ld .ld-ds', { timeout: 10000 });
+  const ll = await page.evaluate(() => { const l = [...document.querySelectorAll('#chat-log .ld')].pop(); return { title: l.querySelector('.ld-title').textContent, text: [...l.querySelectorAll('.ld-ds text')].map((t) => t.textContent), pop: !!document.querySelector('.ld-pop'), pre: document.querySelectorAll('#chat-log pre').length }; });
+  expect(/Singly linked list/.test(ll.title) && ['0', '20', '30', '40', 'NULL', 'head', 'Node 4'].every((w) => ll.text.includes(w)) && ll.text.filter((w) => w === 'next').length === 4 && !ll.pop && !ll.pre && calls.length === 0, 'the linked list is drawn at once, with no AI: ' + JSON.stringify({ ...ll, calls: calls.length }));
+  // 3. the periodic table: an element, tapped, says what it is
+  await page.evaluate(async () => { const bk = await liveBookLoad(); renderMessage('assistant', '```cassie-draw\n' + JSON.stringify(bk.fromBook('the periodic table')) + '\n```'); });
+  await page.waitForSelector('#chat-log .ld .ld-el[data-el="26"]', { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#chat-log .ld')].pop().querySelector('.ld-live.off'), null, { timeout: 30000 });
+  await page.evaluate(() => [...document.querySelectorAll('#chat-log .ld')].pop().querySelector('.ld-el[data-el="26"] path').dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  const fe = await page.evaluate(() => { const l = [...document.querySelectorAll('#chat-log .ld')].pop(); return { hint: l.querySelector('.ld-hint').textContent, say: l.querySelector('.ld-say').textContent, on: !!l.querySelector('.ld-el.on'), all: !l.querySelector('.ld-showall').hidden }; });
+  expect(fe.hint === 'Showing: Iron (Fe)' && /atomic number 26/.test(fe.say) && /55\.845/.test(fe.say) && /steel/.test(fe.say) && fe.on && fe.all, 'a tapped element tells about itself: ' + JSON.stringify(fe));
+  // 4. Learn: the periodic table under Chemistry
+  await page.evaluate(() => openLabs('ptable')); await page.waitForSelector('.lab-view[data-lab="ptable"] .pt-el', { timeout: 15000 });
+  const n = await page.evaluate(() => document.querySelectorAll('.pt-el').length);
+  await page.click('.pt-el[aria-label="Mercury, 80"]');
+  const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
+  await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
+  const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=369'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
+  await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
+  // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
+  await page.evaluate(() => openSketch()); await page.waitForSelector('.csk-panel'); await page.waitForTimeout(700);
+  const bd = await page.evaluate(() => { const h = document.querySelector('.csk-head'), bs = [...h.children].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none'), last = bs[bs.length - 1].getBoundingClientRect(); return { right: Math.round(innerWidth - last.right), fade: document.querySelector('.csk-tools').classList.contains('csk-fr'), ph: document.querySelector('.csk-ask input').placeholder }; });
+  expect(bd.right <= 16 && bd.fade && bd.ph === 'Ask, or tell Cassie what to draw', 'the board fills its width, the tools fade at the edge, the hint fits: ' + JSON.stringify(bd));
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 test('v368 the science kit: atomic orbitals, the states of matter, the periodic table (by kind and by block), an electric circuit, the electromagnetic spectrum and an electromagnetic wave are in the book in 2D and 3D, whole and clean, with no AI; the AI gets the kit and the facts; a computer\'s circuit board or a food group is not one of them', async (b) => {
   const { ctx, page, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' } });
   const r = await page.evaluate(async () => {
@@ -1451,7 +1494,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=368'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=369'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));

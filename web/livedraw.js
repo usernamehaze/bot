@@ -26,7 +26,7 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- the spec: what the AI wrote, made safe ----------
-const KINDS2 = ['line', 'arrow', 'rect', 'circle', 'ellipse', 'poly', 'path', 'text', 'vehicle', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v324: and the nature kit; v327: animals)
+const KINDS2 = ['line', 'arrow', 'rect', 'circle', 'ellipse', 'poly', 'path', 'text', 'vehicle', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'animal', 'appliance', 'food', 'bio', 'sci', 'ds']; // (v324: and the nature kit; v327: animals)
 const KINDS3 = ['cylinder', 'tube', 'disc', 'cone', 'torus', 'ring', 'blades', 'sphere', 'box', 'capsule', 'pipe', 'arrow', 'lathe', 'plate', 'tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'rock', 'grass', 'log', 'mushroom', 'ground', 'drops', 'snowflake', 'bolt', 'vehicle', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v325: and the nature kit in 3D; v326: vehicles; v327: animals)
 const has = (x, k) => x[k] != null && x[k] !== '';
 // (v320) what a 3D part is really made of, with photographically grounded values from the Blender skills pack
@@ -210,7 +210,7 @@ export function clean(raw) {
     return pts.length >= 2 ? { ...base, pts } : via.length >= 2 ? { ...base, via } : null;
   }).filter(Boolean);
   const glb = mode === '3d' && typeof s.glb === 'string' && /^models\/[\w-]{1,40}\.glb$/.test(s.glb) ? s.glb : null; // (v320: a Blender model from the drawing book, only from Cassie's own folder)
-  return { ...(glb ? { glb } : {}), ...(mode === '3d' && s.atlas === true ? { atlas: true, ...(/^[a-z]{3,20}$/.test(s.explore || '') ? { explore: s.explore } : {}) } : {}), ...(next.length ? { next } : {}), ...(flows.length ? { flows } : {}), title: words(s.title, 90) || 'How it works', ...(typeof s.domain === 'string' && s.domain.trim() ? { domain: words(s.domain, 40) } : {}), mode, intro: words(s.intro, 300), summary: words(s.summary, 300), photo: words(s.photo, 300), simple: !!s.simple, axis: ['x', 'y', 'z'].includes(s.axis) ? s.axis : 'x', parts, ref, ...(fresh ? { fresh } : {}), ...(focus ? { focus } : {}) };
+  return { ...(glb ? { glb } : {}), ...(mode === '3d' && s.atlas === true ? { atlas: true, ...(/^[a-z]{3,20}$/.test(s.explore || '') ? { explore: s.explore } : {}) } : {}), ...(next.length ? { next } : {}), ...(flows.length ? { flows } : {}), ...(s.nolabels === true ? { nolabels: true } : {}), title: words(s.title, 90) || 'How it works', ...(typeof s.domain === 'string' && s.domain.trim() ? { domain: words(s.domain, 40) } : {}), mode, intro: words(s.intro, 300), summary: words(s.summary, 300), photo: words(s.photo, 300), simple: !!s.simple, axis: ['x', 'y', 'z'].includes(s.axis) ? s.axis : 'x', parts, ref, ...(fresh ? { fresh } : {}), ...(focus ? { focus } : {}) };
 }
 
 // ---------- is it a good drawing? (2d) the points every shape reaches, and what is wrong ----------
@@ -723,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=368'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=369'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -754,6 +754,7 @@ export async function render(host, rawSpec, opts = {}) {
     if (view.explode) { const pb = btn('Pull apart', () => { const on = view.explode(); setLabel(pb, on ? 'Put it back' : 'Pull apart'); pb.setAttribute('aria-pressed', String(on)); }, '', 'apart'); pb.setAttribute('aria-pressed', 'false'); }
     // (v335) the names can be hidden, to see the drawing itself, and shown again
     const lb = btn('Hide labels', () => { const off = host.classList.toggle('ld-nolabels'); setLabel(lb, off ? 'Show labels' : 'Hide labels'); lb.setAttribute('aria-pressed', String(off)); }, 'ld-labels-btn', 'open'); lb.setAttribute('aria-pressed', 'false');
+    if (spec.nolabels) { host.classList.add('ld-nolabels'); setLabel(lb, 'Show labels'); lb.setAttribute('aria-pressed', 'true'); } // (v369: a diagram with its own words, like a linked list)
     btn('Draw again', async () => { stepsList.replaceChildren(); await view.play(true); done(); if (view.move) view.move(); }, '', 'redo');
     // (v348) a body system: the whole body, every system, in Explore (the Labs' 3D body)
     if (spec.explore && opts.onExplore) btn('See the whole body', () => opts.onExplore(spec.explore), 'ld-explore', 'cube');
@@ -781,6 +782,14 @@ export async function render(host, rawSpec, opts = {}) {
       if (!p) { setSay(spec.summary || spec.intro || ''); hint.textContent = view.hintText; askBtn.hidden = true; return; }
       setSay(p.say || p.label); hint.textContent = `Showing: ${p.label}`;
       askBtn.hidden = !opts.onAsk; setLabel(askBtn, `Ask about the ${p.label}`); askBtn.onclick = () => opts.onAsk(p, spec);
+    };
+    if (spec.parts.some((p) => p.shapes.some((sh) => sh.t === 'sci' && String(sh.kind) === 'ptable'))) { view.hintText = spec.mode === '3d' ? 'Drag to turn it. Tap an element to read about it' : 'Tap an element to read about it'; hint.textContent = view.hintText; }
+    if (spec.parts.some((p) => p.shapes.some((sh) => sh.t === 'sci' && String(sh.kind) === 'ptable'))) { view.hintText = spec.mode === '3d' ? 'Drag to turn it. Tap an element to read about it' : 'Tap an element to read about it'; hint.textContent = view.hintText; }
+    view.onItem = (it) => { // (v369) one element of a periodic table
+      allBtn.hidden = !it;
+      if (!it) { setSay(spec.summary || spec.intro || ''); hint.textContent = view.hintText; askBtn.hidden = true; return; }
+      setSay(it.say); hint.textContent = `Showing: ${it.title}`;
+      askBtn.hidden = !opts.onAsk; setLabel(askBtn, `Ask about ${it.name}`); askBtn.onclick = () => opts.onAsk({ label: it.name }, spec);
     };
     const askBtn = btn('', () => {}, 'ld-askpart', 'ask'); askBtn.hidden = true;
     const allBtn = btn('Show all', () => { if (view.unpick) view.unpick(); allBtn.hidden = true; }, 'ld-showall', 'open'); allBtn.hidden = true;
@@ -931,8 +940,10 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
     if (!moving && flowG.style.display !== 'none') lay();
     view.onPick && view.onPick(picked >= 0 ? spec.parts[picked] : null);
   };
-  groups.forEach((g, i) => { g.addEventListener('click', (e) => { e.stopPropagation(); pick(i); }); });
-  svg.addEventListener('click', () => { if (picked >= 0) pick(picked); });
+  let elOn = null; // (v369) one element of a periodic table, picked out by a tap
+  const elPick = (node) => { if (elOn) elOn.classList.remove('on'); elOn = node && node !== elOn ? node : null; if (elOn) elOn.classList.add('on'); view.onItem && view.onItem(elOn ? elInfo(+elOn.dataset.el) : null); };
+  groups.forEach((g, i) => { g.addEventListener('click', (e) => { e.stopPropagation(); const it = e.target.closest && e.target.closest('[data-el]'); if (it && view.onItem) { elPick(it); return; } pick(i); }); });
+  svg.addEventListener('click', () => { if (elOn) elPick(null); else if (picked >= 0) pick(picked); });
   let labelEls = [];
   const clearLabels = () => { labels.replaceChildren(); taken.length = 0; labelEls = []; obstacles = null; legend.textContent = ''; legend.hidden = true; markers = 0; };
   const placeAll = () => { clearLabels(); labelEls = groups.map((_, i) => placeLabel(i)); labelEls.forEach((l) => { if (l) l.t.textContent = l.txt; }); return labelEls.some(Boolean) || !spec.parts.some((p) => p.label); };
@@ -999,7 +1010,7 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
     stepNext() { const i = (picked + 1) % groups.length; picked = -1; pick(i); if (!moving) lay(); return i; },
     // (v306) the part a follow-up is about: the others dim, without changing what she says (a tap shows them all again)
     focus(i) { if (!groups[i]) return; picked = i; groups.forEach((g, k) => g.classList.toggle('dim', k !== i)); },
-    unpick() { if (picked >= 0) pick(picked); },
+    unpick() { if (elOn) elPick(null); if (picked >= 0) pick(picked); },
     get strokes() { return groups.flatMap((g) => [...g.children]); },
     // one part at a time, for a player with its own pace (the extension's card)
     has: (i) => !!groups[i],
@@ -1089,7 +1100,7 @@ function draw2d(stage, spec, { animate, setSay, hint }) {
 // One shape each ({"t":"tree","kind":"oak","x":200,"y":230,"h":160}), drawn the way the owner's guide pictures are: soft,
 // rounded, glossy like clay, every form outlined a shade darker, shaded underneath and lit from the top left. x and y are
 // where it stands on the ground (a cloud, the sun, the moon, a snowflake: its middle); h (or w, r) its size.
-const KIT = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'vehicle', 'animal', 'appliance', 'food', 'bio', 'sci']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
+const KIT = ['tree', 'flower', 'leaf', 'cloud', 'sun', 'moon', 'rainbow', 'snowflake', 'bolt', 'drops', 'grass', 'rock', 'log', 'mushroom', 'vehicle', 'animal', 'appliance', 'food', 'bio', 'sci', 'ds']; // (v326: and vehicles; v327: animals; v328: appliances; v329: food)
 const KIT_KINDS = {
   tree: ['round', 'oak', 'pine', 'bush', 'palm', 'blossom', 'fruit', 'autumn'],
   flower: ['sunflower', 'daisy', 'tulip', 'rose', 'lily', 'lavender', 'blossom', 'hydrangea'],
@@ -1101,6 +1112,7 @@ const KIT_KINDS = {
   get food() { return FOOD_KINDS; },
   get bio() { return BIO_KINDS; },
   get sci() { return SCI_KINDS; },
+  get ds() { return DS_KINDS; },
   get animal() { return ANIMAL_KINDS; },
 };
 // the box a kit shape fills (for the checks and the labels): [[x0, y0], [x1, y1]]
@@ -1118,6 +1130,7 @@ function kitBox(sh) {
   if (t === 'food') return foodBox(sh); // (v329)
   if (t === 'bio') return bioBox(sh); // (v365)
   if (t === 'sci') return sciBox(sh); // (v368)
+  if (t === 'ds') return dsBox(sh); // (v369)
   if (t === 'tree') return [[x - h * (sh.kind === 'pine' ? 0.32 : 0.46), y - h], [x + h * (sh.kind === 'pine' ? 0.32 : 0.46), y]];
   if (t === 'flower' || t === 'mushroom') return [[x - h * 0.36, y - h], [x + h * 0.36, y]];
   if (t === 'leaf') return [[x - h * 0.42, y - h], [x + h * 0.42, y]];
@@ -2234,6 +2247,7 @@ function shape2d(s, p) {
   if (t === 'animal') return animalShape(s, mk); // (v327) an animal, whole and moving
   if (t === 'appliance') return applianceShape(s, mk); // (v328) a home appliance, its working parts moving
   if (t === 'food') return foodShape(s, mk); // (v329) a fruit, a vegetable or a dish, whole or cut open
+  if (t === 'ds') return dsShape(s, mk); // (v369) a linked list, a stack, a queue, an array, a binary search tree
   if (t === 'sci') return sciShape(s, mk); // (v368) atomic orbitals, the states of matter, the periodic table, a circuit, the electromagnetic spectrum and wave
   if (t === 'bio') return bioShape(s, mk); // (v365) a brain, a nephron, DNA, a dividing cell, the lungs
   if (KIT.includes(t)) return kitShape(s, mk); // (v324) a tree, a flower, a cloud...: drawn whole, in the guide's style
@@ -3604,6 +3618,22 @@ function elPlace(z) {
   if (row >= 6) { if (i >= 2) i -= 14; } // (the f rows are below)
   return [row, i + 1];
 }
+// (v369) every element's name, mass and what it is known for: tap one in the periodic table to read about it
+const EL_NAME = 'Hydrogen Helium Lithium Beryllium Boron Carbon Nitrogen Oxygen Fluorine Neon Sodium Magnesium Aluminum Silicon Phosphorus Sulfur Chlorine Argon Potassium Calcium Scandium Titanium Vanadium Chromium Manganese Iron Cobalt Nickel Copper Zinc Gallium Germanium Arsenic Selenium Bromine Krypton Rubidium Strontium Yttrium Zirconium Niobium Molybdenum Technetium Ruthenium Rhodium Palladium Silver Cadmium Indium Tin Antimony Tellurium Iodine Xenon Cesium Barium Lanthanum Cerium Praseodymium Neodymium Promethium Samarium Europium Gadolinium Terbium Dysprosium Holmium Erbium Thulium Ytterbium Lutetium Hafnium Tantalum Tungsten Rhenium Osmium Iridium Platinum Gold Mercury Thallium Lead Bismuth Polonium Astatine Radon Francium Radium Actinium Thorium Protactinium Uranium Neptunium Plutonium Americium Curium Berkelium Californium Einsteinium Fermium Mendelevium Nobelium Lawrencium Rutherfordium Dubnium Seaborgium Bohrium Hassium Meitnerium Darmstadtium Roentgenium Copernicium Nihonium Flerovium Moscovium Livermorium Tennessine Oganesson'.split(' ');
+const EL_MASS = '1.008 4.0026 6.94 9.0122 10.81 12.011 14.007 15.999 18.998 20.180 22.990 24.305 26.982 28.085 30.974 32.06 35.45 39.948 39.098 40.078 44.956 47.867 50.942 51.996 54.938 55.845 58.933 58.693 63.546 65.38 69.723 72.630 74.922 78.971 79.904 83.798 85.468 87.62 88.906 91.224 92.906 95.95 [98] 101.07 102.91 106.42 107.87 112.41 114.82 118.71 121.76 127.60 126.90 131.29 132.91 137.33 138.91 140.12 140.91 144.24 [145] 150.36 151.96 157.25 158.93 162.50 164.93 167.26 168.93 173.05 174.97 178.49 180.95 183.84 186.21 190.23 192.22 195.08 196.97 200.59 204.38 207.2 208.98 [209] [210] [222] [223] [226] [227] 232.04 231.04 238.03 [237] [244] [243] [247] [247] [251] [252] [257] [258] [259] [266] [267] [268] [269] [270] [269] [278] [281] [282] [285] [286] [289] [290] [293] [294] [294]'.split(' ');
+const EL_FACT = { 'H': 'The lightest element and the most common one in the universe: stars are mostly hydrogen.', 'He': 'Lighter than air and it never burns, so it fills party balloons; it also cools the magnets in MRI scanners.', 'Li': 'The lightest metal. It stores the energy in phone, laptop and electric car batteries.', 'Be': 'Light and stiff: the mirrors of the James Webb Space Telescope are made of it.', 'B': 'In borax and in heat-proof glass for ovens and labs.', 'C': 'In every living thing. Diamond and graphite (pencil lead) are both pure carbon.', 'N': 'About 78% of the air. Plants need it to grow, so it is in fertilizers.', 'O': 'About 21% of the air. We breathe it, and it is in water (H2O).', 'F': 'The most reactive element. Fluoride in toothpaste helps protect teeth.', 'Ne': 'Glows red-orange in neon signs.', 'Na': 'A soft metal that fizzes in water. With chlorine it makes table salt (NaCl).', 'Mg': 'Burns with a bright white light, and sits in the middle of chlorophyll, the green in leaves.', 'Al': 'Light and it does not rust: drink cans, foil and airplanes.', 'Si': 'Sand and glass are mostly silicon and oxygen. Computer chips are made from it.', 'P': 'In DNA, bones and teeth, and on the heads of matches.', 'S': 'A yellow solid. It is in matches, car tyres and fertilizers; rotten eggs smell of its compounds.', 'Cl': 'A green, poisonous gas used to keep swimming pools and tap water clean. Half of table salt.', 'Ar': 'Almost 1% of the air. It fills some light bulbs and protects metals while they are welded.', 'K': 'Bananas are rich in it. Your nerves and muscles need it to work.', 'Ca': 'Makes bones, teeth, shells and chalk strong.', 'Ti': 'Strong and light: used in hip replacements, bikes and aircraft.', 'Cr': 'Gives the shine to chrome plating and makes stainless steel stainless.', 'Mn': 'Added to steel to make it tougher.', 'Fe': 'The metal in steel. In your blood it carries oxygen (in haemoglobin).', 'Co': 'Gives glass and paint a deep blue, and is in many rechargeable batteries.', 'Ni': 'In coins, stainless steel and rechargeable batteries.', 'Cu': 'Carries electricity in wires. It turns green outside, like the Statue of Liberty.', 'Zn': 'Coats steel so it does not rust (galvanizing), and is in brass with copper.', 'Ga': 'A metal that melts in your hand (at about 30 °C). Used in LEDs.', 'Ge': 'Used in the very first transistors and in fibre-optic cables.', 'As': 'A famous poison, also used in some computer chips.', 'Br': 'One of only two elements that are liquid at room temperature (the other is mercury).', 'Kr': 'A noble gas used in some bright flash lamps.', 'Sr': 'Gives fireworks their bright red colour.', 'Ag': 'Conducts electricity better than any other element. Used in jewellery and mirrors.', 'Sn': 'Coats steel cans, and mixed with copper it makes bronze.', 'I': 'Your thyroid needs it, so it is added to salt. It also kills germs on cuts.', 'Xe': 'Makes some very bright car headlights, and pushes some spacecraft (ion engines).', 'Cs': 'Atomic clocks, the most exact clocks there are, count the vibrations of cesium atoms.', 'Ba': 'Swallowed before an X-ray, it makes the stomach show up clearly.', 'Nd': 'Makes the strongest permanent magnets, used in headphones and electric motors.', 'W': 'Has the highest melting point of any metal (3,422 °C). Old light bulbs glowed with a tungsten wire.', 'Pt': 'A precious metal used in jewellery and in cars to clean exhaust fumes.', 'Au': 'It never rusts or tarnishes. Used in jewellery, coins and electronics.', 'Hg': 'The only metal that is liquid at room temperature. It is poisonous.', 'Pb': 'Heavy and soft. It blocks X-rays, and it is poisonous.', 'Rn': 'A radioactive gas that can build up in basements, so homes are tested for it.', 'Ra': 'Radioactive and it glows faintly. Found by Marie and Pierre Curie in 1898.', 'U': 'Its atoms split in nuclear power stations to make energy.', 'Pu': 'Made in nuclear reactors. It powers some space probes far from the Sun.', 'Og': 'The heaviest element known.' };
+const EL_KIND = {'alkali': 'an alkali metal: soft, shiny and very reactive, it reacts with water', 'alkaline': 'an alkaline earth metal: shiny and reactive, but less than the alkali metals', 'transition': 'a transition metal: most are hard and shiny, and good at carrying heat and electricity', 'post': 'a post-transition metal: a soft metal that melts more easily than the transition metals', 'metalloid': 'a metalloid: partly like a metal, partly like a nonmetal', 'nonmetal': 'a nonmetal: it does not carry electricity well', 'halogen': 'a halogen: a very reactive nonmetal that forms salts with metals', 'noble': 'a noble gas: it hardly ever reacts with anything', 'lanthanide': 'a lanthanide (a rare earth metal)', 'actinide': 'an actinide: every one of them is radioactive'};
+export const ptColors = () => ({ ...PT_COL }); // (for Learn's periodic table)
+export const elWhere = (z) => elPlace(z);
+export function elInfo(z) {
+  z = Math.round(+z); if (!(z >= 1 && z <= 118)) return null;
+  const sym = EL[z - 1], name = EL_NAME[z - 1], [r, c] = elPlace(z), period = r >= 8 ? r - 2 : r, block = EL_BLOCK(z), cat = EL_CAT(z);
+  const state = z >= 100 ? null : ['H', 'He', 'N', 'O', 'F', 'Ne', 'Cl', 'Ar', 'Kr', 'Xe', 'Rn'].includes(sym) ? 'a gas' : ['Br', 'Hg'].includes(sym) ? 'a liquid' : 'a solid';
+  const group = r >= 8 ? 'no group number' : `group ${c}`;
+  const mass = EL_MASS[z - 1], m = mass[0] === '[' ? `${mass.slice(1, -1)} (its longest-lived kind of atom)` : mass;
+  const say = `${name} (${sym}), atomic number ${z}: ${z} ${z === 1 ? 'proton' : 'protons'} in its nucleus. Atomic mass ${m}. Period ${period}, ${group}, ${block} block. It is ${EL_KIND[cat]}. ${state ? `At room temperature it is ${state}.` : 'No one knows if it is a solid, liquid or gas: only a few atoms have ever been made.'}${EL_FACT[sym] ? ' ' + EL_FACT[sym] : ''}`;
+  return { z, sym, name, mass, period, group: r >= 8 ? null : c, block, cat, state, fact: EL_FACT[sym] || '', title: `${name} (${sym})`, say };
+}
 const EL_BLOCK = (z) => { const [r, c] = elPlace(z); if (r >= 8) return 'f'; if (z === 2) return 's'; return c <= 2 ? 's' : c >= 13 ? 'p' : 'd'; };
 const EL_CAT = (z) => {
   const s = EL[z - 1];
@@ -3703,9 +3733,11 @@ function sciShape(s, mk) {
       const z = i + 1, [r, c] = elPlace(z), key = view === 'groups' ? EL_CAT(z) : EL_BLOCK(z);
       if (pc !== 'all' && pc !== key) return;
       const u0 = -0.5 + (c - 1) * cw, v1 = top(r), col = PT_COL[key];
-      path(g, rr(u0 + 0.002, v1 - ch + 0.002, u0 + cw - 0.002, v1 - 0.002, 0.006), col, { stroke: edge(col, 0.3), w: sw * 0.6 });
-      text(g, u0 + cw / 2, v1 - ch * 0.68, sym, ch * 0.42, { bold: true, fill: '#1f1f24' });
-      text(g, u0 + cw * 0.08, v1 - ch * 0.3, String(z), ch * 0.24, { anchor: 'start', fill: '#3a3a40' });
+      const cell = mk('g', { class: 'ld-el', 'data-el': z }); g.appendChild(cell); // (v369: a tap on it tells about the element)
+      const t0 = mk('title', {}); t0.textContent = EL_NAME[z - 1]; cell.appendChild(t0);
+      path(cell, rr(u0 + 0.002, v1 - ch + 0.002, u0 + cw - 0.002, v1 - 0.002, 0.006), col, { stroke: edge(col, 0.3), w: sw * 0.6 });
+      text(cell, u0 + cw / 2, v1 - ch * 0.68, sym, ch * 0.42, { bold: true, fill: '#1f1f24' });
+      text(cell, u0 + cw * 0.08, v1 - ch * 0.3, String(z), ch * 0.24, { anchor: 'start', fill: '#3a3a40' });
     });
     if (pc === 'all') [[6, 3, '57-71'], [7, 3, '89-103']].forEach(([r, c, t]) => { const u0 = -0.5 + (c - 1) * cw, v1 = top(r); path(g, rr(u0 + 0.002, v1 - ch + 0.002, u0 + cw - 0.002, v1 - 0.002, 0.006), '#eeeeee', { stroke: '#bbbbbb', w: sw * 0.6 }); text(g, u0 + cw / 2, v1 - ch * 0.62, t, ch * 0.2, { fill: '#555' }); });
     return root;
@@ -3750,6 +3782,144 @@ function sciShape(s, mk) {
   }
   return root;
 }
+// ---------- (v369) the data-structures kit: a linked list (singly, doubly, circular), a stack, a queue, an array, a binary
+// search tree; drawn as a textbook draws them (each node's cells, the pointers as arrows, head, tail and NULL). One shape
+// per part: { t: 'ds', kind, vals, dbl, circ, piece }: the whole structure is laid out from vals, and the piece is drawn.
+const DS_KINDS = ['list', 'stack', 'queue', 'array', 'bst'];
+const DS_C = { data: '#17806a', ptr: '#5a4cc4', ink: '#2b2b30', dim: '#5d5d66', line: '#3a3a44' };
+function dsVals(sh) { return (Array.isArray(sh.vals) ? sh.vals : []).slice(0, 8).map((v) => String(v).slice(0, 5)); }
+function dsDraw(sh, api) { // api: rect(x, y, w, h, fill), text(x, y, t, size, fill, bold, anchor), arrow(pts, head), dot(x, y, r)
+  const kind = DS_KINDS.includes(sh.kind) ? sh.kind : 'list', vals = dsVals(sh), n = Math.max(1, vals.length), pc = String(sh.piece || 'all');
+  const want = (k) => pc === 'all' || pc === k;
+  const fit = (v, c, k = 0.42) => Math.min(c * k, (c * 0.9) / Math.max(1, String(v).length) * 1.6);
+  if (kind === 'list') {
+    const dbl = !!sh.dbl, circ = !!sh.circ && !dbl, cells = dbl ? 3 : 2, gk = dbl ? 1.5 : 1.1;
+    const c = Math.min(34, 350 / (n * cells + (n - 1) * gk)), nodeW = cells * c, step = nodeW + gk * c;
+    const x0 = 200 - (n * nodeW + (n - 1) * gk * c) / 2, ym = circ ? 118 : 128, top = ym - c / 2, bot = ym + c / 2;
+    const nx = (i) => x0 + i * step, dataX = (i) => nx(i) + (dbl ? c : 0), nextX = (i) => dataX(i) + c, small = Math.max(7, c * 0.3);
+    vals.forEach((v, i) => {
+      if (!want('node' + i)) return;
+      if (dbl) { api.rect(nx(i), top, c, c, DS_C.ptr); if (i === 0) api.text(nx(i) + c / 2, ym + small * 0.35, 'NULL', small * 0.95, '#ffffff'); else api.dot(nx(i) + c / 2, ym + c * 0.18, c * 0.08); }
+      api.rect(dataX(i), top, c, c, DS_C.data); api.text(dataX(i) + c / 2, ym + fit(v, c) * 0.36, v, fit(v, c), '#ffffff', true);
+      api.rect(nextX(i), top, c, c, DS_C.ptr);
+      const last = i === n - 1;
+      if (last && !circ) api.text(nextX(i) + c / 2, ym + small * 0.35, 'NULL', small * 0.95, '#ffffff');
+      else api.dot(nextX(i) + c / 2, dbl ? ym - c * 0.18 : ym, c * 0.08);
+      if (!last) api.arrow([[nextX(i) + c / 2, dbl ? ym - c * 0.18 : ym], [nx(i + 1) - 1, dbl ? ym - c * 0.18 : ym]], true);
+      if (dbl && i > 0) api.arrow([[nx(i) + c / 2, ym + c * 0.18], [nx(i - 1) + nodeW + 1, ym + c * 0.18]], true);
+      const ly = bot + small + 3;
+      if (dbl) api.text(nx(i) + c / 2, ly, 'prev', small, DS_C.dim);
+      api.text(dataX(i) + c / 2, ly, 'data', small, DS_C.dim); api.text(nextX(i) + c / 2, ly, 'next', small, DS_C.dim);
+      api.text(nx(i) + nodeW / 2, ly + small * 1.6, `Node ${i + 1}`, small * 1.2, DS_C.ink);
+    });
+    if (want('head')) { api.text(dataX(0) + c / 2, top - 34, 'head', Math.max(9, c * 0.34), DS_C.ink, true); api.arrow([[dataX(0) + c / 2, top - 28], [dataX(0) + c / 2, top - 2]], true); }
+    if (dbl && want('tail')) { api.text(dataX(n - 1) + c / 2, top - 34, 'tail', Math.max(9, c * 0.34), DS_C.ink, true); api.arrow([[dataX(n - 1) + c / 2, top - 28], [dataX(n - 1) + c / 2, top - 2]], true); }
+    if (circ && want('loop')) { const ly = bot + small * 3.4 + 10, sx = nextX(n - 1) + c / 2, ex = dataX(0) + c / 2; api.arrow([[sx, ym], [sx + c * 0.9, ym], [sx + c * 0.9, ly], [ex - c * 0.9, ly], [ex - c * 0.9, ym], [nx(0) - 1, ym]], true); }
+    return;
+  }
+  if (kind === 'stack') {
+    const h = Math.min(30, 170 / n), w = 110, x = 200 - w / 2, base = 236;
+    vals.forEach((v, i) => { if (!want('item' + i)) return; const y = base - (i + 1) * h; api.rect(x, y, w, h - 2, i === n - 1 ? DS_C.ptr : DS_C.data); api.text(200, y + h / 2 + fit(v, h) * 0.3, v, fit(v, h, 0.5), '#ffffff', true); });
+    if (want('top')) { const y = base - n * h + h / 2 - 1; api.text(x + w + 56, y + 4, 'top', 12, DS_C.ink, true); api.arrow([[x + w + 40, y], [x + w + 3, y]], true); }
+    if (want('ops')) { const y = base - n * h - 14; api.text(x - 6, y - 12, 'push', 11, DS_C.dim, false, 'end'); api.arrow([[x - 4, y - 16], [x + 30, y - 16], [x + 30, y + 8]], true); api.text(x + w + 6, y - 12, 'pop', 11, DS_C.dim, false, 'start'); api.arrow([[x + w - 30, y + 8], [x + w - 30, y - 16], [x + w + 4, y - 16]], true); }
+    api.base && api.base(x - 8, base, w + 16);
+    return;
+  }
+  if (kind === 'queue' || kind === 'array') {
+    const c = Math.min(40, 320 / n), x0 = 200 - (n * c) / 2, ym = 120;
+    vals.forEach((v, i) => { if (!want('item' + i)) return; api.rect(x0 + i * c, ym - c / 2, c - 2, c, kind === 'array' ? DS_C.data : i === 0 ? DS_C.ptr : DS_C.data); api.text(x0 + i * c + c / 2 - 1, ym + fit(v, c) * 0.36, v, fit(v, c), '#ffffff', true); if (kind === 'array') api.text(x0 + i * c + c / 2 - 1, ym + c / 2 + 14, String(i), 11, DS_C.dim); });
+    if (kind === 'array' && want('index')) api.text(x0 - 8, ym + c / 2 + 14, 'index', 11, DS_C.dim, false, 'end');
+    if (kind === 'queue') {
+      if (want('front')) { api.text(x0 + c / 2, ym + c / 2 + 38, 'front', 12, DS_C.ink, true); api.arrow([[x0 + c / 2, ym + c / 2 + 26], [x0 + c / 2, ym + c / 2 + 3]], true); }
+      if (want('rear')) { api.text(x0 + (n - 0.5) * c, ym - c / 2 - 30, 'rear', 12, DS_C.ink, true); api.arrow([[x0 + (n - 0.5) * c, ym - c / 2 - 24], [x0 + (n - 0.5) * c, ym - c / 2 - 3]], true); }
+      if (want('ops')) { api.arrow([[x0 - 4, ym], [x0 - 44, ym]], true); api.text(x0 - 24, ym - 8, 'dequeue', 10, DS_C.dim); api.arrow([[x0 + n * c + 44, ym], [x0 + n * c + 2, ym]], true); api.text(x0 + n * c + 24, ym - 8, 'enqueue', 10, DS_C.dim); }
+    }
+    return;
+  }
+  // a binary search tree: each value goes left if smaller, right if bigger, from the root down
+  const nodes = [], num = vals.every((v) => Number.isFinite(+v)), less = (a, b) => (num ? +a < +b : a < b);
+  vals.forEach((v, i) => { const me = { v, i, l: null, r: null, d: 0, up: null }; if (!nodes.length) { nodes.push(me); return; } let at = nodes[0]; for (;;) { const side = less(v, at.v) ? 'l' : 'r'; if (!at[side]) { at[side] = me; me.up = at; me.d = at.d + 1; break; } at = at[side]; } nodes.push(me); });
+  const order = []; const walk = (q) => { if (!q) return; walk(q.l); order.push(q); walk(q.r); }; walk(nodes[0]);
+  const depth = Math.max(...nodes.map((q) => q.d)), r = Math.min(17, 300 / (order.length * 2.4)), dx = Math.min(56, 330 / Math.max(1, order.length - 1 || 1)), dy = Math.min(52, 170 / Math.max(1, depth));
+  const X = (q) => 200 + (order.indexOf(q) - (order.length - 1) / 2) * dx, Y = (q) => 52 + q.d * dy;
+  nodes.forEach((q) => { if (!want('node' + q.i)) return; if (q.up) { const ax = X(q.up), ay = Y(q.up), bx = X(q), by = Y(q), L = Math.hypot(bx - ax, by - ay) || 1; api.arrow([[ax + (bx - ax) / L * r, ay + (by - ay) / L * r], [bx - (bx - ax) / L * r, by - (by - ay) / L * r]], false); } api.circle(X(q), Y(q), r, q.d === 0 ? DS_C.ptr : DS_C.data); api.text(X(q), Y(q) + fit(q.v, r * 2) * 0.36, q.v, fit(q.v, r * 2), '#ffffff', true); });
+  if (want('root')) { const q = nodes[0]; api.text(X(q) - r - 34, Y(q) - r - 4, 'root', 12, DS_C.ink, true); api.arrow([[X(q) - r - 30, Y(q) - r + 2], [X(q) - r * 0.75, Y(q) - r * 0.45]], true); }
+}
+function dsBox(sh) {
+  let a = [Infinity, Infinity, -Infinity, -Infinity];
+  const add = (x, y) => { a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; };
+  dsDraw(sh, { rect: (x, y, w, h) => { add(x, y); add(x + w, y + h); }, circle: (x, y, r) => { add(x - r, y - r); add(x + r, y + r); }, text: (x, y, t, s, f, b, an = 'middle') => { const w = String(t).length * s * 0.55; const x0 = an === 'start' ? x : an === 'end' ? x - w : x - w / 2; add(x0, y - s); add(x0 + w, y + 2); }, arrow: (pts) => pts.forEach(([x, y]) => add(x, y)), dot: (x, y, r) => add(x, y) });
+  return Number.isFinite(a[0]) ? [[a[0], a[1]], [a[2], a[3]]] : [[180, 110], [220, 150]];
+}
+function dsShape(s, mk) {
+  const root = mk('g', { class: 'ld-kit ld-ds' }), f = (n) => (+n).toFixed(1), dots = [];
+  const head = (x, y, ang) => { const k = 5.5, a = (d) => [x - Math.cos(ang + d) * k, y - Math.sin(ang + d) * k]; root.appendChild(mk('path', { d: `M${a(0.45).map(f)}L${f(x)},${f(y)}L${a(-0.45).map(f)}Z`, fill: DS_C.line, stroke: DS_C.line, 'stroke-width': 1, 'stroke-linejoin': 'round' })); };
+  dsDraw(s, {
+    rect: (x, y, w, h, fill) => root.appendChild(mk('rect', { x: f(x), y: f(y), width: f(w), height: f(h), rx: 2.5, fill, stroke: kitDark(fill, 0.35), 'stroke-width': 1 })),
+    circle: (x, y, r, fill) => root.appendChild(mk('circle', { cx: f(x), cy: f(y), r: f(r), fill, stroke: kitDark(fill, 0.35), 'stroke-width': 1.2 })),
+    dot: (x, y, r) => dots.push(mk('circle', { cx: f(x), cy: f(y), r: f(Math.max(2.6, r * 1.4)), fill: '#ffffff', stroke: kitDark(DS_C.ptr, 0.3), 'stroke-width': 1 })),
+    text: (x, y, t, size, fill, bold, anchor = 'middle') => { const e = mk('text', { x: f(x), y: f(y), 'font-size': f(size), 'text-anchor': anchor, fill, 'font-weight': bold ? 700 : 500, 'font-family': 'system-ui, sans-serif' }); e.textContent = t; root.appendChild(e); },
+    arrow: (pts, tip) => { root.appendChild(mk('path', { d: 'M' + pts.map((p) => p.map(f).join(',')).join('L'), fill: 'none', stroke: DS_C.line, 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })); if (tip) { const [a, b] = pts.slice(-2); head(b[0], b[1], Math.atan2(b[1] - a[1], b[0] - a[0])); } },
+    base: (x, y, w) => root.appendChild(mk('path', { d: `M${f(x)},${f(y - 30)}V${f(y + 2)}H${f(x + w)}V${f(y - 30)}`, fill: 'none', stroke: DS_C.dim, 'stroke-width': 1.6 })),
+  });
+  dots.forEach((d) => root.appendChild(d)); // (the pointers' dots, on top of where their arrows start)
+  return root;
+}
+// a question about a data structure, with its values: drawn at once from the kit (no AI)
+const DS_WORDS = [['dbl', /\b(doubly|double)[\s-]*linked[\s-]*lists?\b/i], ['circ', /\bcircular(ly)?[\s-]*(singly[\s-]*)?linked[\s-]*lists?\b/i], ['list', /\b(singly[\s-]*)?linked[\s-]*lists?\b/i], ['bst', /\b(binary[\s-]*search[\s-]*trees?|bst|binary[\s-]*trees?)\b/i], ['stack', /\bstacks?\b(?!\s*(overflow|exchange))/i], ['queue', /\bqueues?\b/i], ['array', /\b(arrays?|1d array|one[\s-]dimensional array)\b/i]];
+const DS_COUNT = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+export function dsFind(asked = '') {
+  const q = String(asked || '');
+  if (q.length > 300 || /\b(code|program|implement|write a|function|algorithm|complexity|big[\s-]?o|python|java\b|c\+\+|javascript)\b/i.test(q)) return null;
+  const hit = DS_WORDS.find(([, re]) => re.test(q)); if (!hit) return null;
+  const kind = hit[0] === 'dbl' || hit[0] === 'circ' ? 'list' : hit[0];
+  if (kind === 'queue' && /\b(priority|circular)\s+queue/i.test(q)) return null;
+  if (/\b(stacks?|queues?|arrays?)\s+of\s+(?!(numbers|values|integers|elements|items|nodes|data|letters|strings|\d))/i.test(q) && !/\b(data structure|push|pop|enqueue|dequeue|index)/i.test(q)) return null; // (a stack of plates, a queue of people)
+  // the values: "0 - 20 - 30 - 40", "A <-> B <-> C", "10, 20 and 30", "5 3 8 1"
+  const SEP = String.raw`\s*(?:,|<->|<=>|->|=>|→|↔|—|–|-|\band\b|\bthen\b)\s*`;
+  const lists = [...q.matchAll(new RegExp(String.raw`(?:^|[\s:(\[{])((?:[A-Za-z0-9.]{1,5})(?:${SEP}[A-Za-z0-9.]{1,5}){1,11})`, 'g'))].map((m) => m[1].split(new RegExp(SEP)).map((x) => x.replace(/\.+$/, '')).filter(Boolean));
+  [...q.matchAll(/\d+(?:\.\d+)?(?:[\s,]+\d+(?:\.\d+)?){1,11}/g)].forEach((m) => lists.push(m[0].split(/[\s,]+/).filter(Boolean)));
+  const good = lists.filter((t) => t.length >= 2 && (t.every((x) => /^\d+(\.\d+)?$/.test(x)) || t.every((x) => /^[A-Za-z]$/.test(x)))).sort((a, b) => b.length - a.length);
+  let vals = good[0] || null;
+  if (!vals) { const m = q.match(/\b(\d|two|three|four|five|six|seven|eight)\s+(nodes|elements|items|values|numbers)\b/i); const k = m ? (DS_COUNT[m[1].toLowerCase()] || +m[1]) : kind === 'bst' ? 7 : 4; vals = kind === 'bst' ? [50, 30, 70, 20, 40, 60, 80].slice(0, Math.min(8, Math.max(2, k))).map(String) : Array.from({ length: Math.min(8, Math.max(2, k)) }, (_, i) => String((i + 1) * 10)); }
+  return { kind, vals: vals.slice(0, 8), dbl: hit[0] === 'dbl', circ: hit[0] === 'circ' };
+}
+export function dsSpec(asked = '') {
+  const d = dsFind(asked); if (!d) return null;
+  const { kind, vals, dbl, circ } = d, n = vals.length, S = (piece) => [{ t: 'ds', kind, vals, dbl, circ, piece }], arrow = ' → ';
+  const name = kind === 'list' ? (dbl ? 'Doubly linked list' : circ ? 'Circular linked list' : 'Singly linked list') : { stack: 'Stack', queue: 'Queue', array: 'Array', bst: 'Binary search tree' }[kind];
+  const parts = [];
+  if (kind === 'list') {
+    parts.push({ id: 'head', label: 'head', say: 'The head pointer holds the address of the first node. It is how the program finds the list.', shapes: S('head') });
+    vals.forEach((v, i) => parts.push({ id: 'node' + i, label: `Node ${i + 1}`, say: `Node ${i + 1} holds the data ${v}. ${dbl ? `Its prev pointer ${i ? `points back to Node ${i} (${vals[i - 1]})` : 'is NULL: nothing comes before it'}. ` : ''}Its next pointer ${i < n - 1 ? `points to Node ${i + 2} (${vals[i + 1]})` : circ ? `points back to Node 1 (${vals[0]}), so the list goes round in a circle` : 'is NULL: this is the end of the list'}.`, shapes: S('node' + i) }));
+    if (dbl) parts.push({ id: 'tail', label: 'tail', say: 'The tail pointer holds the address of the last node, so you can start from the end and walk back with prev.', shapes: S('tail') });
+    if (circ) parts.push({ id: 'loop', label: 'Back to the head', say: 'The last node points back to the first instead of to NULL, so there is no end.', shapes: S('loop') });
+  } else if (kind === 'stack') {
+    vals.forEach((v, i) => parts.push({ id: 'item' + i, label: i === n - 1 ? `${v} (top)` : String(v), say: i === n - 1 ? `${v} was pushed last, so it is on top: it is the first to be popped.` : `${v} was pushed ${i === 0 ? 'first, so it is at the bottom: it is popped last' : `after ${vals[i - 1]}`}.`, shapes: S('item' + i) }));
+    parts.push({ id: 'top', label: 'top', say: 'Top points to the last item pushed. Push puts a new item above it; pop takes it off. Last in, first out (LIFO).', shapes: S('top') });
+    parts.push({ id: 'ops', label: 'Push and pop', say: 'Push adds an item to the top; pop removes the item on top. Both happen only at the top.', shapes: S('ops') });
+  } else if (kind === 'queue') {
+    vals.forEach((v, i) => parts.push({ id: 'item' + i, label: String(v), say: i === 0 ? `${v} came in first, so it is at the front: it leaves first.` : `${v} waits behind ${vals[i - 1]}.`, shapes: S('item' + i) }));
+    parts.push({ id: 'front', label: 'front', say: 'Front is where items leave (dequeue). First in, first out (FIFO).', shapes: S('front') });
+    parts.push({ id: 'rear', label: 'rear', say: 'Rear is where new items join (enqueue).', shapes: S('rear') });
+    parts.push({ id: 'ops', label: 'Enqueue and dequeue', say: 'Enqueue adds at the rear; dequeue removes from the front.', shapes: S('ops') });
+  } else if (kind === 'array') {
+    vals.forEach((v, i) => parts.push({ id: 'item' + i, label: `[${i}] ${v}`, say: `Index ${i} holds ${v}. You reach it at once as arr[${i}].`, shapes: S('item' + i) }));
+    parts.push({ id: 'index', label: 'Index', say: 'Each box has an index, counted from 0. The boxes sit side by side in memory.', shapes: S('index') });
+  } else {
+    vals.forEach((v, i) => parts.push({ id: 'node' + i, label: i ? String(v) : `${v} (root)`, say: i ? `${v} was put in by going left at each bigger value and right at each smaller one, until there was a free place.` : `${v} came first, so it is the root. Smaller values go to its left, bigger ones to its right.`, shapes: S('node' + i) }));
+    parts.push({ id: 'root', label: 'root', say: 'The root is the top node. Every search starts here.', shapes: S('root') });
+  }
+  const shown = kind === 'list' ? vals.join(dbl ? ' ⇄ ' : arrow) + (circ ? arrow + vals[0] : '') : vals.join(', ');
+  const say = {
+    list: dbl ? `Each node has a prev pointer, its data and a next pointer. head points to the first node and tail to the last; the first prev and the last next are NULL.` : circ ? `Each node has its data and a next pointer; the last node points back to the first, so the list has no end.` : `Each node has its data and a next pointer to the node after it. head points to the first node, and the last node's next pointer is NULL, which marks the end of the list.`,
+    stack: 'A stack adds and removes only at the top: last in, first out (LIFO).', queue: 'A queue adds at the rear and removes from the front: first in, first out (FIFO).',
+    array: 'An array keeps its items side by side, each at an index from 0, so any one can be reached at once.', bst: 'In a binary search tree every left child is smaller than its parent and every right child is bigger.',
+  }[kind];
+  const next = { list: dbl ? ['How do you delete a node from a doubly linked list?', 'Why use a doubly linked list instead of a singly one?'] : ['How do you insert a node at the head?', 'How is a doubly linked list different?'], stack: ['What happens when you pop from this stack?', 'Where are stacks used in real programs?'], queue: ['What happens when you dequeue?', 'How is a queue different from a stack?'], array: ['How is an array different from a linked list?', 'Why do arrays start at index 0?'], bst: ['What is the in-order traversal of this tree?', 'How do you search for a value in it?'] }[kind];
+  return { title: `${name}: ${shown}`, mode: '2d', domain: 'computer science', nolabels: true, intro: say, summary: say, photo: '', next, parts, book: 'kit:ds' };
+}
+
 // ---------- a picture of a finished drawing (for Cassie to check her own work) ----------
 export async function snapshot(rawSpec) {
   const spec = clean(rawSpec); if (!spec) return null;
@@ -3888,7 +4058,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=368'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=369'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -4040,6 +4210,14 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   };
   let lastTap = { t: 0, x: 0, y: 0 };
   canvas.addEventListener('dblclick', (e) => { e.preventDefault(); flyIn(e.clientX, e.clientY); });
+  // (v369) a tapped element of a periodic table rises out of it, and its words show
+  let elOn3 = null;
+  const elPick3 = (cell) => {
+    if (elOn3) elOn3.position.y = 0;
+    elOn3 = cell && cell !== elOn3 && cell.userData.el ? cell : null;
+    if (elOn3) elOn3.position.y = 0.05;
+    view.onItem && view.onItem(elOn3 ? elInfo(elOn3.userData.el) : null);
+  };
   // a tap (not a drag) picks the part under the finger
   const ray = new T.Raycaster(), pt = new T.Vector2(); let down = null;
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
@@ -4049,6 +4227,8 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
     const r = canvas.getBoundingClientRect(); pt.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(pt, cam);
     const hits = ray.intersectObjects(groups.filter((g) => g.visible && !(g.userData.part.shell && (opened || exploded))), true);
+    if (hits.length && hits[0].object.userData.el && view.onItem) { elPick3(hits[0].object.parent); return; } // (v369: one element of a periodic table)
+    if (elOn3) { elPick3(null); return; }
     let g = hits.length ? hits[0].object : null; while (g && !groups.includes(g)) g = g.parent;
     if (g) pickAndGo(g); else if (picked) pick(picked);
   });
@@ -4144,6 +4324,39 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   const byPart = (i) => groups.find((g) => g.userData.i === i) || null;
   const SIDES = { front: [0, .14, 1], back: [0, .14, -1], left: [-1, .14, .001], right: [1, .14, .001], side: [1, .14, .001], top: [.001, 1, .04] };
   animators = []; groups.forEach((g) => g.traverse((o) => { if (typeof o.userData.animate === 'function') animators.push(o); })); // (v327: animals that walk, fly and swim)
+  // (v369) the solar system: the planets wear Learn's own real maps (NASA, public domain), the Sun boils and Earth has its
+  // clouds and city lights, as in Learn's 3D solar system (where Learn is not here, as in the extension: the colours as before)
+  const PLANET_NAMES = /^(sun|mercury|venus|earth|moon|mars|jupiter|saturn|uranus|neptune|pluto)$/i;
+  if (groups.filter((g) => PLANET_NAMES.test(String(g.userData.part.label || '').trim())).length >= 3 && !matte) {
+    import(new URL('./labs/planet-look.js', import.meta.url).href).then(({ planetLook }) => {
+      if (!stage.isConnected && !offscreen) return;
+      const look = planetLook(T, { renderer, camera: cam });
+      // space, as in Learn: dark, with stars; the light comes from the Sun; the planets bigger, so their maps show
+      stage.classList.add('ld-space-bg');
+      scene.children.forEach((l) => { if (l.isLight) l.intensity *= 0.22; });
+      const sunLight = new T.PointLight(0xffffff, 2.6, 0, 0); scene.add(sunLight);
+      const starPos = new Float32Array(900 * 3); for (let i = 0; i < 900; i++) { const u = Math.random() * 2 - 1, a2 = Math.random() * Math.PI * 2, rr = 34 + Math.random() * 20, q = Math.sqrt(1 - u * u); starPos.set([rr * q * Math.cos(a2), rr * u, rr * q * Math.sin(a2)], i * 3); }
+      const starGeo = new T.BufferGeometry(); starGeo.setAttribute('position', new T.BufferAttribute(starPos, 3));
+      const stars = new T.Points(starGeo, new T.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.75, depthWrite: false })); stars.raycast = () => {}; scene.add(stars);
+      groups.forEach((g) => {
+        const lab = String(g.userData.part.label || '').trim().toLowerCase(), name = lab.charAt(0).toUpperCase() + lab.slice(1);
+        if (!PLANET_NAMES.test(name)) return;
+        const balls = [], rings = [];
+        g.traverse((m) => { if (!m.isMesh || !m.geometry) return; if (m.geometry.type === 'SphereGeometry') balls.push(m); else if (m.geometry.type === 'TorusGeometry') rings.push(m); });
+        const ball = balls.sort((x, y) => y.geometry.parameters.radius - x.geometry.parameters.radius)[0]; if (!ball) return;
+        const r = ball.geometry.parameters.radius;
+        ball.geometry.dispose(); ball.geometry = new T.SphereGeometry(r, 64, 48); // (smooth enough for a map)
+        if (name !== 'Sun') [ball, ...rings].forEach((x) => x.scale.multiplyScalar(1.9));
+        ball.material = ball.material.clone(); if (ball.material.emissive) { ball.material.emissive.set(0x000000); ball.material.emissiveIntensity = 0; }
+        if (name === 'Sun') { look.sun(ball); ball.children.forEach((h) => { if (h.isSprite) { h.scale.multiplyScalar(r / 1.7); h.material.depthTest = false; } }); return; } // (Learn's glow, for this smaller Sun)
+        look.dress(name, ball, r);
+        if (name === 'Saturn' && rings.length) { const ring = look.saturnRings(ball, r, ball); const hide = setInterval(() => { if (ring.visible || !stage.isConnected) { rings.forEach((x) => { x.visible = !ring.visible; }); clearInterval(hide); } }, 300); }
+      });
+      const ticker = new T.Object3D(); let was = performance.now();
+      ticker.userData.animate = () => { const now = performance.now(); look.tick(Math.min(0.05, (now - was) / 1000)); was = now; };
+      animators.push(ticker);
+    }).catch(() => { /* no Learn here: the planets keep their colours */ });
+  }
   const motion3 = flow3.length > 0 || groups.some((g) => g.userData.beat || g.userData.spinners) || animators.length > 0;
   const view = {
     hintText,
@@ -4207,7 +4420,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
         await sleep(450);
       }
     },
-    unpick() { if (picked) pick(picked); },
+    unpick() { if (elOn3) elPick3(null); if (picked) pick(picked); },
     // (v307) the part a follow-up is about: the camera moves in on it (from the side you are looking from), the other
     // parts fade, and a case it sits in is seen through. A tap on the empty space, or on it again, shows it all.
     focus(i) {
@@ -5394,7 +5607,22 @@ function kit3d(T, s, mat) {
     } else if (kind === 'ptable') { // the periodic table as tiles, by block or by kind, each block a different height
       const view = s.view === 'groups' || /^(alkali|alkaline|transition|post|metalloid|nonmetal|halogen|noble|lanthanide|actinide)$/.test(pc) ? 'groups' : 'blocks', cw = 1 / 18, H = { s: 0.06, p: 0.045, d: 0.035, f: 0.025 };
       const mats = {};
-      EL.forEach((sym, i) => { const z = i + 1, [r, c] = elPlace(z), key = view === 'groups' ? EL_CAT(z) : EL_BLOCK(z); if (pc !== 'all' && pc !== key) return; const h = view === 'groups' ? 0.04 : H[EL_BLOCK(z)]; const m = mats[key] || (mats[key] = gloss(PT_COL[key], 0.45)); const e = mesh(new T.BoxGeometry(cw * 0.9 * L, h * L, cw * 0.9 * L), m, -0.5 + (c - 0.5) * cw, h / 2, -0.33 + (r - 1 + (r >= 8 ? 0.6 : 0)) * cw); e.userData.symbol = sym; });
+      // (v369) each tile wears its symbol and number (one picture of them all), and a tap on it tells about the element
+      const PX = 64, atlas = document.createElement('canvas'); atlas.width = 18 * PX; atlas.height = 9 * PX;
+      const cx2 = atlas.getContext('2d'); cx2.fillStyle = '#1f1f24'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle';
+      EL.forEach((sym, i) => { const [r, c] = elPlace(i + 1), x0 = (c - 1) * PX, y0 = (r - 1) * PX; cx2.font = `700 ${sym.length > 1 ? 28 : 32}px system-ui, sans-serif`; cx2.fillText(sym, x0 + PX / 2, y0 + PX * 0.58); cx2.font = '500 15px system-ui, sans-serif'; cx2.textAlign = 'left'; cx2.fillText(String(i + 1), x0 + 5, y0 + 12); cx2.textAlign = 'center'; });
+      const atlasTex = new T.CanvasTexture(atlas); atlasTex.colorSpace = T.SRGBColorSpace; atlasTex.anisotropy = 4;
+      const faceMat = new T.MeshBasicMaterial({ map: atlasTex, transparent: true, depthWrite: false });
+      EL.forEach((sym, i) => {
+        const z = i + 1, [r, c] = elPlace(z), key = view === 'groups' ? EL_CAT(z) : EL_BLOCK(z); if (pc !== 'all' && pc !== key) return;
+        const h = view === 'groups' ? 0.04 : H[EL_BLOCK(z)], m = mats[key] || (mats[key] = gloss(PT_COL[key], 0.45));
+        const cell = new T.Group(); cell.userData.el = z; G.add(cell);
+        const px = -0.5 + (c - 0.5) * cw, pz = -0.33 + (r - 1 + (r >= 8 ? 0.6 : 0)) * cw;
+        const e = mesh(new T.BoxGeometry(cw * 0.9 * L, h * L, cw * 0.9 * L), m, px, h / 2, pz, cell); e.userData.symbol = sym; e.userData.el = z;
+        const fg = new T.PlaneGeometry(cw * 0.9 * L, cw * 0.9 * L), uv = fg.attributes.uv, u0 = (c - 1) / 18, u1 = c / 18, v0 = 1 - r / 9, v1 = 1 - (r - 1) / 9;
+        [[u0, v1], [u1, v1], [u0, v0], [u1, v0]].forEach(([u, v], k) => uv.setXY(k, u, v));
+        const f = new T.Mesh(fg, faceMat); f.rotation.x = -Math.PI / 2; f.position.set(px * L, (h + 0.002) * L, pz * L); f.userData.el = z; f.renderOrder = 2; cell.add(f);
+      });
     } else if (kind === 'circuit') { // a battery, wires, a switch and a glowing bulb in one loop; the current runs round it
       const wire = gloss('#2f5fa8', 0.4), on = s.on !== false;
       const loop = [[-0.42, 0.03, 0], [-0.42, 0.03, -0.3], [0.42, 0.03, -0.3], [0.42, 0.03, 0.2], [-0.42, 0.03, 0.2], [-0.42, 0.03, 0]];
