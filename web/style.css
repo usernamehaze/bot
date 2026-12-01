@@ -4784,3 +4784,8 @@ html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { displa
 @keyframes ldJit { from { transform: translate(-1px, 0); } to { transform: translate(1px, .7px); } }
 @keyframes ldRoam { to { transform: translate(var(--mx, 8px), var(--my, 0)); } }
 @keyframes ldDash { to { stroke-dashoffset: calc(-1 * var(--dash, 20px)); } }
+
+/* (v372) the hackathon demo: no prices, no upgrade buttons, until 23 December */
+.set-demo { display: none; }
+.demo-free .set-demo { display: block; margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: var(--surface-2); color: var(--text); }
+.demo-free .set-plans, .demo-free .early-chip { display: none !important; }

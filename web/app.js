@@ -2999,7 +2999,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=371'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=372'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -3021,7 +3021,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=371'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=372'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3297,7 +3297,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=371').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=372').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7936,11 +7936,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=371').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=371'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=372').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=372'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=371').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=372').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -8015,10 +8015,10 @@ let liveDrawFresh = false;
 // free 3D views of it last (the same 2 a week as in Learn); after that, the drawing book's model as before.
 async function solarFromLabs(container) {
   try {
-    const kit = await import('./labs/kit.js?v=371');
+    const kit = await import('./labs/kit.js?v=372');
     kit.setPremium(PREMIUM); // (the real limits: Learn may not have been opened yet)
     if (!(kit.premium.has() || kit.premium.left('3d:space3d') > 0)) return false;
-    const { space3dLab } = await import('./labs/space3d.js?v=371');
+    const { space3dLab } = await import('./labs/space3d.js?v=372');
     labsCss();
     const box = document.createElement('div'); box.className = 'ld ld-space';
     box.innerHTML = '<p class="ld-kind">CASSIE BUILT IT IN 3D</p><h3 class="ld-space-title">The solar system</h3><div class="lab-stage ld-space-stage"></div><p class="ld-space-hint">Drag to turn it. Pinch to zoom. Tap a planet to fly to it. Zoom out past Neptune for the Milky Way.</p><details class="ld-space-more"><summary>Time, scale and distances</summary><div class="lab-controls ld-space-panel"></div></details>';
@@ -9747,7 +9747,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=371');
+      exploreMod = await import('./explore/cell3d.js?v=372');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9807,7 +9807,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=371');
+      labsMod = await import('./labs/labs.js?v=372');
       islandRest();
     }
     labsMod.open({
@@ -11792,10 +11792,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=371').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=372').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=371', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=372', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.
@@ -12274,7 +12274,12 @@ function planName() {
   const p = state.plan;
   return p && (p.plan === 'plus' || p.plan === 'pro') && (!p.until || p.until > Date.now()) ? p.plan : 'free';
 }
-const isSubscriber = () => planName() !== 'free';
+// (v372) the hackathon demo: every Plus extra open to everyone, and no prices or upgrade sheets, until the end of
+// 23 December 2026 (Philippine time); after that, plans work as before by themselves
+const DEMO_FREE_UNTIL = Date.parse('2026-12-24T00:00:00+08:00');
+const demoFree = () => Date.now() < DEMO_FREE_UNTIL && !window.CASSIE_NO_DEMO; // (the tests of the plans turn it off)
+if (demoFree()) document.documentElement.classList.add('demo-free');
+const isSubscriber = () => demoFree() || planName() !== 'free';
 // ask the account again (a plan given on the dashboard shows up without signing out and in)
 let planAsked = 0;
 function refreshPlan(force) {
@@ -12514,6 +12519,7 @@ function planAskRow(a) {
 }
 const PLAN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/></svg>';
 function plusSheet(what, why, src = 'plus', title, plan = 'plus') { // (plan: 'pro' asks for Pro, v235)
+  if (demoFree()) return; // (v372: no prices during the hackathon demo)
   const isPro = plan === 'pro';
   track('feature', 'plus-ask');
   try { localStorage.setItem(PLAN_ASK_KEY, JSON.stringify({ what: String(what || '').slice(0, 60), why: String(why || '').slice(0, 200), title: title || '', plan: isPro ? 'pro' : 'plus', src, at: Date.now() })); } catch (e) { /* storage blocked */ }

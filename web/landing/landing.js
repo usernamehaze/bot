@@ -52,7 +52,7 @@
      - the sentence is held on screen while it comes into focus, word by word
      - each How it works card shrinks a little as the next one slides over it
      All of it is worked out once a frame, only while you scroll; with Reduce Motion nothing moves. */
-  const say = $('[data-say]'), why = $('#why'), tryWin = $('.hero-try'), cards = $$('.how-card');
+  const say = $('[data-say]'), why = $('#why'), tryWin = $('.hero-draw'), cards = $$('.how-card');
   const spans = [];
   if (say) {
     say.innerHTML = say.textContent.trim().split(/\s+/).map((w) => `<span>${w.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))} </span>`).join('');

@@ -66,6 +66,7 @@ footer .brand { color: var(--ink); }
 .btn.solid:hover { background: color-mix(in srgb, var(--night-ink) 88%, var(--night)); }
 .btn.solid:active, .btn.solid.opening { transform: scale(.97); background: color-mix(in srgb, var(--night-ink) 78%, var(--night)); } /* (pressed: a darker fill, the words stay clear) */
 .nav.light .btn.solid { background: var(--ink); color: var(--page); }
+.nav .btn { transition: transform .15s; } /* (v372: as the bar turns light its buttons change at once: a fading fill under words that changed at once was unreadable for a moment) */
 .nav.light .btn.solid:hover { background: color-mix(in srgb, var(--ink) 88%, var(--page)); }
 .nav.light .btn.solid:active, .nav.light .btn.solid.opening { background: color-mix(in srgb, var(--ink) 80%, var(--page)); }
 .btn.quiet { background: transparent; color: inherit; border-color: var(--night-line); }
@@ -334,6 +335,7 @@ footer { padding: var(--sp-10, 64px) 0; border-top: 1px solid var(--line); color
   .say span { color: var(--ink); filter: none; transition: none; }
   #why { height: auto; padding: 96px 0; } .say-pin { position: static; height: auto; }
   .hero-try .try-win, .how-card { transform: none; }
+  .hero-draw .draw-host { transform: none !important; } /* (v372: the drawing demo never leans) */
   .btn.beam::before, .btn.beam:hover::before, .subjects ul { animation: none; }
   .fig .ln { stroke-dashoffset: 0; transition: none; } .fig .dot { fill-opacity: 1; transition: none; }
   .strip-pause { display: none; }
@@ -367,3 +369,23 @@ footer { padding: var(--sp-10, 64px) 0; border-top: 1px solid var(--line); color
   .fig, .fig:first-child { padding: var(--sp-4, 16px) 0 var(--sp-5, 24px); }
   .pair article { padding: var(--sp-5, 24px); }
 }
+
+/* (v372) 1. the drawing demo in the hero: the app's own drawing, in a frame that leans back and lies flat as you scroll */
+.hero-draw { margin-top: var(--sp-10, 64px); perspective: 1400px; }
+.hero-draw .draw-host { display: block; width: 100%; max-width: 920px; min-height: 480px; border: 1px solid var(--night-line); border-radius: var(--r-lg); background: #121216; box-shadow: 0 40px 90px var(--shade); transform-origin: 50% 0; transform: rotateX(calc((1 - var(--flat, 1)) * 16deg)) scale(calc(.94 + var(--flat, 1) * .06)); will-change: transform; }
+/* 2. highlight on any tab: the lesson page, now with browser tabs */
+#tabs { margin-bottom: var(--sp-12, 96px); overflow-x: clip; overflow-y: visible; } /* (Cassie by the page leans out a little: never past the screen) */
+#tabs .tabs-try { margin-top: var(--sp-7, 40px); }
+#tabs .try-note { color: var(--mute); } /* (on the light page, not the dark hero) */
+.try-bar { flex-wrap: nowrap; min-width: 0; }
+.try-tabs { display: flex; gap: 4px; margin-left: var(--sp-2, 8px); min-width: 0; flex: 1; } /* (the tabs share the bar, as a browser's do: a long name ends in …) */
+.try-tabs::-webkit-scrollbar { display: none; }
+.try-tabs button { flex: 0 1 auto; min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 44px; padding: 0 14px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--mute); font: 600 13px/1 var(--sans); cursor: pointer; }
+.try-tabs button:hover { color: var(--ink); }
+.try-tabs button[aria-selected="true"] { background: var(--page-2); border-color: var(--line); color: var(--ink); }
+/* the hackathon demo: no prices until 23 December */
+.demo-note { display: none; }
+.demo-free .demo-note { display: block; }
+.demo-free #pricing, .demo-free .price-link, .demo-free .price-faq { display: none !important; }
+.demo-line { margin: var(--sp-5, 24px) 0 0; padding: var(--sp-2, 8px) var(--sp-4, 16px); display: none; width: fit-content; max-width: 100%; border-radius: 999px; border: 1px solid var(--night-line); color: var(--night-ink); font-size: 14.5px; }
+.demo-free .demo-line { display: block; }

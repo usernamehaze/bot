@@ -176,3 +176,31 @@ function tryIt() {
 }
 
 tryIt();
+
+/* ========== (v372) the browser tabs over the lesson page: each tab is another page to highlight on ========== */
+const TABS = {
+  wiki: `<h3>Photosynthesis</h3><p class="tp-meta">From Wikipedia, the free encyclopedia</p>
+    <p class="tp-text"><b data-term>Photosynthesis</b> is how plants turn sunlight into food. With the green pigment <b data-term>chlorophyll</b>, a leaf takes in <b data-term>carbon dioxide</b> and water and makes <b data-term>glucose</b>, giving off oxygen.</p>
+    <p class="tp-text">Later, the plant’s own <b data-term>mitochondria</b> break that glucose down in <b data-term>cellular respiration</b>, making <b data-term>ATP</b> for every <b data-term>cell</b>.</p>`,
+  doc: `<h3>Bio quiz on Friday</h3><p class="tp-meta">My notes · last edited 2 minutes ago</p>
+    <p class="tp-text">Remember: <b data-term>ATP</b> is the energy of the <b data-term>cell</b>, and it is made in the <b data-term>mitochondria</b>.</p>
+    <p class="tp-text"><b data-term>Photosynthesis</b> makes <b data-term>glucose</b> and oxygen. <b data-term>Cellular respiration</b> uses them up and gives off <b data-term>carbon dioxide</b>.</p>`,
+};
+(function tabs() {
+  const body = $('#try-page .tp-body'), list = $('.try-tabs');
+  if (!body || !list) return;
+  TABS.pdf = body.innerHTML;
+  list.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]'); if (!b || b.getAttribute('aria-selected') === 'true') return;
+    $$('[data-tab]', list).forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    const x = $('#try-pop .tp-x'); if (x && !$('#try-pop').hidden) x.click();
+    body.innerHTML = TABS[b.dataset.tab];
+  });
+  // the arrow keys move between tabs, as tabs do
+  list.addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    const all = $$('[data-tab]', list), i = all.findIndex((x) => x.getAttribute('aria-selected') === 'true'), n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+    n.focus(); n.click(); e.preventDefault();
+  });
+})();
+

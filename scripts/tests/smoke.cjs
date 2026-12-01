@@ -77,17 +77,18 @@ async function googleTap(page, ctx, who) {
 }
 // an ID token signed with the fake server's test keys (like Google's or Apple's)
 const idToken = async (o) => (await fetch(SERVER + '/__idtoken', { method: 'POST', body: JSON.stringify(o) })).text();
-async function open(browser, { server = true, state = {}, fakeGroq, lite = 'on', device = 'Pixel 7', viewport, touch, scale, setup, noOffline, ph, book } = {}) {
+async function open(browser, { server = true, state = {}, fakeGroq, lite = 'on', device = 'Pixel 7', viewport, touch, scale, setup, noOffline, ph, book, demo } = {}) {
   const ctx = await browser.newContext({ ...devices[device], ...(viewport ? { viewport } : {}), ...(ph ? { timezoneId: 'Asia/Manila', locale: 'en-PH' } : {}), // (ph: a student in the Philippines, who sees prices in pesos)
     ...(touch ? { hasTouch: true } : {}), ...(scale ? { deviceScaleFactor: scale } : {}), ...(noOffline ? { serviceWorkers: 'block' } : {}), acceptDownloads: true }); // (noOffline: no offline cache, which fetches files on its own)
   const seed = state && { profile: PROFILE, seenVersion: APP_VERSION, analytics: { usage: true, topics: false }, lite, tab: 'chat', plan: { plan: 'pro', until: 0 }, ...state }; // (Pro, so the Plus extras are there; a test passes plan: null for Free)
-  await ctx.addInitScript(([srv, seedJson, book]) => {
+  await ctx.addInitScript(([srv, seedJson, book, demo]) => {
+    if (demo) window.CASSIE_NO_DEMO = false; // (v372: the hackathon demo, off in every other test, on in the v372 test)
     window.CASSIE_SERVER = srv; // '' = no server (never the real one in tests)
     if (!book) window.CASSIE_NO_BOOK = true; // (the AI's own drawing is what most tests check; v310 turns the book on)
     window.CASSIE_BOOK_MS = 0; // (v332: her short sketching pause before a book drawing: the v332 test checks it, the rest skip it)
     window.CASSIE_READ_SPEED = 0; // (v334: her pause to read each step while drawing: the v334 test checks it, the rest skip it)
     if (seedJson && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('cassie.deskPage', 'chat'); /* (a computer starts on Home, with no ask box: the tests start in a new chat, and the dashboard tests open Home) */ localStorage.setItem('cassie.v2', seedJson); localStorage.setItem('cassie.labs.ui', '{"tries":"max"}'); sessionStorage.setItem('seeded', '1'); } // (the tests read the goals: keep "Try this" open on phone screens)
-  }, [server ? SERVER : '', seed ? JSON.stringify(seed) : '', !!book]);
+  }, [server ? SERVER : '', seed ? JSON.stringify(seed) : '', !!book, !!demo]);
   await ctx.route(/pollinations\.ai/, (route) => route.fulfill({ body: PNG, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' } })); // (the picture service allows other sites to use its pictures)
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await ctx.route(/workers\.dev/, (route) => route.abort()); // never touch the real Cassie server
@@ -1414,6 +1415,44 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v372 the website leads with the drawing (a live drawing in the hero), then highlighting on any tab (a lesson page with browser tabs); the hackathon demo shows no prices and opens every Plus extra in the app until 23 December, and plans come back by themselves after', async (b) => {
+  // 1. the website, during the demo
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => { window.CASSIE_NO_DEMO = false; });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(APP.replace('app.html', 'index.html'));
+  const hero = await page.evaluate(() => ({ h1: document.querySelector('.hero h1').textContent, frame: !!document.querySelector('.hero #draw-demo'), demo: getComputedStyle(document.querySelector('.demo-line')).display, pricing: getComputedStyle(document.querySelector('#pricing')).display, priceLinks: [...document.querySelectorAll('a[href="#pricing"]')].filter((a) => a.getClientRects().length).length, faq: [...document.querySelectorAll('.price-faq')].filter((d) => d.getClientRects().length).length }));
+  expect(/Cassie draws it/.test(hero.h1) && hero.frame && hero.demo === 'block' && hero.pricing === 'none' && !hero.priceLinks && !hero.faq, 'the drawing leads, and no prices in the demo: ' + JSON.stringify(hero));
+  await page.locator('#draw-demo').scrollIntoViewIfNeeded();
+  const f = page.locator('#draw-demo'); // (its own shadow root: the locators reach inside)
+  await f.locator('.ld .ld-part').first().waitFor({ timeout: 20000 });
+  await f.locator('.dd-chips button:has-text("A linked list")').click();
+  await f.locator('.ld .ld-ds').first().waitFor({ timeout: 15000 });
+  const drew = await f.locator('.ld .ld-title').textContent();
+  expect(/linked list/i.test(drew), 'a chip draws its subject: ' + drew);
+  // the second feature: browser tabs over the lesson page, and highlighting works on each
+  await page.locator('#tabs').scrollIntoViewIfNeeded();
+  await page.click('.try-tabs [data-tab="wiki"]');
+  expect(/Wikipedia/.test(await page.locator('.try-tabs [aria-selected="true"]').textContent()) && /Photosynthesis/.test(await page.locator('#try-page h3').textContent()), 'the Wikipedia tab shows its page');
+  await page.click('#try-page b[data-term]:text-is("chlorophyll")');
+  await page.waitForSelector('#try-pop:not([hidden])');
+  expect(/chlorophyll/.test(await page.locator('#try-pop .tp-q').innerText()), 'highlighting works on the other tab too');
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+  // 2. the website after the demo: the prices are back (the demo flag off stands in for the date)
+  const ctx2 = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  const p2 = await ctx2.newPage(); await p2.goto(APP.replace('app.html', 'index.html'));
+  const after = await p2.evaluate(() => ({ pricing: getComputedStyle(document.querySelector('#pricing')).display, demo: getComputedStyle(document.querySelector('.demo-line')).display }));
+  expect(after.pricing !== 'none' && after.demo === 'none', 'after the demo, the prices come back: ' + JSON.stringify(after));
+  await ctx2.close();
+  // 3. the app during the demo: a free student has every Plus extra and is never shown a price
+  const A = await open(b, { device: 'iPhone 13', server: false, demo: true, state: { groqKey: 'gsk_test', plan: null } });
+  const app = await A.page.evaluate(() => { plusSheet('Real 3D', 'x'); return { has: PREMIUM.has(), sheet: !!document.querySelector('.plus-sheet'), cls: document.documentElement.classList.contains('demo-free'), until: new Date(DEMO_FREE_UNTIL).toISOString() }; });
+  expect(app.has && !app.sheet && app.cls && app.until === '2026-12-23T16:00:00.000Z', 'the demo opens every Plus extra, with no price sheet, until the end of 23 December in the Philippines: ' + JSON.stringify(app));
+  expect(!A.errors.length, 'app errors: ' + A.errors.join(' | '));
+  await A.ctx.close();
+});
+
 test('v370 (390x844): the Equation balancer never shows NaN after another equation; Stoichiometry takes your own reaction with any element; the Chance machine shows the exact count of every outcome; a metal falls into the water instead of jumping there', async (b) => {
   const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', level: 'college' } });
   // 1. the balancer: a product picked in a longer equation, then a shorter one
@@ -1486,7 +1525,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=371'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=372'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -1534,7 +1573,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=371'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=372'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
@@ -15763,7 +15802,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
   const { contrastIssues } = require('./ui-checks.cjs');
   const sw = fs.readFileSync(fileAt('sw.js'), 'utf8');
   expect(/'landing\/home\.css'/.test(sw) && /'landing\/try\.js'/.test(sw) && !/landing\/(story|desk|play)\./.test(sw), 'the offline copy has the new page’s files, not the old ones');
-  for (const [w, h, maxH] of [[390, 844, 17000], [1280, 800, 11500]]) { // (v361: 17,000 on a phone and 11,500 on a computer, for six tools and Answers you can check)
+  for (const [w, h, maxH] of [[390, 844, 19000], [1280, 800, 13500]]) { // (v361: 17,000 on a phone and 11,500 on a computer, for six tools and Answers you can check; v372: and the live drawing in the hero, with the tabs demo)
     for (const scheme of ['light', 'dark']) {
       const ctx = watchCsp(await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, serviceWorkers: 'block', ...(w < 500 ? { isMobile: true, hasTouch: true } : {}) }));
       const page = await ctx.newPage();
@@ -15782,7 +15821,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
           hrefs: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
           height: document.documentElement.scrollHeight,
           canvases: document.querySelectorAll('canvas').length,
-          loops: document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().iterations === Infinity).map((a) => a.effect.target.className || a.effect.target.parentElement.className),
+          loops: document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().iterations === Infinity).map((a) => { const t = a.effect.target, host = t.getRootNode && t.getRootNode().host; return host ? 'live drawing ' + host.id : (typeof t.className === 'string' && t.className) || t.parentElement.className; }), // (v372: the hero's live drawing moves, in its own shadow root)
           cards: document.querySelectorAll('.how-card').length,
           sticky: getComputedStyle(document.querySelector('.how-card')).position,
           who: [...document.querySelectorAll('.who h3')].map((e) => e.textContent),
@@ -15798,7 +15837,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
       for (const need of ['start.html', 'rescue.html', 'let.html', 'privacy.html', 'terms.html', 'support.html', 'bot.html', '#pricing', '#faq']) expect(L.hrefs.includes(need), `${tag}: a link to ${need}`);
       expect(L.hrefs.some((x) => x === "https://chromewebstore.google.com/detail/hnafgijhojdheggkcjliffbgpdhikbpj"), `${tag}: the extension in the Chrome Web Store`);
       expect(L.height <= maxH, `${tag}: a short page (was 26,600px on a computer and 33,900px on a phone): ${L.height}px`);
-      expect(L.canvases <= 1 && L.loops.every((c) => /subjects/.test(c)), `${tag}: one moving background, and only the subjects strip loops (the button's light turns 3 times, then rests): ` + JSON.stringify([L.canvases, L.loops]));
+      expect(L.canvases <= 1 && L.loops.every((c) => /subjects|live drawing draw-demo/.test(c)), `${tag}: one moving background, and only the subjects strip (and v372 the hero's live drawing) loops (the button's light turns 3 times, then rests): ` + JSON.stringify([L.canvases, L.loops]));
       expect(await page.evaluate(() => document.querySelector('.subjects').classList.contains('off') && getComputedStyle(document.querySelector('.subjects ul')).animationPlayState === 'paused'), `${tag}: the strip rests while off screen`);
       // the study tools: three figures that draw themselves in, one after another
       const F = await page.evaluate(async () => {
@@ -15816,8 +15855,8 @@ test('the landing page is calm, like linear.app: one message and one button in t
           f.scrollIntoView({ behavior: 'instant', block: 'center' }); await new Promise((r) => setTimeout(r, 200));
           const mover = f.querySelector('.dot') || f.querySelector('g'), box = f.querySelector('svg').getBoundingClientRect();
           const at = () => { const r = mover.getBoundingClientRect(); return [Math.round(r.left - box.left), Math.round(r.top - box.top)].join(','); };
-          const a = at(); await new Promise((r) => setTimeout(r, 1100));
-          out.push({ a, b: at(), paused: f.querySelector('svg').animationsPaused() });
+          const a = at(); await new Promise((r) => setTimeout(r, 1100)); const b2 = at(); await new Promise((r) => setTimeout(r, 700));
+          out.push({ a, b: b2 !== a ? b2 : at(), paused: f.querySelector('svg').animationsPaused() }); // (v372: a third look, so a bob that is back at the same height 1.1 s later still counts)
         }
         return out;
       });
@@ -15838,10 +15877,10 @@ test('the landing page is calm, like linear.app: one message and one button in t
       expect(mid.lit > early.lit && mid.lit < mid.n && done.lit === done.n && mid.onScreen && done.onScreen, `${tag}: the sentence stays on screen and comes into focus as you scroll: ` + JSON.stringify([early, mid, done]));
       // the hero's lesson page leans back at the top and lies flat once scrolled
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(200);
-      const lean = await page.evaluate(() => getComputedStyle(document.querySelector('.hero-try .try-win')).transform);
+      const lean = await page.evaluate(() => getComputedStyle(document.querySelector('.hero-draw .draw-host')).transform);
       await page.evaluate(() => scrollTo({ top: innerHeight, behavior: 'instant' })); await page.waitForTimeout(200);
-      const flat = await page.evaluate(() => getComputedStyle(document.querySelector('.hero-try .try-win')).transform);
-      expect(lean !== flat && /matrix3d/.test(lean) && (flat === 'none' || /^matrix\(1, 0, 0, 1/.test(flat) || /matrix3d\(1, 0, 0, 0, 0, 1, 0/.test(flat)), `${tag}: the lesson page leans back, then lies flat: ` + [lean, flat].join(' / '));
+      const flat = await page.evaluate(() => getComputedStyle(document.querySelector('.hero-draw .draw-host')).transform);
+      expect(lean !== flat && /matrix3d/.test(lean) && (flat === 'none' || /^matrix\(1, 0, 0, 1/.test(flat) || /matrix3d\(1, 0, 0, 0, 0, 1, 0/.test(flat)), `${tag}: the drawing demo (v372; before, the lesson page) leans back, then lies flat: ` + [lean, flat].join(' / '));
       // readable everywhere, once each part has arrived
       await page.evaluate(() => document.querySelectorAll('.rv').forEach((e) => e.classList.add('in')));
       const bad = [];
@@ -15859,7 +15898,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
   // Reduce Motion: everything is there at once, the sentence fully lit
   const rm = await b.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
   const p2 = await rm.newPage(); await p2.goto(APP.replace('app.html', 'index.html'));
-  const R = await p2.evaluate(() => ({ hidden: [...document.querySelectorAll('.rv')].filter((e) => getComputedStyle(e).opacity !== '1').length, dim: [...document.querySelectorAll('[data-say] span')].filter((e) => !e.classList.contains('lit')).length, loops: document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().iterations === Infinity).length, lean: getComputedStyle(document.querySelector('.hero-try .try-win')).transform }));
+  const R = await p2.evaluate(() => ({ hidden: [...document.querySelectorAll('.rv')].filter((e) => getComputedStyle(e).opacity !== '1').length, dim: [...document.querySelectorAll('[data-say] span')].filter((e) => !e.classList.contains('lit')).length, loops: document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().iterations === Infinity).length, lean: getComputedStyle(document.querySelector('.hero-draw .draw-host')).transform }));
   expect(!R.hidden && !R.dim && !R.loops && R.lean === 'none', 'Reduce Motion: nothing waits to fade in or light up, nothing loops or leans: ' + JSON.stringify(R));
   expect(await p2.evaluate(() => [...document.querySelectorAll('.fig svg')].every((s) => s.animationsPaused())), 'Reduce Motion: the drawings stay still');
   await rm.close();
@@ -18710,7 +18749,7 @@ test('extension: drop a PDF, words or a photo on Cassie’s Island on any page',
   const launch = async () => {
     const browser = await chromium.launch(fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {});
     const newContext = browser.newContext.bind(browser);
-    browser.newContext = async (...a) => watchCsp(await newContext(...a));
+    browser.newContext = async (...a) => { const c = watchCsp(await newContext(...a)); await c.addInitScript(() => { window.CASSIE_NO_DEMO = true; }); return c; }; // (v372: the hackathon demo is off unless a test turns it on)
     return browser;
   };
   const only = process.argv[2];
