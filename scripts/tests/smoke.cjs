@@ -1529,7 +1529,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=375'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=376'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -1577,7 +1577,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=375'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=376'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
@@ -13054,14 +13054,14 @@ test('Every box responds and moves the same way: Today’s Lab opens its simulat
     if (!phone) {
       // 2. every sidebar tool opens what it says
       const tool = async (name) => { await page.evaluate(() => deskGo('home')); await page.waitForTimeout(400); if (await page.$eval('#side-menu-toggle', (x) => x.getAttribute('aria-expanded')) !== 'true') await page.click('#side-menu-toggle'); const btn = page.locator('#side-tools button').filter({ hasText: name }).first(); await btn.scrollIntoViewIfNeeded(); await btn.click(); await page.waitForTimeout(1200); };
-      for (const [name, words] of [['Explain a topic', 'Explain this topic simply'], ['Quiz me', 'Quiz me on'], ['Solve step by step', 'Solve this step by step'], ['Make study notes', 'Summarize this into clean study notes'], ['Research a topic', 'Research this topic']]) {
+      for (const [name, words] of [['Explain a topic', 'Explain this topic simply'], ['Solve step by step', 'Solve this step by step'], ['Make study notes', 'Summarize this into clean study notes']]) { // (v376: Quiz me and Research are in the + menu, not the side menu)
         await tool(name);
         const box = await page.evaluate(() => { const t = document.getElementById('prompt-input'), r = t.getBoundingClientRect(); return { v: t.value, shown: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight, focus: document.activeElement === t, home: !!document.querySelector('.desk-home') }; });
         expect(box.v.startsWith(words) && box.shown && box.focus && !box.home, `${where}: ${name} opens the chat with its words in the box, ready to type: ` + JSON.stringify(box));
       }
       // (v375) Learn once in the menu: no "Learn: try a simulation" or "Explore in 3D (in Learn)" under the Learn button
       const menu = await page.evaluate(() => [...document.querySelectorAll('#sidebar .app-label, #side-tools button span')].map((e) => e.textContent.trim()).filter(Boolean));
-      expect(menu.filter((x) => /\bLearn\b/.test(x)).length === 1 && new Set(menu).size === menu.length, `${where}: every menu item once, Learn once: ` + menu.join(', '));
+      expect(menu.filter((x) => /\bLearn\b/.test(x)).length === 1 && !menu.some((x) => /^(Quiz me|Research a topic)$/.test(x)) && new Set(menu).size === menu.length, `${where}: every menu item once, Learn once: ` + menu.join(', '));
       await tool('Study together');
       expect(await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.getClientRects().length && /study room/i.test(d.getAttribute('aria-label') || ''))), `${where}: Study together opens the study room`); await shut(page);
       // 3. the boxes on Chats, Study plan, Calendar, Progress and Games: a mouse lifts one 3px, a press sinks it to .98
