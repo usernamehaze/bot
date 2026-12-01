@@ -345,6 +345,7 @@ const chanceLab = {
         const ty = bottom - (M.p[i] / maxP) * chartH;
         ctx.setLineDash([4, 3]); line(ctx, [[x + bw * 0.08, ty], [x + bw * 0.92, ty]], INK, 1.5); ctx.setLineDash([]);
         text(ctx, o, x + bw / 2, bottom + 16, INK, 'center');
+        if (sn) { const c = (sc[i] || 0).toLocaleString(); text(ctx, bw >= 64 ? `${c} (${num(f * 100, 3)}%)` : c, x + bw / 2, bottom - bh2 - 5, INK, 'center'); } // (v370: the exact count on every bar)
       });
       text(ctx, '- - theory', w - 8, top + 22, INK, 'right');
     });
@@ -374,7 +375,7 @@ const chanceLab = {
       shown = { counts: counts.slice(), n };
       const list = [['Trials', n.toLocaleString()]];
       if (mode === 'coin') list.push(['Heads in a row', String(streak)]);
-      M.out.forEach((o, i) => { if (M.out.length <= 6 || counts[i] === Math.max(...counts)) list.push([o, `${n ? num((counts[i] / n) * 100) : 0}% (theory ${num(M.p[i] * 100)}%)`]); });
+      M.out.forEach((o, i) => list.push([o, `${counts[i].toLocaleString()} (${n ? num((counts[i] / n) * 100) : 0}%; theory ${num(M.p[i] * 100)}%)`])); // (v370: how many exactly, for every outcome)
       st.set(list);
       cv.redraw();
     }

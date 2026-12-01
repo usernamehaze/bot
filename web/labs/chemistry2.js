@@ -162,7 +162,10 @@ const metalsLab = {
         bubbles.forEach((b) => { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(bx + b.x * bw, by + 20 + b.y * (bh - 20), b.r, 0, Math.PI * 2); ctx.stroke(); });
         if (run) {
           const floats = M[2] < 1, size = Math.max(0, 14 * (1 - run.used)), melted = M[3] >= 0.7;
-          const x = bx + run.x * bw, y = run.y < 0 ? by + 20 + run.y * 60 : floats ? by + 20 - size * 0.4 : by + bh - size - 3;
+          const surf = by + 20, rest = floats ? by + 20 - size * 0.4 : by + bh - size - 3; let x = bx + run.x * bw, y;
+          // (v370) it falls from where you let go, faster and faster, then sinks (or floats) in the water
+          if (run.y < 0) { const t = 1 + run.y, x0 = run.sx != null ? run.sx : x, y0 = run.sy != null ? run.sy : by - 40; x = x0 + (x - x0) * t; y = y0 + (surf - y0) * t * t; }
+          else y = floats ? rest : surf + (rest - surf) * (1 - (1 - Math.min(1, run.sink || 0)) ** 2);
           if (size > 0.5) {
             ctx.fillStyle = '#cfcfd4';
             if (melted && run.y >= 0) { ctx.beginPath(); ctx.arc(x, y, size * 0.8, 0, Math.PI * 2); ctx.fill(); } else ctx.fillRect(x - size / 2, y - size / 2, size, size);
@@ -197,8 +200,9 @@ const metalsLab = {
     const tick = clock((dt) => {
       const M = METALS[pick];
       if (run) {
-        if (run.y < 0) run.y = Math.min(0, run.y + dt * 2.5);
+        if (run.y < 0) run.y = Math.min(0, run.y + dt * 1.3); // (v370: a real fall, not a jump)
         else {
+          run.sink = Math.min(1, (run.sink || 0) + dt * 1.4);
           const rate = steam ? (M[4] || 0) : M[3];
           run.used = Math.min(1, run.used + dt * rate * 0.06);
           run.progress = Math.min(1, run.progress + dt * rate * 0.08);
@@ -223,12 +227,12 @@ const metalsLab = {
         return false;
       },
       move(p) { if (heldM) { heldM.x = p.x; heldM.y = p.y; heldM.moved = true; cv.redraw(); } },
-      up(p) { if (!heldM) return; const inside = p.x > geoM.bx && p.x < geoM.bx + geoM.bw && p.y > geoM.by - 20; heldM = null; if (inside) { drop(); if (run) run.x = Math.max(0.08, Math.min(0.92, (p.x - geoM.bx) / geoM.bw)); } cv.redraw(); },
+      up(p) { if (!heldM) return; const inside = p.x > geoM.bx && p.x < geoM.bx + geoM.bw && p.y > geoM.by - 20; heldM = null; if (inside) { drop(p); if (run) run.x = Math.max(0.08, Math.min(0.92, (p.x - geoM.bx) / geoM.bw)); } cv.redraw(); },
     });
-    function drop() {
+    function drop(at) {
       const M = METALS[pick];
       if (steam && M[4] == null) { msg.textContent = `${M[0]} already reacts with cold water. It would be far too dangerous in steam. Try it in cold water.`; return; }
-      run = { y: steam ? 0 : -1, x: 0.5, used: 0, progress: 0 };
+      run = { y: steam ? 0 : -1, x: 0.5, used: 0, progress: 0, sink: 0, sx: at && at.x != null ? at.x : geoM ? geoM.chunk[0] : null, sy: at && at.y != null ? at.y : 14 }; // (from the button: from the top, so you see it fall)
       bubbles.length = 0;
       msg.textContent = '';
       if (!steam && M[2] < 1 && M[3] > 0.1) api.check(0);
@@ -237,7 +241,7 @@ const metalsLab = {
       report();
     }
     const ov = overlay(stage, 'bl');
-    button(ov, steam ? 'Heat it in steam' : 'Drop it in', drop, 'main big');
+    button(ov, steam ? 'Heat it in steam' : 'Drop it in', () => drop(), 'main big');
     const g = group(panel, 'Metal');
     const metalSeg = seg(g, { options: METALS.map((mm, i) => [i, `${mm[0]} (${mm[1]})`]), value: pick, onChange: (v) => { pick = +v; run = null; bubbles.length = 0; report(); } });
     seg(group(panel, 'With'), { options: [[false, 'Cold water'], [true, 'Steam']], value: steam, onChange: (v) => { steam = v === true || v === 'true'; run = null; ov.querySelector('button').textContent = steam ? 'Heat it in steam' : 'Drop it in'; report(); } });

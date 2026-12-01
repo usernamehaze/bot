@@ -723,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=369'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=370'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -783,8 +783,7 @@ export async function render(host, rawSpec, opts = {}) {
       setSay(p.say || p.label); hint.textContent = `Showing: ${p.label}`;
       askBtn.hidden = !opts.onAsk; setLabel(askBtn, `Ask about the ${p.label}`); askBtn.onclick = () => opts.onAsk(p, spec);
     };
-    if (spec.parts.some((p) => p.shapes.some((sh) => sh.t === 'sci' && String(sh.kind) === 'ptable'))) { view.hintText = spec.mode === '3d' ? 'Drag to turn it. Tap an element to read about it' : 'Tap an element to read about it'; hint.textContent = view.hintText; }
-    if (spec.parts.some((p) => p.shapes.some((sh) => sh.t === 'sci' && String(sh.kind) === 'ptable'))) { view.hintText = spec.mode === '3d' ? 'Drag to turn it. Tap an element to read about it' : 'Tap an element to read about it'; hint.textContent = view.hintText; }
+    if (spec.parts.some((p) => p.shapes.some((sh) => sh.t === 'sci' && String(sh.kind) === 'ptable'))) { if (spec.mode === '3d' && !host.classList.contains('ld-nolabels')) { const lb = acts.querySelector('.ld-labels-btn'); if (lb) lb.click(); } view.hintText = spec.mode === '3d' ? 'Drag to turn it. Tap an element to read about it' : 'Tap an element to read about it'; hint.textContent = view.hintText; }
     view.onItem = (it) => { // (v369) one element of a periodic table
       allBtn.hidden = !it;
       if (!it) { setSay(spec.summary || spec.intro || ''); hint.textContent = view.hintText; askBtn.hidden = true; return; }
@@ -4032,6 +4031,9 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v336) and, as there, two fingers (or a right drag) move it, so you can go to the part you zoomed into; your own touch
   // always wins over a glide of hers, and the view stays where you left it
   controls.enablePan = true; controls.screenSpacePanning = true;
+  controls.dampingFactor = 0.08; controls.rotateSpeed = 0.7; controls.zoomSpeed = 1.1; // (v370: the same feel as Learn's body systems)
+  const flatTable = spec.parts.some((p) => p.shapes.some((sh) => sh.t === 'sci' && String(sh.kind) === 'ptable'));
+  if (flatTable) controls.maxPolarAngle = Math.PI * 0.47; // (a table lying flat: look at it from above, never from underneath)
   let userMoved = false;
   controls.addEventListener('start', () => { userMoved = true; camTo = null; aimTo = null; });
   if (!zoom) stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) e.stopPropagation(); }, { capture: true }); // (a model that floats over a page: the wheel still scrolls the page; v337: a pinch, on a phone or a trackpad, zooms the model, as in the Labs' anatomy)
@@ -4058,7 +4060,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=369'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=370'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -4215,7 +4217,13 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   const elPick3 = (cell) => {
     if (elOn3) elOn3.position.y = 0;
     elOn3 = cell && cell !== elOn3 && cell.userData.el ? cell : null;
-    if (elOn3) elOn3.position.y = 0.05;
+    if (elOn3) {
+      elOn3.position.y = 0.05;
+      // (v370) and the camera comes in to it, as a tap does in Learn's body systems
+      const at = new T.Box3().setFromObject(elOn3).getCenter(new T.Vector3()), dist = cam.position.distanceTo(controls.target), dir = cam.position.clone().sub(controls.target).normalize();
+      userMoved = true; aimTo = at.clone(); camTo = at.clone().add(dir.multiplyScalar(Math.max(controls.minDistance * 2, dist * 0.55)));
+      if (still()) { controls.target.copy(aimTo); cam.position.copy(camTo); aimTo = camTo = null; }
+    }
     view.onItem && view.onItem(elOn3 ? elInfo(elOn3.userData.el) : null);
   };
   // a tap (not a drag) picks the part under the finger

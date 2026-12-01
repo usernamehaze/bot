@@ -2,6 +2,7 @@
    base and watch the pH, and build an atom from protons, neutrons and electrons. */
 import { INK, DIM, FAINT, GRID, C, el, esc, num, canvas, clock, drag, group, slider, seg, button, row, stats, stepper, line, dot, text, arrow, gcd, overlay } from './kit.js';
 import { viewSwitch } from './bench3d.js';
+import { ATOMIC_MASS } from './elements.js';
 
 /* ---------------- Balancing equations ---------------- */
 // "Ca(OH)2" → { Ca: 1, O: 2, H: 2 }; also [ ], hydrates (CuSO4·5H2O) and leading numbers
@@ -87,7 +88,7 @@ const EXAMPLES = [
   ['Metal + acid', 'Al + HCl -> AlCl3 + H2'], ['Tricky one', 'KMnO4 + HCl -> KCl + MnCl2 + H2O + Cl2'],
 ];
 // standard atomic weights (IUPAC, conventional values, g/mol), for moles and yields
-const ATOMIC_MASS = { H: 1.008, He: 4.0026, Li: 6.94, C: 12.011, N: 14.007, O: 15.999, F: 18.998, Na: 22.990, Mg: 24.305, Al: 26.982, Si: 28.085, P: 30.974, S: 32.06, Cl: 35.45, K: 39.098, Ca: 40.078, Mn: 54.938, Fe: 55.845, Cu: 63.546, Zn: 65.38, Br: 79.904, Ag: 107.87, I: 126.90, Ba: 137.33, Pb: 207.2 };
+// (v370) every element's weight, so any reaction can be worked out (labs/elements.js)
 const molarMass = (atoms) => { let m = 0; for (const e in atoms) { if (!ATOMIC_MASS[e]) return null; m += ATOMIC_MASS[e] * atoms[e]; } return m; };
 const balanceLab = {
   id: 'balance', name: 'Equation balancer', subject: 'chemistry', levels: ['hs', 'college'], topic: 'balancing chemical equations and conservation of mass',
@@ -134,7 +135,7 @@ const balanceLab = {
     // the limiting reactant: grams → moles → how many times the reaction can run → the most product
     function limitStep() {
       const nl = eq.left.length, sec = el('section', 'lab-limit');
-      if (prodJ < nl) prodJ = nl;
+      if (prodJ < nl || prodJ >= eq.all.length) prodJ = nl; // (v370: a product picked in another equation is not one of this one's)
       sec.innerHTML = `<h4>Limiting reactant</h4><p class="lab-note">Type the grams of each reactant you have.</p><div class="lab-limit-in"></div><label class="lab-limit-prod"><span>Product</span><select aria-label="Which product"></select></label><ol class="lab-limit-work" aria-live="polite"></ol>`;
       const ins = sec.querySelector('.lab-limit-in');
       eq.left.forEach((f, j) => { const l = el('label', 'lab-limit-row'); l.innerHTML = `<span>${sub2(f)}</span><input type="number" min="0" step="any" inputmode="decimal" aria-label="Grams of ${esc(f)}"><i>g</i>`; const inp = l.querySelector('input'); inp.dataset.j = String(j); if (grams[f] != null) inp.value = grams[f]; inp.addEventListener('input', () => { grams[f] = inp.value; work(); }); ins.appendChild(l); });
@@ -227,7 +228,9 @@ const phLab = {
       text(ctx, b.label, x, y + 32, DIM, 'center');
     }
     const cv = canvas(stage, (ctx, w, h) => {
-      const p = pH(), bw = Math.min(170, w * 0.32), bx = 30, by = 110, bh = Math.min(240, h - 170);
+      // (v370) the beaker and the scale sit together in the middle, above the Drip buttons
+      const foot = 64, H2 = h - foot, p = pH(), bw = Math.min(170, w * 0.32), sw = 18, labW = w - (bw + 80 + sw) > 190 ? 130 : 0;
+      const total = bw + 80 + sw + (labW ? 12 + labW : 0), bx = Math.max(16, (w - total) / 2), by = 110, bh = Math.max(60, Math.min(240, H2 - 160));
       bottles.acid.home = [bx + 22, 40]; bottles.base.home = [bx + bw - 22, 40];
       geoB = { bx, by, bw, bh };
       const fill = Math.min(1, (V0 + Va + Vb) / 250);
@@ -246,12 +249,12 @@ const phLab = {
         text(ctx, `pH ${p.toFixed(2)}`, bx + bw / 2, by + bh + 34, INK, 'center');
       }
       // the scale, with everyday things
-      const sx = bx + bw + 80, sw = 18, sh = h - 60, Y = (v) => 30 + (sh * v) / 14;
+      const sx = bx + bw + 80, sh = H2 - 60, Y = (v) => 30 + (sh * v) / 14;
       for (let v = 0; v < 14; v += 0.25) { ctx.fillStyle = universal(v); ctx.fillRect(sx, Y(v), sw, sh / 56 + 1); }
       for (let v = 0; v <= 14; v += 2) text(ctx, String(v), sx - 6, Y(v) + 4, DIM, 'right');
-      if (w > sx + 150) SCALE.forEach(([v, n]) => { line(ctx, [[sx + sw, Y(v)], [sx + sw + 8, Y(v)]], DIM, 1); text(ctx, n, sx + sw + 12, Y(v) + 4, DIM); });
+      if (labW) { let last = -1e9; SCALE.forEach(([v, n]) => { const ly = Math.max(Y(v), last + 15); last = ly; line(ctx, [[sx + sw, Y(v)], [sx + sw + 6, Y(v)], [sx + sw + 10, ly]], DIM, 1); text(ctx, n, sx + sw + 13, ly + 4, DIM); }); } // (never on top of each other)
       ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(sx - 2, Y(p)); ctx.lineTo(sx - 14, Y(p) - 7); ctx.lineTo(sx - 14, Y(p) + 7); ctx.fill();
-      text(ctx, 'acid', sx + sw / 2, 22, DIM, 'center'); text(ctx, 'base', sx + sw / 2, h - 12, DIM, 'center');
+      text(ctx, 'acid', sx + sw / 2, 22, DIM, 'center'); text(ctx, 'base', sx + sw / 2, H2 - 12, DIM, 'center');
       // the path so far: pH against acid/base added
       if (hist.length > 1 && w > 640) {
         const gx = w - 220, gy = 40, gw = 200, gh = 140, xs = hist.map((q) => q[0]), lo = Math.min(-10, ...xs), hi = Math.max(10, ...xs);
@@ -310,7 +313,7 @@ const phLab = {
       },
     });
     // drip straight into the beaker
-    const ov = overlay(stage, 'bl');
+    const ov = overlay(stage, 'bc'); // (v370: under the beaker and scale, in the middle)
     button(ov, 'Drip acid', () => add(true, 0.05));
     button(ov, 'Drip base', () => add(false, 0.05));
     // Indicator paper: dip it in 8 household liquids (the scale's own values), then sort each one
@@ -464,7 +467,7 @@ const atomLab = {
 /* ---------------- Stoichiometry (v356) ---------------- */
 // grams → moles → moles (from the balanced equation) → grams, and the limiting reactant as real molecules
 const STOICH = [['Water', 'H2 + O2 -> H2O'], ['Rust', 'Fe + O2 -> Fe2O3'], ['Burning methane', 'CH4 + O2 -> CO2 + H2O'], ['Baking soda + vinegar', 'NaHCO3 + CH3COOH -> CH3COONa + H2O + CO2']];
-const ATOM_COLOR = { H: '#ececf2', O: '#e0475a', C: '#5b5b66', N: '#6ea8ff', Fe: '#c47a3a', Na: '#a98bf0', Cl: '#5ad19a', S: '#f2c14e' };
+const ATOM_COLOR = { H: '#ececf2', O: '#e0475a', C: '#5b5b66', N: '#6ea8ff', Fe: '#c47a3a', Na: '#a98bf0', Cl: '#5ad19a', S: '#f2c14e', K: '#8f6be0', Mg: '#7ccf6a', Ca: '#6fbf73', Al: '#b9b9c6', Cu: '#d08a4a', Zn: '#8d96b8', Br: '#a8463a', I: '#8a3fb0', P: '#f0962e', F: '#9be27a', Ag: '#d6d6de', Au: '#e0b84a', Ba: '#46c08a', Li: '#c58cf0', Si: '#d9b88c', Mn: '#9c7ac7', Pb: '#62627a' };
 function molSvg(f, faded) { // a molecule as a little cluster of coloured atoms
   const a = atoms(f), list = []; Object.keys(a).forEach((e) => { for (let i = 0; i < Math.min(a[e], 6); i++) list.push(e); });
   const n = list.length, r = 6.5, w = Math.max(16, 7 + n * 8.5);
@@ -483,12 +486,22 @@ const stoichLab = {
     const box = el('div', 'st');
     stage.appendChild(box);
     const name = (j) => eq.left.concat(eq.right)[j];
+    let err = '';
     function load(text) {
-      src = text; eq = parseEquation(text); co = balance(eq) || eq.all.map(() => 1);
+      // (v370) any reaction: one typed in, with any elements (each one's real atomic weight)
+      let e2 = null, c2 = null;
+      try { e2 = parseEquation(text); } catch (x) { err = x.message; showErr(); return false; }
+      const unknown = [...new Set(e2.all.flatMap((a) => Object.keys(a)))].filter((k) => !ATOMIC_MASS[k]);
+      if (unknown.length) { err = `${unknown.join(', ')} ${unknown.length > 1 ? 'are not elements' : 'is not an element'}. Element symbols start with a capital: Na, Cl, Fe.`; showErr(); return false; }
+      c2 = balance(e2);
+      if (!c2) { err = 'This reaction can’t be balanced in just one way. Check the formulas.'; showErr(); return false; }
+      err = ''; eq = e2;
+      src = text; co = c2;
       from = 0; to = eq.left.length; grams = text === STOICH[0][1] ? 8 : text === STOICH[1][1] ? 56 : text === STOICH[2][1] ? 16 : 10;
-      have = eq.left.map((_, j) => co[j] * 3); if (text === STOICH[0][1]) have = [6, 4];
-      fillSelects(); render();
+      have = eq.left.map((_, j) => Math.min(12, co[j] * 3)); if (text === STOICH[0][1]) have = [6, 4];
+      fillSelects(); render(); return true;
     }
+    function showErr() { const p = box.querySelector('.lab-err') || el('p', 'lab-err'); p.textContent = err; p.setAttribute('role', 'alert'); box.prepend(p); }
     function fillSelects() {
       [selFrom, selTo].forEach((sel, k) => { sel.innerHTML = eq.left.concat(eq.right).map((f, j) => `<option value="${j}">${esc(f)}</option>`).join(''); sel.value = String(k ? to : from); });
       gIn.value = String(grams); steppers.replaceChildren();
@@ -524,6 +537,10 @@ const stoichLab = {
     const chips = row(g, 'lab-chips');
     STOICH.forEach(([t, e]) => button(chips, t, () => { load(e); chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); }, 'chip'));
     chips.querySelector('button').setAttribute('aria-pressed', 'true');
+    // (v370) or your own reaction, with any elements
+    const own = el('form', 'st-own'); own.innerHTML = '<input class="lab-input" spellcheck="false" aria-label="Your own reaction" placeholder="Your own: Mg + HCl -> MgCl2 + H2"><button type="submit" class="lab-btn">Use it</button>';
+    g.appendChild(own);
+    own.addEventListener('submit', (e) => { e.preventDefault(); const t = own.querySelector('input').value.trim(); if (!t) return; if (load(t)) chips.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', 'false')); });
     const g2 = group(panel, 'Grams to grams');
     const line1 = el('div', 'st-pick'); line1.innerHTML = '<label><span>From</span><select aria-label="From"></select></label><label><span>Grams</span><input type="number" min="0" step="any" inputmode="decimal" aria-label="Grams"></label><label><span>To</span><select aria-label="To"></select></label>';
     g2.appendChild(line1);

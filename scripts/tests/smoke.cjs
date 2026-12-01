@@ -1414,6 +1414,46 @@ test('v330 one thing asked for by name is built from the kits, never left to the
   expect(!errors.length, 'page errors: ' + errors.join(' | '));
   await ctx.close();
 });
+test('v370 (390x844): the Equation balancer never shows NaN after another equation; Stoichiometry takes your own reaction with any element; the Chance machine shows the exact count of every outcome; a metal falls into the water instead of jumping there', async (b) => {
+  const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark', level: 'college' } });
+  // 1. the balancer: a product picked in a longer equation, then a shorter one
+  await page.evaluate(() => openLabs('balance')); await page.waitForSelector('.lab-eq');
+  await page.click('.lab-chips button:has-text("Burning methane")');
+  await page.click('.lab-coef button[data-j="1"][data-d="1"]'); await page.click('.lab-coef button[data-j="3"][data-d="1"]');
+  await page.selectOption('.lab-limit select', '3');
+  await page.click('.lab-chips button:has-text("Water")');
+  await page.click('.lab-coef button[data-j="0"][data-d="1"]'); await page.click('.lab-coef button[data-j="2"][data-d="1"]');
+  await page.fill('.lab-limit-row input[data-j="0"]', '4'); await page.fill('.lab-limit-row input[data-j="1"]', '32'); await page.waitForTimeout(200);
+  const lim = await page.evaluate(() => document.querySelector('.lab-limit').innerText);
+  expect(!/NaN|undefined/.test(lim) && /H2O: .* = <?b?.*35\.\d g|35\.\d g/.test(lim), 'the yield after switching equations: ' + lim.slice(-160));
+  // 2. stoichiometry: your own reaction, any element
+  await page.evaluate(() => { document.querySelector('.labs-x') && document.querySelector('.labs-x').click(); openLabs('stoich'); }); await page.waitForSelector('.st-own input');
+  await page.fill('.st-own input', 'Mg + HCl -> MgCl2 + H2'); await page.click('.st-own button');
+  await page.waitForTimeout(200);
+  const st = await page.evaluate(() => ({ eq: document.querySelector('.st-eq').textContent, err: (document.querySelector('.st .lab-err') || {}).textContent || '' }));
+  await page.fill('.st-own input', 'Xx + O2 -> XxO'); await page.click('.st-own button'); await page.waitForTimeout(200);
+  const bad = await page.evaluate(() => (document.querySelector('.st .lab-err') || {}).textContent || '');
+  await page.fill('.st-own input', 'U + F2 -> UF6'); await page.click('.st-own button'); await page.waitForTimeout(200);
+  const u = await page.evaluate(() => document.querySelector('.st').textContent);
+  expect(/Mg.*2 HCl.*MgCl.*H/.test(st.eq) && !st.err && /Xx is not an element/.test(bad) && /UF/.test(u) && !/NaN/.test(u), 'any reaction, any element: ' + JSON.stringify({ st, bad, u: u.slice(0, 120) }));
+  // 3. the chance machine: how many of each, exactly
+  await page.evaluate(() => { document.querySelector('.labs-x') && document.querySelector('.labs-x').click(); openLabs('chance'); }); await page.waitForSelector('.lab-view[data-lab="chance"] .lab-btn');
+  await page.click('.lab-view[data-lab="chance"] .lab-btn:has-text("× 100")'); await page.waitForTimeout(1200);
+  const ch = await page.evaluate(() => document.querySelector('.lab-view[data-lab="chance"] .lab-controls').innerText);
+  const hm = ch.match(/Heads\s+(\d+) \(/), tm = ch.match(/Tails\s+(\d+) \(/);
+  expect(hm && tm && +hm[1] + +tm[1] === 100, 'heads and tails counted exactly: ' + ch.slice(0, 300));
+  // 4. a metal falls into the water: still in the air a moment after it is dropped
+  await page.evaluate(() => { document.querySelector('.labs-x') && document.querySelector('.labs-x').click(); openLabs('metals'); }); await page.waitForSelector('.lab-view[data-lab="metals"] .lab-overlay .lab-btn');
+  const shot = () => page.locator('.lab-view[data-lab="metals"] .lab-stage').screenshot(), before = await shot();
+  await page.click('.lab-view[data-lab="metals"] .lab-overlay .lab-btn'); await page.waitForTimeout(150);
+  const mid = await shot();
+  await page.waitForTimeout(900);
+  const after = await shot();
+  expect(!before.equals(mid) && !mid.equals(after), 'the piece moves on its way down (not there at once)');
+  expect(!errors.length, 'page errors: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 test('v369 (390x844): a data structure is drawn at once as a textbook draws it (a linked list with its values, data and next, head and NULL); a periodic table element can be tapped to read about it, in the chat and in Learn (Chemistry); the board on a phone fills its width and its tools fade at the edge', async (b) => {
   const calls = [];
   const { ctx, page, errors } = await open(b, { device: 'iPhone 13', server: false, book: true, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' }, fakeGroq: (body) => { calls.push(1); return { text: 'ok' }; } });
@@ -1446,7 +1486,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=369'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=370'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -1494,7 +1534,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=369'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=370'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
