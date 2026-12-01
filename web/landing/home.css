@@ -45,7 +45,7 @@ button, input { font-family: inherit; }
 .hero, .final, .nav:not(.light), #try-pop { --focus: var(--night-ink); } /* (the dark bands: a white ring) */
 
 /* ---------- nav: a thin bar, like Linear's ---------- */
-.nav { position: fixed; inset: 0 0 auto; z-index: 50; height: 72px; display: flex; align-items: center; gap: var(--sp-5, 24px); padding: 0 max(16px, calc((100% - 1120px) / 2)); background: color-mix(in srgb, var(--night) 82%, transparent); color: var(--night-ink); border-bottom: 1px solid var(--night-line); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); transition: background .3s, color .3s, border-color .3s; }
+.nav { position: fixed; inset: 0 0 auto; z-index: 50; height: 72px; display: flex; align-items: center; gap: var(--sp-5, 24px); padding: 0 max(16px, calc((100% - 1120px) / 2)); background: color-mix(in srgb, var(--night) 82%, transparent); color: var(--night-ink); border-bottom: 1px solid var(--night-line); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); } /* (v373: it turns light at once: a fading bar under words that changed at once was unreadable for a moment) */
 .nav.light { background: color-mix(in srgb, var(--page) 86%, transparent); color: var(--ink); border-color: var(--line); }
 .brand { display: flex; align-items: center; gap: var(--sp-2, 8px); font-weight: 700; font-size: 18px; letter-spacing: -.01em; text-decoration: none; min-height: var(--tap, 48px); }
 .brand svg { width: 24px; height: 24px; }

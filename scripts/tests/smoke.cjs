@@ -1421,15 +1421,17 @@ test('v372 the website leads with the drawing (a live drawing in the hero), then
   await ctx.addInitScript(() => { window.CASSIE_NO_DEMO = false; });
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(APP.replace('app.html', 'index.html'));
-  const hero = await page.evaluate(() => ({ h1: document.querySelector('.hero h1').textContent, frame: !!document.querySelector('.hero #draw-demo'), demo: getComputedStyle(document.querySelector('.demo-line')).display, pricing: getComputedStyle(document.querySelector('#pricing')).display, priceLinks: [...document.querySelectorAll('a[href="#pricing"]')].filter((a) => a.getClientRects().length).length, faq: [...document.querySelectorAll('.price-faq')].filter((d) => d.getClientRects().length).length }));
-  expect(/Cassie draws it/.test(hero.h1) && hero.frame && hero.demo === 'block' && hero.pricing === 'none' && !hero.priceLinks && !hero.faq, 'the drawing leads, and no prices in the demo: ' + JSON.stringify(hero));
+  const hero = await page.evaluate(() => ({ h1: document.querySelector('.hero h1').textContent, frame: !!document.querySelector('.hero #draw-demo'), hackathon: /hackathon/i.test(document.body.innerText), pricing: getComputedStyle(document.querySelector('#pricing')).display, priceLinks: [...document.querySelectorAll('a[href="#pricing"]')].filter((a) => a.getClientRects().length).length, faq: [...document.querySelectorAll('.price-faq')].filter((d) => d.getClientRects().length).length }));
+  expect(/Understand your lessons/.test(hero.h1) && hero.frame && !hero.hackathon && hero.pricing === 'none' && !hero.priceLinks && !hero.faq, 'the drawing leads, and no prices in the demo: ' + JSON.stringify(hero));
   await page.locator('#draw-demo').scrollIntoViewIfNeeded();
   const f = page.locator('#draw-demo'); // (its own shadow root: the locators reach inside)
-  await f.locator('.ld .ld-part').first().waitFor({ timeout: 20000 });
-  await f.locator('.dd-chips button:has-text("A linked list")').click();
-  await f.locator('.ld .ld-ds').first().waitFor({ timeout: 15000 });
+  await f.locator('.ld .ld-title').first().waitFor({ timeout: 20000 });
+  const chips = await f.locator('.dd-chips button').allTextContents();
+  expect(chips.join() === 'The circulatory system,The water cycle,The periodic table', 'the hero builds these three, in 3D: ' + chips.join());
+  await f.locator('.dd-chips button:has-text("The water cycle")').click();
+  await page.waitForFunction(() => { const r = document.querySelector('#draw-demo').shadowRoot; const t = r && r.querySelector('.ld .ld-title'); return t && /water cycle/i.test(t.textContent); }, null, { timeout: 15000 });
   const drew = await f.locator('.ld .ld-title').textContent();
-  expect(/linked list/i.test(drew), 'a chip draws its subject: ' + drew);
+  expect(/water cycle/i.test(drew), 'a chip builds its subject (in 3D, or flat where the browser has no 3D): ' + drew);
   // the second feature: browser tabs over the lesson page, and highlighting works on each
   await page.locator('#tabs').scrollIntoViewIfNeeded();
   await page.click('.try-tabs [data-tab="wiki"]');
@@ -1442,8 +1444,8 @@ test('v372 the website leads with the drawing (a live drawing in the hero), then
   // 2. the website after the demo: the prices are back (the demo flag off stands in for the date)
   const ctx2 = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   const p2 = await ctx2.newPage(); await p2.goto(APP.replace('app.html', 'index.html'));
-  const after = await p2.evaluate(() => ({ pricing: getComputedStyle(document.querySelector('#pricing')).display, demo: getComputedStyle(document.querySelector('.demo-line')).display }));
-  expect(after.pricing !== 'none' && after.demo === 'none', 'after the demo, the prices come back: ' + JSON.stringify(after));
+  const after = await p2.evaluate(() => ({ pricing: getComputedStyle(document.querySelector('#pricing')).display }));
+  expect(after.pricing !== 'none', 'after the demo, the prices come back: ' + JSON.stringify(after));
   await ctx2.close();
   // 3. the app during the demo: a free student has every Plus extra and is never shown a price
   const A = await open(b, { device: 'iPhone 13', server: false, demo: true, state: { groqKey: 'gsk_test', plan: null } });
@@ -1525,7 +1527,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=372'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=373'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -1573,7 +1575,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=372'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=373'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
@@ -6424,7 +6426,7 @@ test('the landing page’s moving background: it doesn’t measure the page ever
   const c = await page.evaluate(() => ({ ...window.__bg }));
   expect(c.draws - a.draws >= 5, 'the background moves while on screen: ' + JSON.stringify([a, c]));
   expect(c.reads - a.reads <= 2, 'its box isn’t measured every frame: ' + JSON.stringify([a, c]));
-  await page.locator('.nav a', { hasText: 'FAQ' }).first().click();
+  await page.locator('.nav a', { hasText: 'Every tab' }).first().click(); // (v372: the menu's own way down the page; FAQ is in the footer)
   await page.waitForTimeout(800);
   const d = await page.evaluate(() => ({ ...window.__bg }));
   await page.waitForTimeout(1500);
@@ -15855,7 +15857,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
           f.scrollIntoView({ behavior: 'instant', block: 'center' }); await new Promise((r) => setTimeout(r, 200));
           const mover = f.querySelector('.dot') || f.querySelector('g'), box = f.querySelector('svg').getBoundingClientRect();
           const at = () => { const r = mover.getBoundingClientRect(); return [Math.round(r.left - box.left), Math.round(r.top - box.top)].join(','); };
-          const a = at(); await new Promise((r) => setTimeout(r, 1100)); const b2 = at(); await new Promise((r) => setTimeout(r, 700));
+          const a = at(); await new Promise((r) => setTimeout(r, 1100)); const b2 = at(); await new Promise((r) => setTimeout(r, 1600));
           out.push({ a, b: b2 !== a ? b2 : at(), paused: f.querySelector('svg').animationsPaused() }); // (v372: a third look, so a bob that is back at the same height 1.1 s later still counts)
         }
         return out;
