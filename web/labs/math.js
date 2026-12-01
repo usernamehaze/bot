@@ -174,7 +174,7 @@ const fracLab = {
     const fr = ([n, d]) => `${n}/${d}`;
     const mixed = ([n, d]) => { const s = simp([n, d]); if (Math.abs(s[0]) < s[1] || s[1] === 1) return s[1] === 1 ? String(s[0]) : fr(s); const w = Math.trunc(s[0] / s[1]); return `${w} ${Math.abs(s[0] % s[1])}/${s[1]}`; };
     function pies(ctx, [n, d], x, y, r, color, label, which) {
-      const whole = Math.max(1, Math.ceil(n / d)) + (n > 0 && n < 3 * d && n % d === 0 ? 1 : 0); // an empty pie to tap into next
+      const whole = Math.max(1, Math.ceil(n / d)); // (v371: only the pies the fraction fills, no empty one after a full pie)
       for (let k = 0; k < Math.min(3, whole); k++) {
         const cx = x + k * (r * 2 + 10), filled = Math.max(0, Math.min(d, n - k * d));
         pieAt.push({ which, k, cx, cy: y, r, d });

@@ -723,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=370'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=371'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -4060,7 +4060,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=370'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=371'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);
@@ -4221,15 +4221,21 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
       elOn3.position.y = 0.05;
       // (v370) and the camera comes in to it, as a tap does in Learn's body systems
       const at = new T.Box3().setFromObject(elOn3).getCenter(new T.Vector3()), dist = cam.position.distanceTo(controls.target), dir = cam.position.clone().sub(controls.target).normalize();
-      userMoved = true; aimTo = at.clone(); camTo = at.clone().add(dir.multiplyScalar(Math.max(controls.minDistance * 2, dist * 0.55)));
+      userMoved = true; aimTo = at.clone(); camTo = at.clone().add(dir.multiplyScalar(Math.min(dist, Math.max(controls.minDistance * 2, R * 0.5)))); // (v371: in close enough to read a few elements, never closer with each tap)
       if (still()) { controls.target.copy(aimTo); cam.position.copy(camTo); aimTo = camTo = null; }
     }
     view.onItem && view.onItem(elOn3 ? elInfo(elOn3.userData.el) : null);
   };
   // a tap (not a drag) picks the part under the finger
   const ray = new T.Raycaster(), pt = new T.Vector2(); let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  // (v371) a pinch is never a tap: a finger lifted from a two-finger zoom picks nothing and flies nowhere
+  const fingers = new Set(); let many = false, distAtDown = 0;
+  canvas.addEventListener('pointerdown', (e) => { fingers.add(e.pointerId); if (fingers.size > 1) many = true; down = [e.clientX, e.clientY]; distAtDown = cam.position.distanceTo(controls.target); });
+  canvas.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); if (!fingers.size) many = false; down = null; });
   canvas.addEventListener('pointerup', (e) => {
+    fingers.delete(e.pointerId);
+    if (many) { if (!fingers.size) many = false; down = null; return; }
+    if (Math.abs(cam.position.distanceTo(controls.target) - distAtDown) > distAtDown * 0.03) { down = null; return; } // (it zoomed: not a tap)
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     if (e.pointerType === 'touch') { const now = performance.now(); if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap.t = 0; flyIn(e.clientX, e.clientY); return; } lastTap = { t: now, x: e.clientX, y: e.clientY }; }
     const r = canvas.getBoundingClientRect(); pt.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
