@@ -85,7 +85,7 @@
   const app = document.getElementById('app'), tip = document.getElementById('tip');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (n) => (n == null ? '-' : Number(n).toLocaleString());
-  let token = ''; try { token = localStorage.getItem('cassie.stats.token') || ''; } catch (e) {}
+  let token = ''; try { token = sessionStorage.getItem('cassie.stats.token') || ''; localStorage.removeItem('cassie.stats.token'); /* (v378: kept only until the browser closes, never saved on the computer) */ } catch (e) {}
   let days = 30;
 
   const FEATURE_NAMES = {
@@ -103,7 +103,7 @@
   function gate(msg) {
     app.innerHTML = `<div class="gate"><div class="card"><h2>Cassie usage</h2><p class="muted" style="margin:0">Enter the ADMIN_TOKEN you set on the Worker (or the view-only VIEW_TOKEN).</p>
       <input id="tok" type="password" placeholder="Admin token" autocomplete="current-password"><button id="go">Open dashboard</button>${msg ? `<div class="err">${esc(msg)}</div>` : ''}</div></div>`;
-    const go = () => { token = document.getElementById('tok').value.trim(); try { localStorage.setItem('cassie.stats.token', token); } catch (e) {} load(); };
+    const go = () => { token = document.getElementById('tok').value.trim(); try { sessionStorage.setItem('cassie.stats.token', token); } catch (e) {} load(); };
     document.getElementById('go').onclick = go;
     document.getElementById('tok').onkeydown = (e) => { if (e.key === 'Enter') go(); };
   }
@@ -304,7 +304,7 @@
     };
     document.getElementById('plan-give').onclick = () => planCall(true);
     document.getElementById('plan-look').onclick = () => planCall(false);
-    document.getElementById('logout').onclick = () => { try { localStorage.removeItem('cassie.stats.token'); } catch (e) {} token = ''; gate(''); };
+    document.getElementById('logout').onclick = () => { try { sessionStorage.removeItem('cassie.stats.token'); } catch (e) {} token = ''; gate(''); };
     wireLine(rows);
     loadDraws();
     app.querySelectorAll('[data-tip]').forEach((n) => {

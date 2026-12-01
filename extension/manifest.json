@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cassie: Study Tutor",
-  "version": "3.138.0",
+  "version": "3.139.0",
   "description": "Highlight text on any page and ask Cassie for an explanation, answer, or code. Free, no key needed.",
   "homepage_url": "https://askcassie.study/",
   "icons": {
@@ -47,8 +47,7 @@
       "matches": [
         "https://askcassie.study/*",
         "https://www.askcassie.study/*",
-        "https://askcassie.pages.dev/*",
-        "https://usernamehaze.github.io/*"
+        "https://askcassie.pages.dev/*"
       ],
       "js": [
         "bridge.js"
@@ -60,8 +59,7 @@
     "matches": [
       "https://askcassie.study/*",
       "https://www.askcassie.study/*",
-      "https://askcassie.pages.dev/*",
-      "https://usernamehaze.github.io/*"
+      "https://askcassie.pages.dev/*"
     ]
   },
   "permissions": [

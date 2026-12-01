@@ -356,7 +356,7 @@ footer { padding: var(--sp-10, 64px) 0; border-top: 1px solid var(--line); color
 .trust-2 { margin-top: 128px; }
 /* (v361) on a phone the six tools are compact rows: a small drawing beside its words (the page stays short) */
 @media (max-width: 860px) {
-  .fig { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: var(--sp-5, 20px); align-items: start; }
+  .fig { display: grid; grid-template-columns: 112px 1fr; grid-template-rows: auto auto 1fr; column-gap: var(--sp-5, 24px); align-items: start; }
   .fig .fig-n { grid-column: 1 / -1; margin-bottom: var(--sp-3, 12px); }
   .fig svg { grid-column: 1; grid-row: 2 / 4; max-width: 112px; margin: 0; }
   .fig h3, .fig p { grid-column: 2; }
@@ -380,7 +380,7 @@ footer { padding: var(--sp-10, 64px) 0; border-top: 1px solid var(--line); color
 .try-bar { flex-wrap: nowrap; min-width: 0; }
 .try-tabs { display: flex; gap: 4px; margin-left: var(--sp-2, 8px); min-width: 0; flex: 1; } /* (the tabs share the bar, as a browser's do: a long name ends in …) */
 .try-tabs::-webkit-scrollbar { display: none; }
-.try-tabs button { flex: 0 1 auto; min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 44px; padding: 0 14px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--mute); font: 600 13px/1 var(--sans); cursor: pointer; }
+.try-tabs button { flex: 0 1 auto; min-width: 0; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: var(--tap, 48px); padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--mute); font: 600 13px/1 var(--sans); cursor: pointer; }
 .try-tabs button:hover { color: var(--ink); }
 .try-tabs button[aria-selected="true"] { background: var(--page-2); border-color: var(--line); color: var(--ink); }
 /* the hackathon demo: no prices until 23 December */

@@ -2320,7 +2320,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 .offline-note[hidden] { display: none; }
 /* (v347) after a few seconds: a small pill at the top; back online: the short note alone */
 .offline-note { transition: width .25s ease, padding .25s ease; }
-.offline-note.mini, .offline-note.back { width: auto; max-width: calc(100% - 24px); padding: 6px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.offline-note.mini, .offline-note.back { width: auto; max-width: calc(100% - 24px); padding: 8px 16px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .offline-note.mini .off-more, .offline-note.back .off-more { display: none; }
 @media (prefers-reduced-motion: reduce) { .offline-note { transition: none; } }
 /* Cassie types instead of speaking (voice.js): one plain line, said once, never waits for a tap */
@@ -4664,7 +4664,7 @@ html.lite .ld-anim { animation: none !important; }
 .pod-when { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2, 8px); flex-wrap: wrap; margin-top: var(--sp-3, 12px); font-size: var(--fs-sm, .9rem); color: var(--muted); }
 .pod-when .appx-seg button { min-height: 40px; }
 .pod-float { position: fixed; z-index: 2147482500; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-bottom, 0px) + 96px); width: min(420px, calc(100% - 24px)); box-sizing: border-box;
-  display: flex; align-items: center; gap: var(--sp-2, 8px); padding: 8px 8px 8px 14px; border-radius: 999px; background: var(--lg-fill-thick, var(--surface)); border: 1px solid var(--lg-line, var(--border));
+  display: flex; align-items: center; gap: var(--sp-2, 8px); padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--lg-fill-thick, var(--surface)); border: 1px solid var(--lg-line, var(--border));
   -webkit-backdrop-filter: var(--lg-blur); backdrop-filter: var(--lg-blur); box-shadow: var(--lg-edge, none), var(--lg-lift, 0 10px 30px rgba(0,0,0,.35)); color: var(--text); }
 .pod-float .pf-ic svg { width: 22px; height: 22px; display: block; }
 .pod-float .pf-open { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
@@ -4676,7 +4676,7 @@ html.lite .ld-anim { animation: none !important; }
 .pod-float svg { width: 20px; height: 20px; }
 @media (min-width: 761px) { .pod-float { left: auto; right: 24px; transform: none; bottom: 24px; } }
 .pod-sheet[hidden] { display: none !important; }
-.pod-when .appx-seg button { white-space: nowrap; padding: 0 14px; }
+.pod-when .appx-seg button { white-space: nowrap; padding: 0 16px; }
 .pod-when .appx-seg button.on { background: var(--primary); color: var(--on-primary, #111); }
 
 /* ---------- (v350) colour pairs ----------
@@ -4712,7 +4712,7 @@ html.lite .ld-anim { animation: none !important; }
 /* (v355) the numbered names under a drawing: a list in columns, each number in a small badge */
 .ld-legend:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-2, 8px) var(--sp-3, 12px); margin: var(--sp-3, 12px) 2px 0; white-space: normal; }
 .ld-li { display: flex; align-items: flex-start; gap: var(--sp-2, 8px); min-width: 0; line-height: 1.3; }
-.ld-num { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--lg-line, var(--border)); background: var(--lg-fill, transparent); color: var(--text); font-size: .74rem; font-weight: 700; }
+.ld-num { flex: none; display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--lg-line, var(--border)); background: var(--lg-fill, transparent); color: var(--text); font-size: .74rem; font-weight: 700; }
 .ld-name { padding-top: 2px; color: var(--text); font-weight: 550; overflow-wrap: anywhere; }
 /* (v355) the board open on a phone: the app's tab bar and Cassie step away, so the board has the whole screen */
 html.board-open .tabbar, html.board-open #mascot, html.board-open #mascot-bubble { display: none !important; }
