@@ -648,7 +648,15 @@ async function askClaude(env, cleaned, family = 'opus', ms = 120000) {
    Free, Plus or Pro. A plan belongs to an account (sign in to subscribe), so it follows the
    student to every device. The owner can give one with /admin/plan; payments will write here too. */
 // (one read on every signed-in question: the session and its plan, not the whole account)
+// (v380) Until 23 December 2026 (Philippine time) everyone gets Pro, signed in or not; a paid plan stays as it is.
+// From 24 December the plans come back by themselves. DEMO_PRO = off in the Worker's settings ends it sooner.
+const DEMO_PRO_UNTIL = Date.parse('2026-12-24T00:00:00+08:00');
+const demoPro = (env) => Date.now() < DEMO_PRO_UNTIL && String((env && env.DEMO_PRO) || '').toLowerCase() !== 'off';
 async function planOf(request, env) {
+  const p = await realPlanOf(request, env);
+  return p.plan === 'free' && demoPro(env) ? { ...p, plan: 'pro', demo: true } : p;
+}
+async function realPlanOf(request, env) {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!/^[\w-]{20,100}$/.test(token)) return { plan: 'free' };
   try {
@@ -1118,7 +1126,10 @@ async function chat(request, env, ctx) {
       try { lastDetail = (await r.json()).error?.message || ''; } catch (e) { lastDetail = ''; }
       problems.push(`Groq ${model}: ${reasonOf(r.status, lastDetail)}`);
       // too long: the app trims the chat and retries, so hand it back (a picture the model can't take tries the next one)
-      if (r.status === 413 || (r.status === 400 && !cleaned.image && !/model|decommission|not found|does not exist|vision|image/i.test(lastDetail))) return chatError(lastDetail || 'Too long.', r.status, h);
+      // (v380) Groq's 413 is its per-minute token cap on a long ask (a drawing's instructions), not the student's message
+      // being too long: the next model and the other AIs below can still answer it
+      if (r.status === 413) continue;
+      if ((r.status === 400 && !cleaned.image && !/model|decommission|not found|does not exist|vision|image/i.test(lastDetail))) return chatError(lastDetail || 'Too long.', r.status, h);
       // 429 / 5xx / retired model / picture refused: try the next model, then the backups
     }
   }
@@ -1164,6 +1175,7 @@ async function chat(request, env, ctx) {
   ctx.waitUntil(refund());
   if (cleaned.image && !env.GROQ_KEY && !env.GEMINI_KEY) return chatError('Reading photos needs a Groq or Gemini key. Add one in Settings.', 503, h);
   if (cleaned.image) vision.at = 0; // look again for picture readers next time
+  if (lastStatus === 413) return chatError(lastDetail || 'Too long.', 413, h); // (nothing else could take it: the app trims the chat and asks again)
   return lastStatus === 429
     ? chatError('Cassie is very busy right now. Try again in a minute.', 429, h, { 'retry-after': '20' })
     : chatError(cleaned.image ? 'I couldn’t read that picture just now. Try again in a minute, or type the question instead.' : 'Cassie can’t reach her brain right now. Try again in a moment.', 503, h);

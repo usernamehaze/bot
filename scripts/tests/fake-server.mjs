@@ -147,7 +147,7 @@ export async function startFakeServer(port = 4630) {
     return Response.json({ choices: [{ message: { role: 'assistant', content: answer } }] });
   };
   const env = {
-    DB, ADMIN_TOKEN: 'test-admin-token-0123456789', GROQ_KEY: 'gsk_server_test', get DAILY_LIMIT() { return mode.dailyAll == null ? '5' : String(mode.dailyAll); }, get FREE_DAILY_QUESTIONS() { return mode.freeQuestions == null ? '20' : String(mode.freeQuestions); }, get GOOGLE_CLIENT_ID() { return mode.noGoogle ? undefined : 'test-client-id'; }, get APPLE_SERVICES_ID() { return mode.noApple ? undefined : 'test.apple.services'; },
+    DB, ADMIN_TOKEN: 'test-admin-token-0123456789', GROQ_KEY: 'gsk_server_test', get DEMO_PRO() { return mode.demoPro ? 'on' : 'off'; } /* (v380: the tests of the plans see the real plans) */, get DAILY_LIMIT() { return mode.dailyAll == null ? '5' : String(mode.dailyAll); }, get FREE_DAILY_QUESTIONS() { return mode.freeQuestions == null ? '20' : String(mode.freeQuestions); }, get GOOGLE_CLIENT_ID() { return mode.noGoogle ? undefined : 'test-client-id'; }, get APPLE_SERVICES_ID() { return mode.noApple ? undefined : 'test.apple.services'; },
     get FREE_CLAUDE_LIMIT() { return mode.freeClaude == null ? '3' : String(mode.freeClaude); }, // (real default: 10)
     get OPENROUTER_KEY() { return mode.openrouter ? 'sk-or-test' : undefined; }, get OPENROUTER_MODELS() { return mode.orModels || undefined; },
     get ANTHROPIC_KEY() { return mode.claude === 'off' ? undefined : 'sk-ant-test'; },

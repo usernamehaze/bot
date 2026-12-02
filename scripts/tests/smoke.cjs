@@ -696,7 +696,7 @@ async function realServer(env = {}) {
   const DB = fakeD1();
   const call = async (method, p, body, headers = {}) => {
     const pending = [];
-    const res = await w.fetch(new Request('https://cassie.failanzahazel.workers.dev' + p, { method, headers: { origin: 'https://askcassie.study', 'cf-connecting-ip': '203.0.113.7', ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), { DB, ...env }, { waitUntil: (x) => pending.push(x) });
+    const res = await w.fetch(new Request('https://cassie.failanzahazel.workers.dev' + p, { method, headers: { origin: 'https://askcassie.study', 'cf-connecting-ip': '203.0.113.7', ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), { DB, DEMO_PRO: 'off', ...env }, { waitUntil: (x) => pending.push(x) });
     await Promise.all(pending);
     const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
     return { status: res.status, json, text, headers: res.headers };
@@ -1529,7 +1529,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=379'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=380'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -1577,7 +1577,7 @@ test('v367 (390x844): on a phone the board\'s tools and ask box tuck under a Too
   await page.evaluate(() => window.CassieSketch.close());
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   expect(await page.waitForSelector('.ld-space .lab-stage canvas', { timeout: 30000 }).then(() => true, () => false), 'the chat shows Learn\'s 3D solar system');
-  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js?v=379'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
+  const kit = await page.evaluate(async () => { const k = await import('./labs/kit.js'); while (k.premium.left('3d:space3d') > 0) k.premium.take('3d:space3d'); return k.premium.left('3d:space3d'); });
   await page.evaluate(() => { liveDrawFresh = true; liveDrawReply('show me the solar system in 3D', true).catch(() => {}); });
   await page.waitForTimeout(4000);
   const n = await page.evaluate(() => ({ space: document.querySelectorAll('.ld-space').length, book: [...document.querySelectorAll('.ld')].filter((x) => !x.classList.contains('ld-space')).length }));
@@ -3395,6 +3395,35 @@ test('v266: the plans screen shows monthly prices first with a Monthly / Semeste
   expect(!again.shown && again.landed, '3. the plans screen shows once a session, then proceeds: ' + JSON.stringify(again));
   expect(!errors.length, 'page errors: ' + errors.join('; '));
   await ctx.close();
+});
+
+test('v380 until 23 December everyone is Pro (signed in or not), and a Groq "too large" goes on to the next AI instead of telling the student the message is too long', async () => {
+  const ask = (call, uid) => call('POST', '/chat', { messages: [{ role: 'user', content: 'draw me a baguette' }], uid, q: 1 });
+  const keys = { GROQ_KEY: 'gsk_test_fake', GEMINI_KEY: 'gm_test_fake' };
+  const off = await realServer({ FREE_DAILY_QUESTIONS: '1', ...keys });
+  const on = await realServer({ FREE_DAILY_QUESTIONS: '1', DEMO_PRO: 'on', ...keys });
+  const real = global.fetch, hits = [];
+  global.fetch = async (u) => {
+    u = String(u.url || u); hits.push(u);
+    if (/groq/.test(u)) return new Response(JSON.stringify({ error: { message: 'Request too large for model on tokens per minute (TPM): Limit 6000, Requested 9000' } }), { status: 413, headers: { 'content-type': 'application/json' } });
+    if (/generativelanguage/.test(u)) return Response.json({ candidates: [{ content: { parts: [{ text: 'A baguette is a long French bread.' }] }, finishReason: 'STOP' }] });
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    await ask(off.call, 'u-demo-0001');
+    const r0 = await ask(off.call, 'u-demo-0001');
+    expect(r0.status === 429 && /free questions/.test(r0.text), 'the demo off: the free allowance as before: ' + r0.status + ' ' + r0.text);
+    for (let i = 0; i < 3; i++) {
+      const r = await ask(on.call, 'u-demo-0002');
+      expect(r.status === 200 && r.headers.get('x-cassie-plan') === 'pro', `question ${i + 1} with the demo on: Pro, past the free one a day: ` + r.status + ' ' + r.headers.get('x-cassie-plan') + ' ' + r.text.slice(0, 200));
+      expect(/baguette/.test(r.text), 'Groq said too large, so Gemini answered: ' + r.text.slice(0, 200));
+    }
+    expect(hits.some((u) => /groq/.test(u)) && hits.some((u) => /generativelanguage/.test(u)), 'Groq first, then Gemini: ' + hits.length);
+  } finally { global.fetch = real; }
+  const src = fs.readFileSync(fileAt('server/worker.src.js'), 'utf8');
+  expect(/DEMO_PRO_UNTIL = Date\.parse\('2026-12-24T00:00:00\+08:00'\)/.test(src), 'it ends by itself at the start of 24 December, Philippine time');
+  const say = fs.readFileSync(fileAt('errors.js'), 'utf8');
+  expect(!/free plan has a size limit/.test(say), 'the too-long message no longer blames the free plan');
 });
 
 // (v297) the free Plus trial: trial first after sign-up, 14 days, no card, once per account, a heads-up 2 days before

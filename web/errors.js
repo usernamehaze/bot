@@ -74,7 +74,7 @@
     groq_key_bad: 'Your Groq key isn’t working anymore, maybe because it was deleted. Open Settings and paste a new key from console.groq.com/keys.',
     groq_down: 'Groq, which powers Cassie’s answers, is having a problem right now. Try again in a minute.',
     no_answer: 'Cassie couldn’t answer just now because her brain didn’t reply. Try again in a moment.',
-    message_too_long: 'That message is too long to send in one go, because the free plan has a size limit. Ask a shorter question, start a new chat, or attach it as a file with the paperclip.',
+    message_too_long: 'That message is too long for Cassie to read in one go. Ask a shorter question, start a new chat, or attach it as a file with the paperclip.',
     unsafe: 'Cassie can’t help with that one because it goes against her safety rules. Try asking it a different way.',
     gemini_busy: 'Google’s Gemini is very busy right now because lots of people are using it. Try again in a minute.',
     gemini_key_bad: 'Google didn’t accept your Gemini key, so Cassie can’t use it. Check it in Settings. It should start with “AIza”.',
