@@ -1529,7 +1529,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=381'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=382'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -3397,6 +3397,37 @@ test('v266: the plans screen shows monthly prices first with a Monthly / Semeste
   await ctx.close();
 });
 
+test('v382 a math problem is solved on Cassie\'s board: real notation, steps written one by one, answer and check, and a step can be asked about', async (b) => {
+  const { ctx, page } = await open(b);
+  try {
+    const r = await page.evaluate(async () => {
+      const reply = 'Here it is, step by step.\n\n```cassie-board\n' + String.raw`{"type":"solve","topic":"Algebra · Quadratics","title":"Solve for x","given":"x^2 - 5x + 6 = 0","steps":[{"do":"(x-2)(x-3) = 0","why":"Factor: they multiply to 6 and add to $-5$."},{"do":"x = 2 \text{ or } x = 3","why":"Set each factor to \color{blue}{zero}."}],"answer":"x = 2 \text{ or } x = 3","check":"$\frac{4}{2} = 2$ works."}` + '\n```\n\nAnd a second one:\n\n```cassie-board\n' + String.raw`{"type":"solve","topic":"Calculus","title":"Evaluate","given":"\int_0^2 3x^2\,dx","steps":[{"do":"= \left[x^3\right]_0^2 = \frac{8}{1}","why":"Power rule."}],"answer":"8","check":"ok"}` + '\n```';
+      const d = document.createElement('div'); document.getElementById('chat-log').appendChild(d);
+      renderFormatted(d, reply);
+      const boards = d.querySelectorAll('.cbs');
+      const b0 = boards[0];
+      const texts = [...d.querySelectorAll('.cbs math')].map((m) => m.textContent);
+      const leftover = texts.filter((t) => /\\[a-z]/i.test(t));
+      const frac = !!d.querySelector('.cbs mfrac'), integral = texts.some((t) => t.includes('∫'));
+      const orText = [...b0.querySelectorAll('mtext')].map((m) => m.textContent);
+      let asked = '';
+      const old = window.CassieBoard.onAsk; window.CassieBoard.onAsk = (q) => { asked = q; };
+      d.remove(); const d2 = document.createElement('div'); document.getElementById('chat-log').appendChild(d2); renderFormatted(d2, reply);
+      const all = [...d2.querySelectorAll('.cbs-ctrl button')].find((x) => /Show all/.test(x.textContent)); if (all) all.click();
+      const step = d2.querySelector('.cbs-step'); step.click();
+      const ask = step.querySelector('.cbs-ask'); if (ask) ask.click();
+      window.CassieBoard.onAsk = old; d2.remove();
+      return { n: boards.length, steps: b0.querySelectorAll('.cbs-step').length, answer: !!b0.querySelector('.cbs-answer math'), check: (b0.querySelector('.cbs-check') || {}).textContent || '', leftover, frac, integral, orText, asked, prompt: buildSystemPrompt({ tutor: true }) };
+    });
+    expect(r.n === 2, 'two problems, two boards: ' + r.n);
+    expect(r.steps === 2 && r.answer, 'steps and the answer are on the board');
+    expect(/Check/.test(r.check), 'the answer is checked: ' + r.check);
+    expect(!r.leftover.length && r.frac && r.integral, 'LaTeX becomes real notation (single backslashes too): ' + r.leftover.join(' | '));
+    expect(r.orText.includes(' or '), 'words in the math keep their spaces: ' + JSON.stringify(r.orText));
+    expect(/^Explain step 1 /.test(r.asked), 'a step can be asked about: ' + r.asked);
+    expect(/"type":"solve"/.test(r.prompt) && /EVERY MATH PROBLEM/.test(r.prompt), 'Cassie is told to solve math on the board');
+  } finally { await ctx.close(); }
+});
 test('v381 a photo of homework that says "sketch" or "solve" is solved, not drawn; a photo drawing that fails is answered in words instead of an error', async (b) => {
   const { ctx, page } = await open(b);
   try {

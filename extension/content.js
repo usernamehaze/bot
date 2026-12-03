@@ -933,7 +933,7 @@
         // Cassie drew a graph — render it as a real chart, not text.
         const closed = i < segs.length - 1;
         let spec = null;
-        try { spec = JSON.parse(seg.replace(/^\s*cassie-board\s*/, '').trim()); } catch (e) { spec = null; }
+        try { const raw = seg.replace(/^\s*cassie-board\s*/, '').trim(); spec = window.CassieBoard && window.CassieBoard.parseSpec ? window.CassieBoard.parseSpec(raw) : JSON.parse(raw); } catch (e) { spec = null; }
         if (spec && window.CassieBoard) {
           const dark = popover.classList.contains('dark');
           window.CassieBoard.renderInto(body, spec, { width: Math.max(240, Math.min(420, (body.clientWidth || 300) - 24)), colors: dark

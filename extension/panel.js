@@ -133,7 +133,7 @@ function renderMd(el, text) {
   String(text).split('```').forEach((seg, i) => {
     if (i % 2 === 1) {
       if (/^\s*cassie-board/.test(seg)) {
-        let spec = null; try { spec = JSON.parse(seg.replace(/^\s*cassie-board\s*/, '')); } catch (e) { spec = null; }
+        let spec = null; try { const raw = seg.replace(/^\s*cassie-board\s*/, ''); spec = window.CassieBoard && window.CassieBoard.parseSpec ? window.CassieBoard.parseSpec(raw) : JSON.parse(raw); } catch (e) { spec = null; }
         if (spec && window.CassieBoard) window.CassieBoard.renderInto(el, spec, { width: Math.max(240, Math.min(420, el.clientWidth - 24 || 300)) });
         else { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'Drawing the graph…'; el.appendChild(p); }
         return;
