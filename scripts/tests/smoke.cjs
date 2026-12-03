@@ -1529,7 +1529,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=380'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=381'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -3397,6 +3397,19 @@ test('v266: the plans screen shows monthly prices first with a Monthly / Semeste
   await ctx.close();
 });
 
+test('v381 a photo of homework that says "sketch" or "solve" is solved, not drawn; a photo drawing that fails is answered in words instead of an error', async (b) => {
+  const { ctx, page } = await open(b);
+  try {
+    const r = await page.evaluate(() => {
+      const hw = ['sketch the cylinder in number 6', 'Use traces to sketch the quadric surface', 'solve this', 'can you sketch y^2 + z^2 = 1', 'draw the graph for item 5', 'sketch the answers to these problems'];
+      const pics = ['draw this', 'sketch this flower', 'show it in 3D', 'draw the heart from this'];
+      return { hw: hw.filter((t) => !LIVE_SOLVE_RE.test(t)), pics: pics.filter((t) => LIVE_SOLVE_RE.test(t) || !liveDrawRequest(t)), fn: typeof liveDrawPhotoInWords };
+    });
+    expect(!r.hw.length, 'homework is solved, not drawn: ' + r.hw.join(' | '));
+    expect(!r.pics.length, 'a photo to draw is still drawn: ' + r.pics.join(' | '));
+    expect(r.fn === 'function', 'a failed photo drawing has its words answer');
+  } finally { await ctx.close(); }
+});
 test('v380 until 23 December everyone is Pro (signed in or not), and a Groq "too large" goes on to the next AI instead of telling the student the message is too long', async () => {
   const ask = (call, uid) => call('POST', '/chat', { messages: [{ role: 'user', content: 'draw me a baguette' }], uid, q: 1 });
   const keys = { GROQ_KEY: 'gsk_test_fake', GEMINI_KEY: 'gm_test_fake' };

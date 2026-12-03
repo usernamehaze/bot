@@ -1,8 +1,8 @@
 /* (v372) The landing page's first demo: ask how something works and Cassie draws it, part by part, with every
    part named. It uses the app's own drawing engine and its own drawing book and kits, so nothing waits on the AI.
    The drawing lives in its own shadow root with the app's stylesheet, so the app's styles never touch the page. */
-import * as ld from '../livedraw.js?v=380';
-import * as bk from '../drawbook.js?v=380';
+import * as ld from '../livedraw.js?v=381';
+import * as bk from '../drawbook.js?v=381';
 
 const CHOICES = [
   ['The circulatory system', 'Show me the circulatory system in 3D', () => bk.fromBook('the circulatory system', true)],
@@ -29,7 +29,7 @@ const OWN = `
 async function mount(host) {
   const root = host.attachShadow({ mode: 'open' });
   let css = '';
-  try { css = await (await fetch(new URL('../style.css?v=380', import.meta.url))).text(); } catch (e) { css = ''; }
+  try { css = await (await fetch(new URL('../style.css?v=381', import.meta.url))).text(); } catch (e) { css = ''; }
   css = css.replace(/:root/g, '.ldh'); // (the app's colours and sizes, on this one box instead of the page)
   root.innerHTML = `<style>${css}</style><style>${OWN}</style><div class="ldh" data-theme="dark"><div class="dd">
     <div class="dd-ask" aria-live="polite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span class="dd-q"></span></div>
