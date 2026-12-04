@@ -663,6 +663,22 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
     .lv-fsize[data-corner="sw"]::before { left: 7px; bottom: 7px; border-left-width: 2px; border-bottom-width: 2px; border-radius: 0 0 0 4px; }
     .lv-fsize[data-corner="ne"]::before { right: 7px; top: 7px; border-right-width: 2px; border-top-width: 2px; border-radius: 0 4px 0 0; }
     .lv-fsize[data-corner="nw"]::before { left: 7px; top: 7px; border-left-width: 2px; border-top-width: 2px; border-radius: 4px 0 0 0; }
+    /* (v383) and along every side: drag the top, bottom, left or right edge to size it that way */
+    .lv-fside { z-index: 2; } .lv-fside::before { display: none; }
+    .lv-fside[data-corner="n"] { top: 0; left: 28px; right: 28px; width: auto; height: 10px; cursor: ns-resize; }
+    .lv-fside[data-corner="s"] { bottom: 0; left: 28px; right: 28px; width: auto; height: 10px; cursor: ns-resize; }
+    .lv-fside[data-corner="e"] { right: 0; top: 28px; bottom: 28px; width: 10px; height: auto; cursor: ew-resize; }
+    .lv-fside[data-corner="w"] { left: 0; top: 28px; bottom: 28px; width: 10px; height: auto; cursor: ew-resize; }
+    /* (v383) her card sizes from every edge and corner too, not only the bottom right one */
+    .lv-cedge { position: absolute; z-index: 4; touch-action: none; }
+    .lv-cedge[data-edge="n"] { top: 0; left: 16px; right: 16px; height: 6px; cursor: ns-resize; }
+    .lv-cedge[data-edge="s"] { bottom: 0; left: 16px; right: 44px; height: 6px; cursor: ns-resize; }
+    .lv-cedge[data-edge="e"] { right: 0; top: 16px; bottom: 44px; width: 6px; cursor: ew-resize; }
+    .lv-cedge[data-edge="w"] { left: 0; top: 16px; bottom: 16px; width: 6px; cursor: ew-resize; }
+    .lv-cedge[data-edge="nw"] { left: 0; top: 0; width: 16px; height: 16px; cursor: nwse-resize; }
+    .lv-cedge[data-edge="ne"] { right: 0; top: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+    .lv-cedge[data-edge="sw"] { left: 0; bottom: 0; width: 16px; height: 16px; cursor: nesw-resize; }
+    .lv-cleared .lv-cedge { display: none; }
     .lv-grip:focus-visible, .lv-fsize:focus-visible { outline: 2px solid var(--p-grey); outline-offset: 2px; border-radius: 6px; }
     .lv .lv-clear3 { position: absolute; top: 16px; right: 36px; z-index: 2; border-color: var(--edge); box-shadow: 0 4px 16px rgba(0,0,0,.25); }
     .ld-canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; outline: none; }
@@ -856,7 +872,7 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
         </div>
         ${inPanel ? '' : `<button type="button" class="lv-size" aria-label="Resize the card" title="Drag to resize. Arrow keys work too. Double click the top bar to reset.">${ICON.size}</button>`}
       </div>
-      <div class="lv-float" hidden><div class="lv-stage lv-stage-float" role="img"></div><button type="button" class="lv-clear3">Clear</button><div class="lv-grip" role="button" tabindex="0" aria-label="Move the drawing (drag, or the arrow keys)" title="Drag to move"></div><div class="lv-fsize" data-corner="se" role="button" tabindex="0" aria-label="Resize the drawing from its bottom right corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize" data-corner="sw" role="button" tabindex="0" aria-label="Resize the drawing from its bottom left corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize" data-corner="ne" role="button" tabindex="0" aria-label="Resize the drawing from its top right corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize" data-corner="nw" role="button" tabindex="0" aria-label="Resize the drawing from its top left corner (drag, or the arrow keys)" title="Drag to resize"></div></div>`;
+      <div class="lv-float" hidden><div class="lv-stage lv-stage-float" role="img"></div><button type="button" class="lv-clear3">Clear</button><div class="lv-grip" role="button" tabindex="0" aria-label="Move the drawing (drag, or the arrow keys)" title="Drag to move"></div><div class="lv-fsize" data-corner="se" role="button" tabindex="0" aria-label="Resize the drawing from its bottom right corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize" data-corner="sw" role="button" tabindex="0" aria-label="Resize the drawing from its bottom left corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize" data-corner="ne" role="button" tabindex="0" aria-label="Resize the drawing from its top right corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize" data-corner="nw" role="button" tabindex="0" aria-label="Resize the drawing from its top left corner (drag, or the arrow keys)" title="Drag to resize"></div><div class="lv-fsize lv-fside" data-corner="n" aria-hidden="true"></div><div class="lv-fsize lv-fside" data-corner="s" aria-hidden="true"></div><div class="lv-fsize lv-fside" data-corner="e" aria-hidden="true"></div><div class="lv-fsize lv-fside" data-corner="w" aria-hidden="true"></div></div>`;
     root.appendChild(wrapEl);
     (inPanel ? opts.mount : document.documentElement).appendChild(host);
     const $ = (s) => root.querySelector(s);
@@ -1122,10 +1138,7 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
       }
       if (!d3) {
         views = beats.map((b) => b.parts.map((p) => { const v = kept(p.shape === 'label' ? labelView(p) : p.shape === 'note' ? noteView(p) : lineView(p)); svg.appendChild(v.g); v.set(0); return v; }));
-        cursor = el('g', { class: 'lv-cur' });
-        cursor.appendChild(el('path', { d: ARROW }));
-        cursor.style.opacity = '0';
-        svg.appendChild(cursor);
+        cursor = null; // (v383: no second arrow writing on her drawing: the student's own pointer is the only cursor on the page)
         host.dataset.parts = String(views.reduce((n, v) => n + v.length, 0));
         paint3d();
         return true;
@@ -1454,6 +1467,16 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
     if (!inPanel) {
       dragWith(head, 'is-moving', (dx, dy, r) => putAt(r.left + dx, r.top + dy));
       dragWith(grip, 'is-sizing', (dx, dy, r) => sizeTo(r.width + dx, r.height + dy));
+      const growCard = (z, dx, dy, r) => {
+        const minW = Math.min(MIN_W, innerWidth - 2 * M), minH = Math.min(MIN_H, innerHeight - 2 * M);
+        let l = r.left, t = r.top, w = r.width, h = r.height;
+        if (z.includes('e')) w = clamp(r.width + dx, minW, Math.max(minW, innerWidth - r.left - M));
+        if (z.includes('w')) { w = clamp(r.width - dx, minW, Math.max(minW, r.right - M)); l = r.right - w; }
+        if (z.includes('s')) h = clamp(r.height + dy, minH, Math.max(minH, innerHeight - r.top - M));
+        if (z.includes('n')) { h = clamp(r.height - dy, minH, Math.max(minH, r.bottom - M)); t = r.bottom - h; }
+        Object.assign(card.style, { left: Math.round(l) + 'px', top: Math.round(t) + 'px', right: 'auto', width: Math.round(w) + 'px', height: Math.round(h) + 'px', maxHeight: 'none' });
+      };
+      ['n', 's', 'e', 'w', 'nw', 'ne', 'sw'].forEach((z) => { const d = document.createElement('div'); d.className = 'lv-cedge'; d.dataset.edge = z; d.setAttribute('aria-hidden', 'true'); card.appendChild(d); dragWith(d, 'is-sizing', (dx, dy, r) => growCard(z, dx, dy, r)); });
       // (a double tap on the top bar: back to its own size and side)
       head.addEventListener('dblclick', (e) => { if (e.target.closest('button')) return; Object.assign(card.style, { left: '', top: '', right: '', width: '', height: '', maxHeight: '' }); spot = null; setSide(bestSide()); });
       grip.addEventListener('keydown', (e) => {
@@ -1524,6 +1547,32 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
         }
         if (playing) pause();
         setStatus('looking');
+        // (v383) "show me in 3D" (or "a volcano in 3D"): her book's or kit's checked 3D model at once, with no AI, the way the app does
+        if (wants3d(q) && !is3d()) {
+          const back = q.replace(/\b(show|make|turn|draw|let|me|us|see|it|this|that|one|in|into|as|a|an|the|please|can|could|you|now|3d|three[\s-]?d|model|version|rotate|around|from|all|sides|po|naman|pls)\b/gi, '').replace(/[^a-z]/gi, '').length < 3;
+          const subj = back ? (askedNow || info.title || '') : q;
+          let model3 = null;
+          try {
+            const bk = await import(chrome.runtime.getURL('drawbook.js'));
+            const ld = await import(chrome.runtime.getURL('livedraw.js')).catch(() => null);
+            for (const s of back ? [subj, info.title] : [subj]) {
+              if (!s) continue;
+              const b = bk.fromBook(s, true, true) || (bk.fromKit ? bk.fromKit(s, true, ld, true) : null);
+              if (b && b.mode === '3d') { model3 = b; break; }
+            }
+          } catch (err) { model3 = null; }
+          const card3 = model3 ? parse(JSON.stringify(model3)) : null;
+          if (my !== asking || !alive) return;
+          if (card3 && card3.kind === 'card') {
+            host.dataset.answered = String(+(host.dataset.answered || 0) + 1);
+            const first = await newScene(card3.scene);
+            if (my !== asking || !alive) return;
+            if (voiceOn && studio) await decideVoice(first);
+            if (my !== asking || !alive) return;
+            startBeat(first);
+            return;
+          }
+        }
         // (v306) on a flat drawing she answers ON it: what is there stays, and only what the answer needs is drawn
         if ((isFlat() && !wants3d(q) || is3d()) && !cleared) {
           let on = null;

@@ -318,10 +318,6 @@ footer { padding: var(--sp-10, 64px) 0; border-top: 1px solid var(--line); color
 .foot a:hover { color: var(--ink); }
 
 /* ---------- the tour video, the toast ---------- */
-.modal { position: fixed; inset: 0; z-index: 100; background: color-mix(in srgb, var(--night) 88%, transparent); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: var(--sp-4, 16px); }
-.modal.open { display: flex; }
-.modal video { width: min(1100px, 100%); border-radius: var(--r); }
-.modal button { position: absolute; top: 16px; right: 16px; width: var(--tap, 48px); height: var(--tap, 48px); border-radius: 50%; border: 1px solid var(--night-line); background: var(--night-2); color: var(--night-ink); font-size: 22px; cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: var(--page); padding: var(--sp-4, 16px) var(--sp-5, 24px); border-radius: 14px; font-weight: 600; font-size: 15px; opacity: 0; pointer-events: none; transition: .3s; z-index: 120; max-width: calc(100% - 32px); text-align: center; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 

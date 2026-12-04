@@ -723,7 +723,7 @@ export async function render(host, rawSpec, opts = {}) {
   let mv = null; const mvHost = spec.mode === '3d' && isMachine({ ...spec, book: rawSpec.book || spec.book }) ? el('div', 'ld-mv') : null; // (v351: Machine view for machines only, not living things, organs, body systems or food)
   const machineOn = async () => {
     if (mv) return mv;
-    let m = null; try { m = await import('./isoview.js?v=382'); } catch (e) { return null; }
+    let m = null; try { m = await import('./isoview.js?v=383'); } catch (e) { return null; }
     mv = m.machine(mvHost, spec, { dark: !lightPage() });
     if (mv) {
       const row = el('div', 'ld-mv-acts');
@@ -3875,7 +3875,7 @@ export function dsFind(asked = '') {
   if (kind === 'queue' && /\b(priority|circular)\s+queue/i.test(q)) return null;
   if (/\b(stacks?|queues?|arrays?)\s+of\s+(?!(numbers|values|integers|elements|items|nodes|data|letters|strings|\d))/i.test(q) && !/\b(data structure|push|pop|enqueue|dequeue|index)/i.test(q)) return null; // (a stack of plates, a queue of people)
   // the values: "0 - 20 - 30 - 40", "A <-> B <-> C", "10, 20 and 30", "5 3 8 1"
-  const SEP = String.raw`\s*(?:,|<->|<=>|->|=>|→|↔|—|–|-|\band\b|\bthen\b)\s*`;
+  const SEP = String.raw`\s*(?:,|<->|<=>|->|=>|→|↔|\u2014|\u2013|-|\band\b|\bthen\b)\s*`;
   const lists = [...q.matchAll(new RegExp(String.raw`(?:^|[\s:(\[{])((?:[A-Za-z0-9.]{1,5})(?:${SEP}[A-Za-z0-9.]{1,5}){1,11})`, 'g'))].map((m) => m[1].split(new RegExp(SEP)).map((x) => x.replace(/\.+$/, '')).filter(Boolean));
   [...q.matchAll(/\d+(?:\.\d+)?(?:[\s,]+\d+(?:\.\d+)?){1,11}/g)].forEach((m) => lists.push(m[0].split(/[\s,]+/).filter(Boolean)));
   const good = lists.filter((t) => t.length >= 2 && (t.every((x) => /^\d+(\.\d+)?$/.test(x)) || t.every((x) => /^[A-Za-z]$/.test(x)))).sort((a, b) => b.length - a.length);
@@ -4061,7 +4061,7 @@ async function draw3d(stage, spec, { animate, setSay, hint, turn = false, zoom =
   // (v343) a body system: its organs cut from the Labs' 3D body (explore/organs.js), each part's own organs, in their real places
   let atlas = null;
   if (spec.atlas) {
-    try { const om = await import('./explore/organs.js?v=382'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
+    try { const om = await import('./explore/organs.js?v=383'); atlas = await om.organs(new URL('./explore/', import.meta.url).href, spec.parts.filter((p) => p.of).map((p) => ({ id: p.id, of: p.of, color: p.color, skin: p.outline, faint: p.faint }))); } catch (e) { atlas = null; }
     if (!atlas) { renderer.dispose(); canvas.remove(); return null; }
     (spec.flows || []).forEach((f) => { if (f.via && !f.pts) f.pts = f.via.map((w) => atlas.at(w)).filter(Boolean).map((v) => [v.x, v.y, v.z]); });
     spec.flows = (spec.flows || []).filter((f) => f.pts && f.pts.length >= 2);

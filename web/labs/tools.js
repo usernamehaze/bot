@@ -1068,36 +1068,38 @@ function mdLite(t) { // her reply's light markdown as safe HTML: paragraphs, lis
   return out.map((x) => (Array.isArray(x) ? `<ul>${x.map((i) => `<li>${i}</li>`).join('')}</ul>` : x)).join('');
 }
 const pdfLab = {
-  id: 'pdf', name: 'Read my PDF', subject: 'tools', levels: ['hs', 'college', 'grad'], wide: true,
+  id: 'pdf', name: 'Read my PDF', subject: 'tools', levels: ['hs', 'college'], wide: true,
   blurb: 'Open a PDF, Word file or slides and Cassie reads it and explains it right here: the main ideas, a summary, the key terms and questions to check yourself.',
   words: 'pdf read my pdf document file explain summarize summary reading word powerpoint slides chapter article paper handout module',
   icon: '<path d="M12 4h17l9 9v29a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M29 4v9h9M16 22h16M16 28h16M16 34h10"/>',
   about: 'Cassie reads the words in your file (a PDF, a Word file or PowerPoint slides) and explains them: what it is about, the main ideas in order, and the words you need to know. A scanned PDF has no words to read, only pictures of pages; for those, send a photo of the page to Cassie in the chat instead. The file stays on your device; only its words are sent to Cassie.',
   mount({ stage, panel, api }) {
     let doc = keyed('cassie.tools.pdf') || null, text = '';
+    // (v383) the file is opened in the middle of the page, where her explanation shows, not in the side panel
+    const info = el('p', 'tl-msg tl-pdf-info'); info.hidden = true; stage.appendChild(info);
     const page = sheet(stage, 'tl-pdf');
+    async function picked(e) {
+      const file = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      say(info, 'Reading ' + file.name + '…', 'muted');
+      try { text = String(await api.readFile(file) || '').trim(); } catch (err) { text = ''; }
+      if (text.length < 40) { say(info, 'There are no words I can read in that file. If it is a scan, send a photo of the page to Cassie in the chat.', 'bad'); return; }
+      doc = { name: file.name, out: '', what: '' }; keep('cassie.tools.pdf', doc); api.check(0);
+      say(info, `Read ${file.name}. Cassie is explaining it…`, 'muted'); draw(); run('explain', explainBtn);
+    }
+    const opener = (words, cls) => {
+      if (!api.readFile) return Object.assign(el('p', 'tl-msg bad'), { textContent: 'Opening files is not ready on this device yet.' });
+      const f = el('label', 'lab-btn tl-file ' + cls);
+      f.innerHTML = esc(words) + '<input type="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden>';
+      f.querySelector('input').addEventListener('change', picked);
+      return f;
+    };
     const g = group(panel, 'Your file');
-    const info = el('p', 'tl-msg'); info.hidden = true;
-    if (api.readFile) {
-      const f = el('label', 'lab-btn tl-file');
-      f.innerHTML = 'Open a file (PDF, Word, PowerPoint)<input type="file" accept=".pdf,.docx,.pptx,.txt,.md" hidden>';
-      g.appendChild(f);
-      f.querySelector('input').addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0]; e.target.value = '';
-        if (!file) return;
-        say(info, 'Reading ' + file.name + '…', 'muted');
-        try { text = String(await api.readFile(file) || '').trim(); } catch (err) { text = ''; }
-        if (text.length < 40) { say(info, 'There are no words I can read in that file. If it is a scan, send a photo of the page to Cassie in the chat.', 'bad'); return; }
-        doc = { name: file.name, out: '', what: '' }; keep('cassie.tools.pdf', doc); api.check(0);
-        say(info, `Read ${file.name}. Cassie is explaining it…`, 'muted'); draw(); run('explain', explainBtn);
-      });
-    } else g.appendChild(Object.assign(el('p', 'tl-msg bad'), { textContent: 'Opening files is not ready on this device yet.' }));
-    g.appendChild(info);
-    const r = row(panel);
+    const r = row(g);
     const need = () => { if (text) return false; say(info, doc && doc.name ? `Open ${doc.name} again to ask about it.` : 'Open a file first.', 'bad'); return true; };
     const explainBtn = button(r, 'Explain it', () => run('explain', explainBtn), 'main');
     const sumBtn = button(r, 'Summary', () => run('summary', sumBtn));
-    const r2 = row(panel);
+    const r2 = row(g);
     const termBtn = button(r2, 'Key terms', () => run('terms', termBtn));
     const quizBtn = button(r2, 'Questions to check me', () => run('quiz', quizBtn));
     const g2 = group(panel, 'Ask about it');
@@ -1133,8 +1135,9 @@ const pdfLab = {
       } catch (err) { say(info, (errorWordsFor && errorWordsFor(err)) || 'Something went wrong. Try again.', 'bad'); }
     }
     function draw() {
-      if (!doc || !doc.name) { page.innerHTML = '<div class="tl-empty"><b>Cassie explains your file here.</b><p>Open a PDF, Word file or slides in the “Your file” box and she reads it and explains it.</p><button type="button" class="lab-btn tl-empty-go">Start below</button></div>'; return; }
-      page.innerHTML = `<article class="tl-pdf-page"><header><small>${esc(doc.name)}</small><h3>${esc(doc.what || 'Ready')}</h3></header>${doc.out ? mdLite(doc.out) : `<p>${text ? 'Cassie is reading it…' : 'Open this file again below to ask about it.'}</p>`}</article>`;
+      if (!doc || !doc.name) { page.innerHTML = '<div class="tl-empty tl-pdf-empty"><b>Cassie explains your file here.</b><p>Open a PDF, Word file or slides and she reads it and explains it.</p></div>'; page.firstChild.appendChild(opener('Open a file (PDF, Word, PowerPoint)', 'main')); return; }
+      page.innerHTML = `<article class="tl-pdf-page"><header><small>${esc(doc.name)}</small><h3>${esc(doc.what || 'Ready')}</h3></header>${doc.out ? mdLite(doc.out) : `<p>${text ? 'Cassie is reading it…' : 'Open this file again to ask about it.'}</p>`}</article>`;
+      page.firstChild.querySelector('header').appendChild(opener(text ? 'Open another file' : 'Open it again', 'tl-pdf-again'));
     }
     draw();
   },

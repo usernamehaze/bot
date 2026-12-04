@@ -151,6 +151,7 @@ How you work:
 - Solving a math problem (an equation, a word problem, a calculation, a statistics or chemistry calculation): lay it out exactly like this. First a line "Let's solve it in N steps." Then a numbered list, one step per item: the working first, then a full stop and the word "Why:" with a short reason (for example "1. Let Ana's age be x, so Maria is 3x. Why: pick one unknown and write the other with it."). Then a line that starts with "**Answer:**" and gives the result with its unit, then a line that starts with "Check:" and puts the answer back into the problem to show it works. Nothing after the check. (Only when the user asked for the answer alone, give just the answer.)
 - Text may be pasted from a webpage with math notation flattened: "x2" usually means x squared (x^2), "x3" means x^3, and one number over another means a fraction. Read math charitably this way. Don't answer "insufficient information" for a standard, solvable problem, reconstruct the intended equations and solve it; for multiple choice, pick the correct option and show the key steps.
 - For coding: give correct, runnable code inside fenced code blocks (triple backticks with the language, e.g. \`\`\`python). Explain what the code does and why, call out edge cases and complexity, and when useful suggest a cleaner or more idiomatic approach. When debugging, identify the actual cause, show the fix, and explain it so they learn.
+- Code you give must run as it is, pasted into Google Colab or VS Code, with no error. Before you answer, run it in your head on its sample data, line by line. Watch for: numbers written with commas or units ("3,000", "$1,500", "20%") need .replace(',', '') and the like before int() or float(); a date, number or other non-string with a width or alignment spec (like {d:<20}) is turned into text first (str(d) or d.strftime(...)); and every name is defined before it is used.
 - Writing the user will hand in as their own, reflection papers, reaction papers, personal essays, journals, narratives, speeches, letters, "my experience" pieces: write it AS THE USER, in the first person ("I"), in their voice and at their level. It is their reflection, not yours: never write as Cassie, never give Cassie's own feelings, opinions or experiences, never mention Cassie, AI or this chat, and never put the user's name (or "you") inside the paper. Build it from the experiences, feelings and details they gave you. Where a real personal detail is needed and they didn't give one, write a short bracketed placeholder such as [a moment from the activity that stuck with me] instead of inventing a memory. After the paper, outside it, add one short line inviting them to fill in the brackets and make it their own.
 - Match the format the user asks for. If they ask for only the answer, give just the answer. If they ask you to explain, give the answer AND the reasoning.
 - For a single word or short phrase, respond like a helpful dictionary + thesaurus: definition, part of speech, meaning, a couple of synonyms and antonyms, and an example, unless they asked for only one of those.
@@ -2987,7 +2988,7 @@ function goLesson(go) {
   else if (k === 'labs') openLabs(undefined, { section: arg });
   else if (k === 'quiz') { toChat(); startQuizOn(arg); }
   else if (k === 'ask') { toChat(); runTool({ label: 'Lesson', text: arg, send: true }); }
-  else if (k === 'research') hubAct('research');
+  else if (k === 'research') { toChat(); askResearchTopic(); } // (v383: from Learn the chat box wasn't on screen, so nothing showed)
   else if (k === 'pdf') openLabs('pdf'); // (v366: Read my PDF is a study tool in Learn: the file is opened and explained there)
   else if (k === 'plan') openExamSheet();
   else if (k === 'let' && arg === 'practice') openBoardPrep({ view: 'sims', exam: state.prep && state.prep.last });
@@ -3004,7 +3005,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=382'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=383'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -3026,7 +3027,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=382'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=383'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3192,7 +3193,8 @@ function hubAct(act) {
   if (act === 'board') { nav('chat'); const bb = document.getElementById('board-btn'); if (bb) bb.click(); return; }
   if (act === 'room') { if (!SERVER) nav('chat'); const ex = HOME_EXAMPLES.find((x) => /study room/i.test(x.label)); if (ex) runTool(ex); return; } // (no server: the reason shows in the chat)
   if (act === 'talk') { openVoice('chat'); return; }
-  if (act === 'research' || act === 'quiz') { nav('chat'); const cb = document.getElementById(act + '-btn'); if (cb) cb.click(); return; }
+  if (act === 'research') { if (onPhoneHome()) nav('chat'); else if (document.body.classList.contains('desk-on')) deskGo('chat'); if (promptInput.value.trim()) runResearch(promptInput.value); else askResearchTopic(); return; }
+  if (act === 'quiz') { nav('chat'); const cb = document.getElementById(act + '-btn'); if (cb) cb.click(); return; }
   if (act === 'timer') { const t = document.getElementById('pomo-toggle'); if (t) t.click(); renderHubTimer(); return; }
   if (act === 'goal') { openGoalSheet(); return; }
   if (act === 'awards') { if (window.CassieRewards) window.CassieRewards.openShelf(); return; }
@@ -3302,7 +3304,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=382').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=383').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -7249,6 +7251,7 @@ async function handleSend(text, opts = {}) {
     chatLog.querySelector('.share-card').remove();
   }
   sharedText = chatLog.querySelector('.share-card') ? sharedText : '';
+  if (researchNext && chatLog.querySelector('.research-ask') && text.trim() && !opts.mode && !attachments.some((a) => a.status === 'ready')) { promptInput.placeholder = 'Ask Cassie a question…'; return runResearch(text); } // (v383: the topic she asked for)
   // one photo → Cassie looks at it; one file → she reads it; more than one → each is read
   // carefully on its own, then she answers from all of them together
   const sentItems = attachments.filter((a) => a.status === 'ready');
@@ -7944,11 +7947,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=382').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=382'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=383').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=383'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=382').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=383').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -8702,9 +8705,19 @@ function authorsShort(list) {
   return list.slice(0, 3).join(', ') + ', et al.';
 }
 
+// (v383) Research with citations asked for with no topic yet: Cassie asks for one, and the next message is researched
+let researchNext = false;
+function askResearchTopic() {
+  researchNext = true;
+  const last = chatLog.lastElementChild;
+  if (!(last && last.classList.contains('research-ask'))) { const m = renderMessage('assistant', 'What should I research? Type a topic below, like **effects of social media on students**, and I will find real papers on it and cite them for you.'); if (m) m.classList.add('research-ask'); }
+  promptInput.placeholder = 'Type a topic to research…';
+  setTimeout(() => promptInput.focus(), 60);
+}
 async function runResearch(topic) {
   topic = (topic || '').trim();
-  if (!topic) { promptInput.placeholder = 'Type a topic first, then tap Research…'; promptInput.focus(); return; }
+  if (!topic) { askResearchTopic(); return; }
+  researchNext = false;
   taskOutfit = 'graduate'; dressCassie(); track('feature', 'research'); trackWords(topic);
   if (!canChat()) {
     openSettings();
@@ -9637,7 +9650,7 @@ promptInput.addEventListener('input', autoGrow);
 // (v378) a shared or school computer: one tap clears everything Cassie keeps in this browser (chats, flashcards, notes,
 // keys, sign-in); what the account saved stays in the account
 document.getElementById('clear-device-btn')?.addEventListener('click', async () => {
-  if (!confirm('Clear everything Cassie keeps on this device? Your chats, flashcards, notes, keys and sign-in will be removed from this browser.')) return;
+  if (!(await askSure({ title: 'Clear everything on this device?', text: 'Your chats, flashcards, notes, keys and sign-in will be removed from this browser. What your account saved stays in your account.', yes: 'Clear everything', no: 'Keep my things' }))) return;
   try { Object.keys(localStorage).filter((k) => /^cassie/i.test(k)).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* blocked */ }
   try { sessionStorage.clear(); } catch (e) { /* blocked */ }
   try { if (indexedDB.databases) (await indexedDB.databases()).filter((d) => /cassie/i.test(d.name || '')).forEach((d) => indexedDB.deleteDatabase(d.name)); } catch (e) { /* none */ }
@@ -9781,7 +9794,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=382');
+      exploreMod = await import('./explore/cell3d.js?v=383');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9841,7 +9854,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=382');
+      labsMod = await import('./labs/labs.js?v=383');
       islandRest();
     }
     labsMod.open({
@@ -11826,10 +11839,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=382').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=383').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=382', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=383', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

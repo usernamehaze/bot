@@ -1961,8 +1961,9 @@
     function onKeyUp(e) { if (e.key === ' ' && spaceDown) { spaceDown = false; if (!pan) live.style.cursor = toolCursor(tool); } }
     function onKey(e) {
       if (e.key === 'Escape' && !moreMenu.hidden) { e.stopPropagation(); closeMore(true); return; }
-      if (e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || ''))) return;
-      if (e.key === ' ' && !(e.target && e.target.closest && e.target.closest('button'))) { e.preventDefault(); if (!spaceDown) { spaceDown = true; if (!drawing) live.style.cursor = 'grab'; } return; } // (hold Space and drag: move around)
+      const tg = (e.composedPath && e.composedPath()[0]) || e.target; // (v383: in the extension the board is inside a shadow root, where e.target is only its host)
+      if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return;
+      if (e.key === ' ' && !(tg && tg.closest && tg.closest('button'))) { e.preventDefault(); if (!spaceDown) { spaceDown = true; if (!drawing) live.style.cursor = 'grab'; } return; } // (hold Space and drag: move around)
       if (e.key === 'Escape') { e.stopPropagation(); if (!moreMenu.hidden) closeMore(true); else if (pop) closePop(); else if (tool === 'place') setTool('pen'); else close(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && editable(sel) && strokes.includes(sel)) { e.preventDefault(); removeObj(sel); } // (a note, a card or a picture)
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? '[data-act="redo"]' : '[data-act="undo"]').click(); }

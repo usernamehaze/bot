@@ -1042,7 +1042,9 @@
   }
 
   // Run (or continue) the current conversation, streaming the answer.
-  function runConversation(rect) {
+  let convoFixed = false; // (v383) a Python block in any answer is checked, and fixed once
+  function runConversation(rect, again) {
+    if (!again) convoFixed = false;
     convoRect = rect;
     const myGen = ++gen;
     setContent('Thinking…', { muted: true });
@@ -1061,7 +1063,19 @@
         if (myGen !== gen) return;
         convo.push({ role: 'assistant', content: full });
         setEmotion('happy');
-        if (!codeRun) { renderAnswerView(full || '(no response)', rect); return; }
+        if (!codeRun) {
+          // (v383) code inside an Explain or Answer reply is checked too: one that would not run (a bracket left open,
+          // a bad indent, "3,000" going into int()) is sent back to be fixed once, before it shows
+          const pm = /```(py|python3?)[^\n]*\n([\s\S]*?)```/i.exec(full || '');
+          const probs = pm ? pyCheck(pm[2]).filter((p) => !/main block|placeholder/.test(p)) : [];
+          if (probs.length && !convoFixed) {
+            convoFixed = true;
+            convo.push({ role: 'user', content: `The code in your answer would not run: ${probs.join('; ')}. Send your whole answer again in the same form, with the code fixed. No other text.` });
+            runConversation(rect, true);
+            return;
+          }
+          renderAnswerView(full || '(no response)', rect); return;
+        }
         const m = /```([a-zA-Z0-9+#.\-]*)[^\n]*\n([\s\S]*?)```/.exec(full || '');
         const python = m && (/^(py|python3?)?$/i.test(m[1]) && !/^\s*(#include|public class|function |const |let |import java)/m.test(m[2]));
         const problems = python ? pyCheck(m[2]) : [];
@@ -1069,7 +1083,7 @@
         if (problems.length && !codeRun.retried) {
           codeRun.retried = true;
           convo.push({ role: 'user', content: `That code has a problem: ${problems.join('; ')}. Send the whole fixed code again in one code block, then at most 3 short sentences on how to run it. No other text.` });
-          runConversation(rect);
+          runConversation(rect, true);
           return;
         }
         renderCodeView(full || '(no response)', rect, problems);
@@ -1821,6 +1835,7 @@
     const topic = () => (data && data.headline && data.headline !== 'Your snip' ? `Topic: ${data.headline}. ` : '');
     let sess = null;
     let boxText = opts.boxText || ''; // words in the snipped box (cleared when a new picture is pasted)
+    if (window.CassieTeach && window.CassieTeach.follow) window.CassieTeach.follow.hide(true); // (v383: while you draw on the board, your own pointer is the only cursor)
     const opened = window.CassieSketch.open({
       root: shadow,
       onImage: (url) => { boxText = ''; if (url) explainPicture(sess, url, '', '', 'paste'); },
@@ -1844,9 +1859,9 @@
           return await askVision(png, withBoxText(`This is a student's board: ${image ? 'a snip from their lesson, maybe with their own writing and sketches on top' : 'their own sketch / working'}. ${topic()}If they wrote or drew an answer, check it like a kind but honest tutor: what is right, any mistake and why, and a hint for the next step. If they haven't written anything yet, work out the question shown step by step and give the answer. Keep it short (under 120 words), plain text.`, boxText), null, 500, board, { kind: 'board', q: 'Check my work' });
         } catch (e) { return errorText(e); }
       },
-      onClose: () => setDock(true),
+      onClose: () => { setDock(true); if (window.CassieTeach && window.CassieTeach.follow) window.CassieTeach.follow.hide(false); },
     });
-    opened.then((x) => { sess = x; });
+    opened.then((x) => { sess = x; }, () => { if (window.CassieTeach && window.CassieTeach.follow) window.CassieTeach.follow.hide(false); });
     return opened;
   }
 
@@ -2057,6 +2072,8 @@ Situation: "${text}"`;
     }
     if (opener) out.push('the last line opens a block with nothing in it');
     if (/your[_ ]\w*[_ ]?here|<your [^>]+>|\bTODO\b|^\s*\.\.\.\s*$/im.test(code)) out.push('it has a placeholder to fill in');
+    // (v383) a crash when it runs: a number written with commas ("3,000") turned straight into a number with int() or float()
+    if (/["'][$₱€£]?\d{1,3}(,\d{3})+(\.\d+)?%?["']/.test(code) && /\b(int|float)\s*\(/.test(code) && !/\.replace\(\s*["'],["']|locale\.ato[if]|re\.sub\(/.test(code)) out.push('a number written with commas, like "3,000", goes into int() or float() without the commas taken out first (use .replace(",", "")), which stops it with a ValueError');
     if (!/if\s+__name__\s*==\s*["']__main__["']\s*:/.test(code)) out.push('it has no main block (if __name__ == "__main__":) that runs it');
     return out;
   }
@@ -2133,8 +2150,11 @@ Situation: "${text}"`;
       : mode === 'answer' ? 'Then work out the correct answer carefully and give ONLY the final answer (for multiple choice, the right option).'
       : mode === 'code' ? 'Then write clean, working code that solves or implements it, in one fenced code block, and say in 1 or 2 short sentences how it works.'
       : 'Then explain it step by step, like a friendly tutor, and give the answer with why.';
+    // (v383) faster: when the words came with the highlight, she does not copy them out again, only what the picture adds
+    const READ_ALL = 'First write the line "What I read:" and under it copy out exactly everything you can read in the picture, even in an unusual font or style: every word, letter, number and symbol, every equation (as plain math: x^2, x_1, (a)/(b), √(x), ≤, π), every label on a diagram or graph (its axes and their numbers), every cell of a table, and every line of code. Code goes in a fenced code block and keeps its line breaks and indentation. Leave nothing out and invent nothing.';
+    const readLine = text.length >= 40 ? 'The words they selected are above, so do not copy them out again. First write the line "What I read:" and under it copy out only what the picture adds to those words (code, equations, the labels on a diagram or graph, the cells of a table), with code in a fenced code block that keeps its line breaks and indentation; write "Nothing more." if it adds nothing. Invent nothing.' : '';
     const prompt = `A student highlighted this part of a webpage${document.title ? ` (page: ${document.title})` : ''}${text ? `. The words they selected: """${text.slice(0, 6000)}"""` : ''}.
-First write the line "What I read:" and under it copy out exactly everything you can read in the picture, even in an unusual font or style: every word, letter, number and symbol, every equation (as plain math: x^2, x_1, (a)/(b), √(x), ≤, π), every label on a diagram or graph (its axes and their numbers), every cell of a table, and every line of code. Code goes in a fenced code block and keeps its line breaks and indentation. Leave nothing out and invent nothing.
+${readLine || READ_ALL}
 ${todo}
 If the picture has nothing you can read, say what it shows and ask ONE specific question about it. Never just ask for more context.`;
     convoLabel = `${mode === 'answer' ? 'Answer' : mode === 'code' ? 'Code' : 'Explain'}: ${text || 'a picture'}`; // (explain-short and explain-long are Explain)

@@ -221,11 +221,4 @@
     });
   });
 
-  /* ---------- tour video ---------- */
-  const modal = $('#modal'), mv = $('video', modal);
-  $('#watch').addEventListener('click', () => { modal.classList.add('open'); mv.currentTime = 0; mv.play().catch(() => {}); });
-  const close = () => { modal.classList.remove('open'); mv.pause(); };
-  $('button', modal).addEventListener('click', close);
-  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 })();

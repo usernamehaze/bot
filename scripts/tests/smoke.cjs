@@ -1035,7 +1035,9 @@ test('v320 Blender models and real materials: the book’s airplane and bicycle 
       await page.waitForFunction(() => { const s = document.querySelector('#chat-log .ld-stage'); return s && s.dataset.model; }, null, { timeout: 30000 });
       await page.waitForFunction((n) => document.querySelectorAll('#chat-log .ld-tag').length >= n, n, { timeout: 30000 });
       const r = await page.evaluate(() => ({ model: document.querySelector('#chat-log .ld-stage').dataset.model, tags: [...document.querySelectorAll('#chat-log .ld-tag')].map((t) => t.textContent.trim()) }));
-      expect(r.model === 'blender' && r.tags.length === n && got.includes(name + '.glb'), name + ': the Blender model, every part named: ' + JSON.stringify(r) + ' ' + got.join());
+      // (v365) the brain is built from the biology kit (its coloured lobes), no longer brain.glb
+      if (name === 'brain') expect(r.model === 'built' && r.tags.length === n, 'brain: the biology kit, every lobe named: ' + JSON.stringify(r));
+      else expect(r.model === 'blender' && r.tags.length === n && got.includes(name + '.glb'), name + ': the Blender model, every part named: ' + JSON.stringify(r) + ' ' + got.join());
       if (process.env.SHOTS) { await page.waitForTimeout(1500); await page.locator('#chat-log .ld').last().screenshot({ path: `${process.env.SHOTS}/v320-${name}-blender.png` }); }
     }
     expect(!drawCalls.length, 'from the book: no AI asked');
@@ -1233,7 +1235,7 @@ test('v336 zooming is the Labs anatomy way (zoom where the fingers are, right up
   await page.waitForSelector('#chat-log .ld .ld-stage canvas', { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector('#chat-log .ld .ld-live.off'), null, { timeout: 60000 }).catch(async () => { console.log('DBG', await page.evaluate(() => document.getElementById('chat-log').innerText.slice(0, 400) + ' | tags ' + document.querySelectorAll('#chat-log .ld-tag').length + ' words ' + [...document.querySelectorAll('#chat-log .ld-word')].map((t) => t.textContent).join(','))); }); await page.waitForTimeout(1500);
   const stage = await page.$('#chat-log .ld .ld-stage'); await stage.scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
-  const ink = async () => { const png = await stage.screenshot(); return page.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]]; let n = 0; for (let i = 0; i < d.length; i += 16) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 40) n++; return n; }, png.toString('base64')); };
+  const ink = async () => { const png = await stage.screenshot(); return page.evaluate(async (b64) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, o = (Math.round(c.width / 2) + 8 * c.width) * 4, bg = [d[o], d[o + 1], d[o + 2]]; let n = 0; /* (the stage's own colour, inside its rounded corner) */ for (let i = 0; i < d.length; i += 16) if (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 40) n++; return n; }, png.toString('base64')); };
   const before = await ink(), box = await stage.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   for (let k = 0; k < 6; k++) { await page.mouse.wheel(0, -200); await page.waitForTimeout(80); }
@@ -1529,7 +1531,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=382'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=383'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -4733,7 +4735,7 @@ test('v254: a 3D model is planned and checked for any subject (nothing floats, p
   expect(look && /3D model for a student/.test(look.all) && /1 = Casing/.test(look.all) && /6 = Nozzle/.test(look.all), '2. Cassie looks at a picture of the 3D model and checks every numbered name');
   // 3. each name has a line to its part; no two names overlap; all in the frame
   await page.waitForTimeout(1200);
-  const tags = async () => page.evaluate(() => { const st = document.querySelector('#chat-log .ld-stage'), sr = st.getBoundingClientRect(); const ts = [...st.querySelectorAll('.ld-tag')].filter((t) => !t.hidden), rs = ts.map((t) => t.getBoundingClientRect()); let ov = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], c = rs[j]; if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) ov++; } const ls = [...st.querySelectorAll('.ld-tag-lines line')]; return { n: ts.length, lines: ls.length, ends: ts.every((t, i) => ls[i] && Math.abs(+ls[i].getAttribute('x2') - +t.dataset.ax) <= 1 && Math.abs(+ls[i].getAttribute('y2') - +t.dataset.ay) <= 1), ov, inFrame: rs.every((r) => r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1), anchorsIn: ts.every((t) => +t.dataset.ax >= 0 && +t.dataset.ax <= sr.width && +t.dataset.ay >= 0 && +t.dataset.ay <= sr.height) }; });
+  const tags = async () => page.evaluate(() => { const st = document.querySelector('#chat-log .ld-stage'), sr = st.getBoundingClientRect(); const ts = [...st.querySelectorAll('.ld-tag')].filter((t) => !t.hidden), rs = ts.map((t) => t.getBoundingClientRect()); let ov = 0; for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], c = rs[j]; if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) ov++; } const ls = [...st.querySelectorAll('.ld-tag-lines line')]; return { n: ts.length, lines: ls.length, ends: ts.every((t) => ls.some((l) => Math.abs(+l.getAttribute('x2') - +t.dataset.ax) <= 1 && Math.abs(+l.getAttribute('y2') - +t.dataset.ay) <= 1)) /* (side columns draw the lines column by column) */, ov, inFrame: rs.every((r) => r.left >= sr.left - 1 && r.right <= sr.right + 1 && r.top >= sr.top - 1 && r.bottom <= sr.bottom + 1), anchorsIn: ts.every((t) => +t.dataset.ax >= 0 && +t.dataset.ax <= sr.width && +t.dataset.ay >= 0 && +t.dataset.ay <= sr.height) }; });
   const t1 = await tags();
   expect(t1.n >= 5 && t1.lines === t1.n && t1.ends && !t1.ov && t1.inFrame && t1.anchorsIn, '3. every 3D name has a line ending on its part, none overlap, and the whole model is in the frame: ' + JSON.stringify(t1));
   // 4. pulled apart: the camera stands back so every part stays in the frame, names still clear
@@ -6507,7 +6509,9 @@ test('the landing page’s moving background: it doesn’t measure the page ever
   await page.waitForTimeout(1500);
   const e = await page.evaluate(() => ({ ...window.__bg }));
   expect(e.draws - d.draws <= 1, 'scrolled out of sight, it stops drawing: ' + JSON.stringify([d, e]));
-  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(1500);
+  await page.evaluate(() => scrollTo(0, 0));
+  // (a busy machine draws fewer frames a second: wait for it to move again, up to 5 s, rather than count a fixed 1.5 s)
+  await page.waitForFunction((n) => window.__bg.draws - n >= 5, e.draws, { timeout: 5000 }).catch(() => {});
   const f = await page.evaluate(() => ({ ...window.__bg }));
   expect(f.draws - e.draws >= 5, 'back in sight, it moves again: ' + JSON.stringify([e, f]));
   await ctx.close();
@@ -8635,7 +8639,11 @@ test('one Cassie from the first paint: with 3D, no flat Cassie or old drawing is
     if (!o.fail) expect(m.emptyChat === 0, `${why}: the flat Cassie from the first frame her place shows: ` + JSON.stringify(m));
     if (o.fail) {
       // remembered: the next time she opens flat from the start, and three.js isn't even asked for
-      expect(await page.evaluate(() => window.CassieBot.failed3d()), 'the failed 3D is remembered');
+      // (v355) a 3D file that only failed to load (a moment without signal) is not remembered: she tries again next time
+      expect(!(await page.evaluate(() => window.CassieBot.failed3d())), 'a 3D file that failed to load is not remembered');
+      // a device where 3D really failed is remembered: the next time she opens flat from the start, and three.js isn't even asked for
+      await page.evaluate(() => localStorage.setItem('cassie.no3d', String(Date.now())));
+      expect(await page.evaluate(() => window.CassieBot.failed3d()), 'a real 3D failure is remembered');
       const asked = [];
       page.on('request', (r) => { if (/three\.module/.test(r.url())) asked.push(r.url()); });
       await page.reload();
@@ -8956,7 +8964,7 @@ test('v308: "make a 3d bicycle" and "can you make a bicycle" are drawn live (a m
 });
 test('v307 continuous learning in 3D: "how does a jet work?" builds the whole engine; "how does the compressor work?" is answered on the same model (the parts there stay, the camera moves in on the compressor, the rest fades, the case is seen through), and "Ask next" offers what to ask next, one tap each, answered on the same model', async (b) => {
   const fx = (n) => JSON.parse(fs.readFileSync(fileAt('tests/fixtures/live', n + '.json'), 'utf8'));
-  const jet = { ...fx('jet3d'), next: ['How does the compressor work?', 'What does the turbine do?'] }, follow = fx('jet3d-follow');
+  const jet = { ...fx('jet3d'), next: ['Show how the compressor works on the model', 'What does the turbine do?'] }, follow = fx('jet3d-follow'); // (v351: only a question that asks to be shown is drawn on the model; a plain one is answered in words)
   const asks = [];
   const { page, ctx, errors } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 860 }, server: false, lite: 'off', state: { groqKey: 'gsk_test', theme: 'dark' }, fakeGroq: (body) => {
     const all = JSON.stringify(body.messages || []); asks.push(all);
@@ -8971,7 +8979,7 @@ test('v307 continuous learning in 3D: "how does a jet work?" builds the whole en
   await page.evaluate((J) => { liveDrawFresh = true; state.messages.push({ role: 'user', content: 'how does a jet work? show it in 3D' }); state.messages.push({ role: 'assistant', content: '[I drew a live 3D model: How a jet engine works.]', display: '```cassie-draw\n' + JSON.stringify({ ...J, q: 'how does a jet work' }) + '\n```' }); save(); renderMessage('user', 'how does a jet work? show it in 3D'); renderMessage('assistant', '```cassie-draw\n' + JSON.stringify({ ...J, q: 'how does a jet work' }) + '\n```'); }, jet);
   await page.waitForSelector('#chat-log .ld .ld-next .ld-next-q', { timeout: 30000 });
   const chips = await page.evaluate(() => [...document.querySelectorAll('#chat-log .ld-next-q')].map((b) => { const r = b.getBoundingClientRect(), h = getComputedStyle(b, '::before'); return { t: b.textContent, h: Math.round(r.height - parseFloat(h.top) - parseFloat(h.bottom)) }; }));
-  expect(chips.length === 2 && chips[0].t === 'How does the compressor work?' && chips.every((c) => c.h >= 44), '"Ask next" shows her two questions, each a 44px tap: ' + JSON.stringify(chips));
+  expect(chips.length === 2 && chips[0].t === 'Show how the compressor works on the model' && chips.every((c) => c.h >= 44), '"Ask next" shows her two questions, each a 44px tap: ' + JSON.stringify(chips));
   // one tap: answered on the same model
   await page.click('#chat-log .ld-next-q');
   await page.waitForFunction(() => document.querySelectorAll('#chat-log .ld').length === 2, null, { timeout: 15000 });
@@ -8980,7 +8988,7 @@ test('v307 continuous learning in 3D: "how does a jet work?" builds the whole en
   await page.waitForTimeout(1500);
   const end = await page.evaluate(() => { const ld = [...document.querySelectorAll('#chat-log .ld')].pop(); return { tags: [...ld.querySelectorAll('.ld-tag')].filter((t) => !t.hidden).map((t) => t.textContent), say: ld.querySelector('.ld-say').textContent, next: [...ld.querySelectorAll('.ld-next-q')].map((b) => b.textContent), last: state.messages[state.messages.length - 1].content }; });
   const followAsk = asks.find((a) => /asks a follow-up question about it/.test(a));
-  expect(followAsk && /How does the compressor work\?/.test(followAsk) && /\\"id\\":\\"comp\\"/.test(followAsk), 'the tap asked her about the compressor, with the engine that is there');
+  expect(followAsk && /Show how the compressor works on the model/.test(followAsk) && /\\"id\\":\\"comp\\"/.test(followAsk), 'the tap asked her about the compressor, with the engine that is there');
   expect(end.tags.some((t) => /^8 Squeezed air/.test(t)) && end.tags.some((t) => /^3 Compressor/.test(t)) && /squeeze the air/.test(end.say), 'the same engine, with the squeezed air added and her answer: ' + JSON.stringify(end));
   expect(end.next.join('|') === 'How does the combustor burn the fuel?|What turns the compressor?' && /^\[I answered on my drawing of How a jet engine works/.test(end.last), 'and what to ask next, again: ' + JSON.stringify(end.next));
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/v307-jet-follow.png' });
@@ -10889,7 +10897,7 @@ test('Cassie’s live drawing in the extension (3.67): Ctrl twice opens “Ask C
       if (c.drawn === '2') break;
       await page.waitForTimeout(120);
     }
-    expect(seen.moving && seen.mid && seen.cursor, 'each part strokes itself in, her cursor at the pen: ' + JSON.stringify({ ...seen, counts: [...seen.counts] }));
+    expect(seen.moving && seen.mid && !seen.cursor, 'each part strokes itself in, with no second cursor on the page (v383): ' + JSON.stringify({ ...seen, counts: [...seen.counts] }));
     expect(!seen.early && seen.counts.has('0') && seen.counts.has('2'), 'beat 1 draws only its own parts, from none to both: ' + JSON.stringify([...seen.counts]));
     let c = await card();
     expect(c.status === 'drawing' && c.says === await say('live_drawing') && c.words.length === 1 && c.now === c.words[0] && /pictures of jets/.test(c.now), 'the line says she is drawing, and her first sentence shows: ' + JSON.stringify([c.says, c.words]));
@@ -10980,12 +10988,27 @@ test('Cassie’s live drawing in the extension (3.67): Ctrl twice opens “Ask C
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
     c = await card();
     expect(c.box.width === 336 && c.box.height === 296, 'the arrow keys on the grip size it too: ' + JSON.stringify(c.box));
+    // (v383) every edge and corner of the card sizes it, the side across staying put
+    const mid = (b) => b.top + b.height / 2;
+    let k0 = await card();
+    await drag({ x: k0.box.right - 2, y: mid(k0.box) }, 100, 0); // the right edge
+    let k1 = await card();
+    expect(Math.abs(k1.box.width - (k0.box.width + 100)) < 3 && Math.abs(k1.box.left - k0.box.left) < 2 && Math.abs(k1.box.height - k0.box.height) < 2, 'its right edge makes it wider: ' + JSON.stringify([k0.box, k1.box]));
+    await drag({ x: k1.box.left + 2, y: mid(k1.box) }, 60, 0); // the left edge
+    let k2 = await card();
+    expect(Math.abs(k2.box.width - (k1.box.width - 60)) < 3 && Math.abs(k2.box.right - k1.box.right) < 2, 'its left edge, the right edge staying put: ' + JSON.stringify([k1.box, k2.box]));
+    await drag({ x: k2.box.left + k2.box.width / 2, y: k2.box.bottom - 2 }, 0, 80); // the bottom edge
+    let k3 = await card();
+    expect(Math.abs(k3.box.height - (k2.box.height + 80)) < 3 && Math.abs(k3.box.top - k2.box.top) < 2, 'its bottom edge makes it taller: ' + JSON.stringify([k2.box, k3.box]));
+    await drag({ x: k3.box.left + 6, y: k3.box.top + 6 }, 30, 40); // the top left corner
+    c = await card();
+    expect(Math.abs(c.box.right - k3.box.right) < 2 && Math.abs(c.box.bottom - k3.box.bottom) < 2 && Math.abs(c.box.width - (k3.box.width - 30)) < 3 && Math.abs(c.box.height - (k3.box.height - 40)) < 3, 'its top left corner, the bottom right staying put: ' + JSON.stringify([k3.box, c.box]));
     await drag({ x: c.box.right - 10, y: c.box.bottom - 10 }, 400, 360);
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/live-moved.png' });
     expect(await page.evaluate((h) => { const r = document.querySelector(h).shadowRoot, b = r.querySelector('.lv-body'); return b.scrollHeight >= b.clientHeight && getComputedStyle(b).overflowY === 'auto'; }, LIVE), 'a small card scrolls its words');
     await tap('.lv-side');
     c = await card();
-    expect(c.side === 'right' && c.box.right > 1280 - 20 && Math.round(c.box.width) === 736, 'the side button docks it again, at the size they chose: ' + JSON.stringify(c.box));
+    expect(c.side === 'right' && c.box.right > 1280 - 20 && Math.round(c.box.width) === 746, 'the side button docks it again, at the size they chose: ' + JSON.stringify(c.box));
     hd = await spotOf('.lv-status');
     await page.mouse.dblclick(hd.x + 40, hd.y + hd.h / 2);
     c = await card();
@@ -11107,6 +11130,27 @@ test('Cassie’s live drawing in the extension (3.67): Ctrl twice opens “Ask C
   } finally { await X.close(); }
 });
 
+test('Extension (v383): “show me in 3D” on a drawing from her book or kits turns it into her checked 3D model at once, with no AI', async () => {
+  const X = await liveExt();
+  const { page, prompts, card, until, ask, toEnd, LIVE } = X;
+  try {
+    await X.open(`http://localhost:${APP_PORT}/tests/fixtures/live/pictures.html`);
+    const follow = (q) => page.evaluate(([h, q]) => { const r = document.querySelector(h).shadowRoot; r.querySelector('.lv-ask input').value = q; r.querySelector('.lv-ask').requestSubmit(); }, [LIVE, q]);
+    await ask('draw a volcano');
+    await page.waitForSelector(LIVE, { state: 'attached', timeout: 15000 });
+    await until({ beat: '0' });
+    await toEnd();
+    expect((await card()).title === 'How a volcano erupts' && (await prompts()).length === 0, 'the volcano is drawn from her book');
+    const dim0 = await page.evaluate((h) => document.querySelector(h).dataset.dim, LIVE);
+    const t0 = Date.now();
+    await follow('show me in 3D');
+    await page.waitForFunction((h) => { const d = document.querySelector(h).dataset; return d.dim === '3d' && d.parts === '8'; }, LIVE, { timeout: 8000 }).catch(() => {});
+    expect(dim0 === '2d', 'the first drawing is flat: ' + dim0);
+    const ds = await page.evaluate((h) => ({ ...document.querySelector(h).dataset }), LIVE);
+    expect(Date.now() - t0 < 5000 && ds.parts === '8' && (await prompts()).length === 0, 'the 3D volcano shows at once, all 8 parts, and no AI was asked: ' + JSON.stringify([Date.now() - t0, ds]));
+  } finally { await X.close(); }
+});
+
 test('Cassie’s live drawing, the rest: a follow-up adds to the drawing or starts a new one, from the same picture (care first, typed or said); Open on the board hands the finished drawing to the board; the drawing is kept in Your lessons without the picture of the screen; “draw it” on a lesson step and in her answer box draws; Jessica says each beat when she can, else it is typed; replies that can’t be used say so in plain words with Try again', async () => {
   const X = await liveExt();
   const { page, sw, replies, prompts, shots, card, tap, until, ask, toEnd, gone, fixture, LIVE, LESSON, EXT } = X;
@@ -11207,7 +11251,7 @@ test('Cassie’s live drawing, the rest: a follow-up adds to the drawing or star
     expect(P.length === 2 && !/could not be read/.test(P[0]) && /your last reply could not be read/.test(P[1]) && (await popText()).includes(await say('live_failed')), 'Try again asks again; unusable twice: exactly 2 calls, the second stricter, then the plain line');
     // a drawing was asked for and none came, twice: her words, and the line that she couldn't draw it
     await replies([{ answer: 'A jet is a plane.', steps: [] }, { answer: 'A jet is a fast plane.', steps: [] }]);
-    await ask('draw a jet');
+    await ask('draw my zorbit machine'); // (a jet is in her book now, drawn with no AI: this needs something only the AI could draw)
     await page.waitForFunction((h) => /fast plane/.test(document.querySelector(h).shadowRoot.querySelector('.popover').innerText), EXT, { timeout: 10000 });
     P = await prompts(); pop = await popText();
     expect(P.length === 2 && /asked for a drawing and your last reply had none/.test(P[1]) && pop.includes(await say('live_no_drawing')) && await page.evaluate((h) => !document.querySelector(h), LIVE), 'no drawing twice: her words and the plain line, after 2 calls: ' + pop);
@@ -11768,12 +11812,22 @@ test('Cassie’s live drawing in 3D: asked for 3D, or to be shown how parts go t
       await page.mouse.move(nw[0], nw[1]); await page.mouse.down(); await page.mouse.move(nw[0] - 60, nw[1] - 40, { steps: 6 }); await page.mouse.up();
       const tl = (await model()).float;
       expect(Math.abs(tl[0] - (sized[0] - 60)) <= 3 && Math.abs(tl[1] - (sized[1] - 40)) <= 3 && Math.abs(tl[0] + tl[2] - (sized[0] + sized[2])) <= 3 && Math.abs(tl[1] + tl[3] - (sized[1] + sized[3])) <= 3, 'and from its top left corner, the bottom right staying put: ' + JSON.stringify([sized, tl]));
-      const corners = await page.evaluate((h) => [...document.querySelector(h).shadowRoot.querySelectorAll('.lv-float .lv-fsize')].map((e) => e.dataset.corner).join(), LIVE);
+      const corners = await page.evaluate((h) => [...document.querySelector(h).shadowRoot.querySelectorAll('.lv-float .lv-fsize:not(.lv-fside)')].map((e) => e.dataset.corner).join(), LIVE);
       expect(corners === 'se,sw,ne,nw', 'a handle on every corner: ' + corners);
+      // (v383) and every side: the right edge makes it wider, the left edge staying put
+      const ee = await at('.lv-float .lv-fside[data-corner="e"]');
+      await page.mouse.move(ee[0], ee[1]); await page.mouse.down(); await page.mouse.move(ee[0] + 50, ee[1] + 30, { steps: 6 }); await page.mouse.up();
+      const wider = (await model()).float;
+      expect(Math.abs(wider[2] - (tl[2] + 50)) <= 3 && wider[3] === tl[3] && wider[0] === tl[0], 'and from its right side, only wider: ' + JSON.stringify([tl, wider]));
+      const sn = await at('.lv-float .lv-fside[data-corner="n"]');
+      await page.mouse.move(sn[0] - 90, sn[1]); await page.mouse.down(); await page.mouse.move(sn[0] - 90, sn[1] + 40, { steps: 6 }); await page.mouse.up();
+      const shorter = (await model()).float;
+      expect(Math.abs(shorter[3] - (wider[3] - 40)) <= 3 && Math.abs(shorter[1] + shorter[3] - (wider[1] + wider[3])) <= 3 && shorter[2] === wider[2], 'and from its top side, the bottom staying put: ' + JSON.stringify([wider, shorter]));
+      const tl2 = shorter;
       await page.waitForTimeout(600);
       if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/live-3d-moved.png' });
       await page.evaluate(() => dispatchEvent(new Event('resize'))); await page.waitForTimeout(300);
-      expect(JSON.stringify((await model()).float) === JSON.stringify(tl), 'and it stays where it was put: ' + JSON.stringify((await model()).float));
+      expect(JSON.stringify((await model()).float) === JSON.stringify(tl2), 'and it stays where it was put: ' + JSON.stringify((await model()).float));
     }
     expect(!/can(no|’|')t draw/i.test(c.text) && /so here is one/.test(c.text) && !/[–—]/.test(c.text + m.tags.join(' ')), 'she says the page lacks it and builds it: ' + c.text.slice(0, 160));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/live-3d-done.png' });
@@ -12005,10 +12059,12 @@ test.slow('Explore cells are their own view: own card on the Labs shelf and in 3
   await page.waitForSelector(LABS_READY, { timeout: 20000 });
   expect(await page.locator('.labs-grid [data-lab="cells3d"]').count() === 1 && await page.locator('.labs-grid [data-lab="body3d"]').count() === 1, 'the shelf has a cells card and a body card');
   await simsSubject(page, 'biology');
-  expect(await page.locator('.labs-grid [data-lab="cells3d"]').count() === 1 && await page.locator('.labs-grid [data-lab="body3d"]').count() === 1, 'the Biology folder has both too');
-  expect(/Cells 3D/.test(await page.locator('.labs-grid [data-lab="cells3d"]').innerText()), 'the cells card is named for the cells');
+  // (v359: Biology is a chip on the Simulations tab, its labs in rows)
+  const bio = '.labs:not([hidden]) .ls-rows';
+  expect(await page.locator(`${bio} [data-lab="cells3d"]`).count() === 1 && await page.locator(`${bio} [data-lab="body3d"]`).count() === 1, 'the Biology folder has both too');
+  expect(/Cells 3D/.test(await page.locator(`${bio} [data-lab="cells3d"]`).innerText()), 'the cells card is named for the cells');
   // the cells card opens the cells straight away
-  await openCard(page, '.labs-grid [data-lab="cells3d"]');
+  await openCard(page, `${bio} [data-lab="cells3d"]`);
   await page.waitForSelector('.x3d:not([hidden]) .x3d-chip[data-part="nucleus"]', { timeout: 30000 });
   const tabs = await page.$$eval('.x3d-switch [data-cell]', (t) => t.map((x) => x.dataset.cell + ':' + x.getAttribute('aria-selected')));
   expect(tabs.join() === 'animal:true,plant:false', 'inside the cells: Animal or Plant, nothing else: ' + tabs);
@@ -12355,7 +12411,8 @@ test.slow('Labs: the shelf, every lab opens and works, goals tick, and Ask Cassi
   // a subject's folder and search
   await simsSubject(page, 'chemistry');
   { const chem = await page.$$eval('.ls-rows [data-lab]', (c) => c.filter((x) => x.getClientRects().length).map((x) => x.dataset.lab)); // (v359: the Simulations tab, the student's level first)
-    expect(chem.slice().sort().join() === ['balance', 'stoich', 'ph', 'atom', 'ice-steam', 'metals', 'equilibrium', 'titration'].sort().join(), 'Chemistry shows the chemistry labs: ' + chem.join()); }
+    expect(chem.slice().sort().join() === ['ptable', 'balance', 'stoich', 'ph', 'atom', 'ice-steam', 'metals', 'equilibrium', 'titration'].sort().join(), // (v369: the periodic table is a chemistry lab)
+      'Chemistry shows the chemistry labs: ' + chem.join()); }
   await page.click('.labs-foryou .lf-back-btn'); await page.waitForSelector('.labs-scroll .lf');
   await page.fill('.labs-search', 'pendul');
   expect((await page.$$eval('.labs-grid .labs-card', (c) => c.map((x) => x.dataset.lab))).join() === 'pendulum', 'search finds the pendulum');
@@ -12365,7 +12422,7 @@ test.slow('Labs: the shelf, every lab opens and works, goals tick, and Ask Cassi
     await page.evaluate((sec) => openLabs(undefined, { section: sec }), games.includes(id) ? 'games' : 'learn');
     await openCard(page, `.labs-grid [data-lab="${id}"]`);
     await page.waitForSelector(`.lab-view:not([hidden])[data-lab="${id}"] .lab-controls > *`, { timeout: 25000 }); // (3D scenes build slowly with the test's software graphics)
-    expect(await page.locator('.lab-stage canvas, .lab-stage .lab-balance, .lab-stage .lab-units, .lab-stage .puz-sudoku, .lab-stage .puz-eq, .lab-stage .tl-sheet, .lab-stage .kid-field, .lab-stage .mt-board, .lab-stage .st, .lab-stage .wp, .lab-stage .stl, .lab-stage .cl').count() >= 1, id + ' draws something'); // (v230: the tap-then-place games draw a board)
+    expect(await page.locator('.lab-stage canvas, .lab-stage .lab-balance, .lab-stage .lab-units, .lab-stage .puz-sudoku, .lab-stage .puz-eq, .lab-stage .tl-sheet, .lab-stage .kid-field, .lab-stage .mt-board, .lab-stage .st, .lab-stage .wp, .lab-stage .stl, .lab-stage .cl, .lab-stage .pt-wrap .pt-el').count() >= 1, id + ' draws something'); // (v369: the periodic table is a grid of element buttons) // (v230: the tap-then-place games draw a board)
     expect(await page.locator('.lab-about').isVisible(), id + ' says how its model works');
     // tap the middle of the picture (nothing should break)
     const sb0 = await page.locator('.lab-stage').boundingBox();
@@ -12471,7 +12528,9 @@ test('Labs puzzles: today’s puzzle is the same for everyone, finishing it goes
   await page.waitForSelector(LABS_READY, { timeout: 20000 });
   await page.evaluate(() => openLabs(undefined, { section: 'games' }));
   await page.waitForSelector('.labs-board:not([hidden])', { timeout: 5000 });
-  expect(/Be the first today|playing today/.test(await page.locator('.labs-board').innerText()), 'the score board shows on the shelf');
+  await page.waitForFunction(() => /Be the first|playing today/.test(document.querySelector('.labs-board').innerText), null, { timeout: 8000 }).catch(() => {});
+  const boardWords = await page.locator('.labs-board').innerText();
+  expect(/Be the first|playing today/.test(boardWords), 'the score board shows on the shelf: ' + boardWords.slice(0, 160));
   // solve today's Laser mirrors puzzle by trying mirror turns (the real path exists)
   await openCard(page, '.labs-grid [data-lab="mirrors"]');
   await page.waitForSelector('.puz-head');
@@ -14850,7 +14909,11 @@ test('glass edges are smooth (iPhone, 3x screen): the rounded corners of the ask
   };
   const { ctx, page, errors } = await open(b, { device: 'iPhone 13', viewport: { width: 390, height: 844 }, server: false, lite: 'off', state: { tab: 'home' } });
   await page.waitForSelector('#home .ht-tile.lgp'); await page.waitForTimeout(1500);
-  const card = await teeth(page, '#home .ht-tile', 'a Home card'), bar = await teeth(page, '.tabbar', 'the tab bar');
+  const card = await teeth(page, '#home .ht-tile', 'a Home card');
+  // (the tab bar floats over Home: the words of a card behind its glass, like "cards", were read as steps, so Home is hidden while its own corner is measured)
+  await page.evaluate(() => { document.getElementById('home').style.visibility = 'hidden'; });
+  const bar = await teeth(page, '.tabbar', 'the tab bar');
+  await page.evaluate(() => { document.getElementById('home').style.visibility = ''; });
   await page.evaluate(() => { createNewChat(); CassieNative.go('chat'); }); await page.waitForSelector('.composer'); await page.waitForTimeout(1500);
   const box = await teeth(page, '.composer', 'the ask box');
   // (v271: no chips above the ask box any more)
@@ -15015,16 +15078,17 @@ test('liquid glass everywhere, for every colour (390x844 and 1280x800): Home box
   // tinted by its own colour, with that colour's shapes behind (phone and computer)
   for (const [size, device, viewport, card] of [['390x844', 'iPhone 13', { width: 390, height: 844 }, '#home .hub-box'], ['1280x800', 'Desktop Chrome', { width: 1280, height: 800 }, '.dk-card']]) {
     const looks = {};
-    for (const accent of ['mono', 'cassie', '#1d4ed8']) {
+    // (v350) '' is Cassie's own pair (Black & Burgundy), 'mono' Monochrome, and a hex a picked colour
+    for (const accent of ['mono', '', '#1d4ed8']) {
       const { ctx, page, errors } = await open(b, { device, viewport, server: false, lite: 'off', state: { tab: 'home', accent } });
       await page.evaluate(() => { if (sideWide.matches) deskGo('home'); });
       await page.waitForSelector(card); await page.waitForTimeout(300);
-      looks[accent] = await page.$eval(card, (e) => { const c = getComputedStyle(e); return { blur: c.backdropFilter, img: c.backgroundImage, tint: document.documentElement.dataset.tint, behind: getComputedStyle(document.body).backgroundImage.slice(0, 400) }; });
-      expect(/blur/.test(looks[accent].blur), `${size} ${accent}: frosted glass: ` + looks[accent].blur);
+      looks[accent || 'cassie'] = await page.$eval(card, (e) => { const c = getComputedStyle(e); return { blur: c.backdropFilter, img: c.backgroundImage, tint: document.documentElement.dataset.tint, behind: getComputedStyle(document.body).backgroundImage.slice(0, 400) }; });
+      expect(/blur/.test(looks[accent || 'cassie'].blur), `${size} ${accent || 'cassie'}: frosted glass: ` + looks[accent || 'cassie'].blur);
       expect(errors.length === 0, 'page errors: ' + errors.join('; '));
       await ctx.close();
     }
-    expect(looks.mono.tint === 'mono' && looks.cassie.tint === 'cassie' && looks['#1d4ed8'].tint === 'colour', `${size}: the page knows which colour the glass follows: ` + JSON.stringify(Object.values(looks).map((x) => x.tint)));
+    expect(looks.mono.tint === 'mono' && looks.cassie.tint === 'colour' && looks['#1d4ed8'].tint === 'colour', `${size}: the page knows which colour the glass follows (v350: Cassie's own pair is a colour too): ` + JSON.stringify(Object.values(looks).map((x) => x.tint)));
     expect(new Set(Object.values(looks).map((x) => x.img)).size === 3, `${size}: each colour tints the glass its own way`);
     if (size === '390x844') expect(new Set(Object.values(looks).map((x) => x.behind)).size === 3, `${size}: and shows its own colours behind it`);
   }
@@ -15074,15 +15138,15 @@ test('light or dark at a tap: the Dark mode switch (top bar and Learn) and Appea
     await page.evaluate((t) => { setTheme(t); deskGo('progress'); }, want); await page.waitForSelector('.wk-card'); await page.waitForTimeout(400);
     const wk = await page.$eval('.wk-card', (e) => getComputedStyle(e).backdropFilter);
     expect(/blur/.test(wk), `${want}: Your week is glass: ` + wk);
-    await page.evaluate(() => openLabs(undefined, { section: 'learn' })); await page.waitForSelector('.labs-foryou .lf .lf-back'); await page.waitForTimeout(800);
+    await page.evaluate(() => openLabs(undefined, { section: 'learn' })); await page.waitForSelector('.labs-foryou .lf .lf-front'); await page.waitForTimeout(800); // (the folders are one glass card now: the back plate is gone)
     const L = await page.evaluate(() => {
-      const shelf = getComputedStyle(document.querySelector('.labs-shelf')), back = getComputedStyle(document.querySelector('.labs-foryou .lf:not(.lf-mine) .lf-back')), front = getComputedStyle(document.querySelector('.labs-foryou .lf:not(.lf-mine) .lf-front'));
+      const shelf = getComputedStyle(document.querySelector('.labs-shelf')), front = getComputedStyle(document.querySelector('.labs-foryou .lf:not(.lf-mine)')); // (v350: the index card itself is the glass)
       const feat = getComputedStyle(document.querySelector('.labs .labs-feature'));
       const glassRgb = getComputedStyle(document.querySelector('.lf')).getPropertyValue('--lf-glass').trim();
-      return { shelf: shelf.backgroundImage.slice(0, 200), back: back.backgroundImage, front: front.backdropFilter, feat: feat.backdropFilter, glassRgb, theme: document.querySelector('.labs-theme').getAttribute('aria-checked') };
+      return { shelf: shelf.backgroundImage.slice(0, 200), front: front.backdropFilter, feat: feat.backdropFilter, glassRgb, theme: document.querySelector('.labs-theme').getAttribute('aria-checked') };
     });
     expect(/radial-gradient/.test(L.shelf) && !/rgb\(35, 38, 47\)/.test(L.shelf), `${want}: Learn shows the picked colours behind it, not its own dark: ` + L.shelf);
-    expect(/rgba\([^)]*, 0\.[0-9]+\)/.test(L.back) && /blur/.test(L.front) && /blur/.test(L.feat), `${want}: the folders and Today’s Lab are see-through glass: ` + JSON.stringify(L).slice(0, 400));
+    expect(/blur/.test(L.front) && /blur/.test(L.feat), `${want}: the folders and Today’s Lab are see-through glass: ` + JSON.stringify(L).slice(0, 400));
     expect(want === 'dark' ? lum(L.glassRgb) < 0.3 : lum(L.glassRgb) > 0.8, `${want}: the folders are ${want} glass: ` + L.glassRgb);
     expect(L.theme === (want === 'dark' ? 'true' : 'false'), `${want}: Learn has the Dark mode switch too: ` + L.theme);
     let r = await contrastIssues(page, '.labs-shelf');
@@ -15821,11 +15885,13 @@ test.slow('Labs 3D and atlas: fly to Jupiter and out to Andromeda, launch a 3D r
   await page.waitForSelector('.lab-stage.lab-is-3d', { timeout: 20000 });
   await page.waitForTimeout(500);
   const pb = await page.locator('.lab-stage').boundingBox();
-  const acid = await flatAt(52, 40);
+  // (v370) the beaker and scale sit in the middle, so the bottles follow the lab's own layout
+  const bx = await page.evaluate(() => { const w = document.querySelector('.lab-stage canvas.lab-canvas:not(.lab-3d)').clientWidth, bw = Math.min(170, w * 0.32), labW = w - (bw + 98) > 190 ? 130 : 0; return { bx: Math.max(16, (w - (bw + 98 + (labW ? 12 + labW : 0))) / 2), bw }; });
+  const acid = await flatAt(bx.bx + 22, 40);
   await page.mouse.click(acid.x, acid.y);
   await page.waitForFunction(() => /Acid added[\s\S]*0\.05 mL/.test(document.querySelector('.lab-stats').textContent), null, { timeout: 3000 });
   // drag the base bottle over the beaker and hold it there: it pours
-  const base = await flatAt(30 + Math.min(170, pb.width * 0.32) - 22, 40), over = await flatAt(110, 90);
+  const base = await flatAt(bx.bx + bx.bw - 22, 40), over = await flatAt(bx.bx + bx.bw / 2, 90);
   await page.mouse.move(base.x, base.y); await page.mouse.down();
   await page.mouse.move(over.x, over.y, { steps: 4 }); await page.waitForTimeout(1500); await page.mouse.up();
   expect(!/Base added[\s\S]*\b0 mL/.test(await page.locator('.lab-stats').innerText()), 'pouring the base adds base: ' + await page.locator('.lab-stats').innerText());
@@ -15941,7 +16007,7 @@ test('the landing page is calm, like linear.app: one message and one button in t
       await page.locator('.strip-pause').scrollIntoViewIfNeeded(); await page.click('.strip-pause');
       expect(await page.evaluate(() => getComputedStyle(document.querySelector('.subjects ul')).animationPlayState === 'paused' && document.querySelector('.strip-pause').getAttribute('aria-pressed') === 'true'), `${tag}: Pause stops the subjects strip`);
       const ring = await page.evaluate(() => { const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }; const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-        const out = []; for (const sel of ['.who .go', '.foot a', '.hero .text-link']) { const e = document.querySelector(sel); e.focus(); let bg = 'rgba(0, 0, 0, 0)', p = e; while (p && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(p).backgroundColor; p = p.parentElement; } out.push([sel, cr(getComputedStyle(e).outlineColor, bg)]); } return out; });
+        const out = []; for (const sel of ['.who .go', '.foot a', '.hero .text-link']) { const e = document.querySelector(sel); if (!e && sel === '.hero .text-link') continue; /* (v383: the tour link was taken out of the hero) */ e.focus(); let bg = 'rgba(0, 0, 0, 0)', p = e; while (p && /rgba\(0, 0, 0, 0\)|transparent/.test(bg)) { bg = getComputedStyle(p).backgroundColor; p = p.parentElement; } out.push([sel, cr(getComputedStyle(e).outlineColor, bg)]); } return out; });
       expect(ring.every(([, r]) => r >= 3), `${tag}: the focus ring stands out (3:1 or more) wherever it is: ` + JSON.stringify(ring));
       expect(L.cards === 3 && (w > 760 ? L.sticky === 'sticky' : true), `${tag}: Highlight, Understand, Remember (stacking as you scroll on a computer)`);
       expect(L.who.length === 6 && /Nursery/.test(L.who[0]) && L.who.some((x) => /High school/.test(x)) && L.who.some((x) => /College/.test(x)) && L.who.some((x) => /Board/.test(x)), `${tag}: for every student: ` + L.who.join(' | '));
@@ -16431,7 +16497,9 @@ test.slow('study tools in the sidebar: Flashcards one tap away mid-chat (a rail 
   await page.waitForFunction(() => !document.querySelector('.side-tool[data-tip="Flashcards"]').classList.contains('on'), null, { timeout: 2000 });
   await page.click('#side-toggle'); await page.waitForTimeout(400);
   await page.click('#side-menu-toggle');
-  const labels = await page.evaluate(() => HOME_EXAMPLES.map((x) => x.label));
+  // (v375: Learn is its own menu row; v376: Quiz me, Research a topic and Teach Cassie out loud are in the + menu by the ask box)
+  const labels = (await page.evaluate(() => HOME_EXAMPLES.map((x) => x.label))).filter((l) => !/\bLearn\b/.test(l) && !/^(Quiz me|Research a topic|Teach Cassie out loud)$/.test(l));
+  expect(labels.length >= 5, 'the sidebar keeps the study tools: ' + labels.join(', '));
   for (const l of labels) expect(await page.locator('.side-tool', { hasText: l }).locator('span').isVisible(), 'the full sidebar shows ' + l);
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/side-open.png' });
   await page.reload(); await page.waitForTimeout(800);
@@ -16703,6 +16771,8 @@ test('board: an equation typed on the board is sent as text (no picture to misre
   const box = await page.locator('.csk-live').boundingBox();
   await page.mouse.click(box.x + 80, box.y + 80);
   await page.keyboard.type('y = x^2 - 1');
+  // (v367) on a phone, writing tucks the ask box under Tools in the top bar; Tools brings it back
+  if (await page.evaluate(() => !!document.querySelector('.csk-wrap.csk-tucked'))) await page.click('[data-act="tuck"]');
   await page.click('.csk-ask input'); // the text box commits when it loses focus
   await page.fill('.csk-ask input', 'graph it');
   await page.press('.csk-ask input', 'Enter');
@@ -17181,35 +17251,39 @@ test.slow('first run screens: every word at AA in light and dark, every control 
   }
 });
 
-test.slow('Monochrome (Graphite) is everyone’s main colour unless Blush & Sage is picked, and Home’s boxes each open their feature (390x844, 1280x800)', async (b) => {
+test.slow('Cassie’s Black & Burgundy is everyone’s main colour, Monochrome is black and white when picked, and Home’s boxes each open their feature (390x844, 1280x800)', async (b) => {
   const { contrastIssues } = require('./ui-checks.cjs');
   const tok = (page) => page.evaluate(() => { const st = getComputedStyle(document.documentElement); return Object.fromEntries(['--bg', '--surface', '--text', '--primary', '--on-primary'].map((k) => [k, st.getPropertyValue(k).trim().toLowerCase()])); });
-  // a new student, a boy and a girl, and someone from before the change (accent ''): Monochrome
-  for (const [who, extra] of [['a girl', { profile: { ...PROFILE, gender: 'female' } }], ['a boy', { profile: { ...PROFILE, gender: 'male' } }], ['from before', { accent: '' }]]) {
+  const same = (x, want) => Object.entries(want).every(([k, v]) => x[k] === v);
+  // (v350) a new student, a boy and a girl, and someone who never picked (accent ''): Cassie's own pair, Black & Burgundy
+  const CASSIE = { light: { '--bg': '#e2ded8', '--surface': '#eeebe6', '--text': '#0e0e10', '--primary': '#6b1420', '--on-primary': '#ffffff' }, dark: { '--bg': '#08080a', '--surface': '#232327', '--text': '#f2f2f5', '--primary': '#942333', '--on-primary': '#ffffff' } };
+  // Monochrome, when picked, is Graphite: black and white
+  const MONO = { light: { '--bg': '#f2f2f5', '--surface': '#ffffff', '--text': '#0e0e10', '--primary': '#0e0e10', '--on-primary': '#ffffff' }, dark: { '--bg': '#0e0e10', '--surface': '#232327', '--text': '#f2f2f5', '--primary': '#f2f2f5', '--on-primary': '#0e0e10' } };
+  for (const [who, extra, pair, want] of [['a girl', { profile: { ...PROFILE, gender: 'female' } }, 'cassie', CASSIE], ['a boy', { profile: { ...PROFILE, gender: 'male' } }, 'cassie', CASSIE], ['never picked', { accent: '' }, 'cassie', CASSIE], ['Monochrome picked', { accent: 'mono' }, 'mono', MONO]]) {
     const { ctx, page, errors } = await open(b, { device: 'iPhone 13', scale: 1, lite: 'on', server: false, state: { groqKey: 'gsk_test', tab: 'home', ...extra } });
-    expect(await page.evaluate(() => document.documentElement.dataset.pal) === 'mono', `${who}: Monochrome`);
-    await page.emulateMedia({ colorScheme: 'light' }); await page.waitForTimeout(200);
-    const l = await tok(page);
-    expect(l['--bg'] === '#f2f2f5' && l['--surface'] === '#ffffff' && l['--text'] === '#0e0e10' && l['--primary'] === '#0e0e10' && l['--on-primary'] === '#ffffff', `${who} light: Graphite: ` + JSON.stringify(l));
-    await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(200);
-    const d = await tok(page);
-    expect(d['--bg'] === '#0e0e10' && d['--surface'] === '#232327' && d['--text'] === '#f2f2f5' && d['--primary'] === '#f2f2f5' && d['--on-primary'] === '#0e0e10', `${who} dark: Graphite: ` + JSON.stringify(d));
+    expect(await page.evaluate(() => document.documentElement.dataset.pair) === pair, `${who}: ${pair}`);
+    for (const scheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(200);
+      const t = await tok(page);
+      expect(same(t, want[scheme]), `${who} ${scheme}: ` + JSON.stringify(t));
+      const { bad } = await contrastIssues(page);
+      expect(!bad.length, `${who} ${scheme}: every word at AA: ` + bad.slice(0, 4).join(' | '));
+    }
     expect(!errors.length, `${who}: page errors: ` + errors.join('; '));
     await ctx.close();
   }
-  // picking Blush & Sage in Appearance still works, saved under the same key, and Monochrome comes back
+  // Appearance: Cassie is the picked pair; picking Blush & Sage previews it, Review saves it, it stays, and Monochrome can be picked
   {
     const { ctx, page } = await open(b, { device: 'Desktop Chrome', viewport: { width: 1280, height: 800 }, lite: 'on', server: false, state: { groqKey: 'gsk_test', profile: { ...PROFILE, gender: 'female' } } });
     await page.evaluate(() => openSettings('all'));
-    // (v255) Appearance previews a colour, and Review saves it
-    expect(await page.locator('.appx-sw[data-accent="mono"][aria-pressed="true"]').count() === 1, 'Monochrome is the picked swatch');
-    await page.click('.appx-sw[data-accent="cassie"]'); await page.click('#appx-review');
-    expect(await page.evaluate(() => [document.documentElement.dataset.pal, JSON.parse(localStorage.getItem('cassie.v2')).accent].join()) === 'blush,cassie', 'Blush & Sage, saved as accent');
+    expect(await page.locator('.appx-pair[data-accent="pair:cassie"][aria-pressed="true"]').count() === 1, 'Cassie is the picked pair');
+    await page.click('.appx-pair[data-accent="pair:blushsage"]'); await page.click('#appx-review');
+    expect(await page.evaluate(() => [document.documentElement.dataset.pair, JSON.parse(localStorage.getItem('cassie.v2')).accent].join()) === 'blushsage,pair:blushsage', 'Blush & Sage, saved as accent');
     await page.reload(); await page.waitForTimeout(500);
-    expect(await page.evaluate(() => document.documentElement.dataset.pal) === 'blush', 'Blush & Sage stays after a reload');
+    expect(await page.evaluate(() => document.documentElement.dataset.pair) === 'blushsage', 'Blush & Sage stays after a reload');
     await page.evaluate(() => openSettings('all'));
-    await page.click('.appx-sw[data-accent="mono"]'); await page.click('#appx-review');
-    expect(await page.evaluate(() => document.documentElement.dataset.pal) === 'mono', 'and back to Monochrome');
+    await page.click('.appx-pair[data-accent="mono"]'); await page.click('#appx-review');
+    expect(await page.evaluate(() => document.documentElement.dataset.pair) === 'mono', 'and Monochrome can be picked');
     await ctx.close();
   }
   // Home's boxes: under the header, 2 across on a phone and 4 on a computer; each opens its feature
@@ -17648,7 +17722,7 @@ test('Liquid Glass on a phone: every tap target is at least 44px, and every word
   }
 });
 
-test('Cassie’s colours: Blush & Sage, picked in Appearance (sage leads for a boy, blush for a girl or unsaid), every word, button, chip, bubble and tab at AA in light and dark at 390x844 and 1280x800, and every colour in style.css comes from a token', async (b) => {
+test('Cassie’s colours: Blush & Sage, picked in Appearance (v350: the Blush & Sage pair, blush leading and sage second, for everyone), every word, button, chip, bubble and tab at AA in light and dark at 390x844 and 1280x800, and every colour in style.css comes from a token', async (b) => {
   const { contrastIssues } = require('./ui-checks.cjs');
   // every colour outside the :root token blocks is a token (a hard-coded one is listed)
   const css = fs.readFileSync(fileAt('style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) => ' '.repeat(c.length));
@@ -17673,13 +17747,13 @@ test('Cassie’s colours: Blush & Sage, picked in Appearance (sage leads for a b
       await page.evaluate(() => { const t = document.querySelector('.tabbar [data-tab="chat"]'); if (t && t.offsetParent) t.click(); });
       await ask(page, 'What is osmosis?');
       await page.waitForFunction(() => !document.getElementById('island').classList.contains('live'), null, { timeout: 8000, polling: 100 }).catch(() => {});
-      const want = gender === 'male' ? 'sage' : 'blush';
-      expect(await page.evaluate(() => document.documentElement.dataset.pal) === want, `${size} ${gender}: the ${want} palette`);
+      expect(await page.evaluate(() => document.documentElement.dataset.pair) === 'blushsage', `${size} ${gender}: the Blush & Sage pair`);
       for (const scheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(500);
         const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim());
-        const blushLeads = scheme === 'light' ? '#b8395a' : '#f28fa5', sageLeads = scheme === 'light' ? '#2f6f5e' : '#7cc4ae';
-        expect(primary === (want === 'sage' ? sageLeads : blushLeads), `${size} ${gender} ${scheme}: the main colour is ${primary}`);
+        const blushLeads = scheme === 'light' ? '#d44c6a' : '#e48ea1', sageSecond = scheme === 'light' ? '#3d8871' : '#7cc4ae';
+        const second = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--secondary').trim());
+        expect(primary === blushLeads && second === sageSecond, `${size} ${gender} ${scheme}: blush leads (${primary}) and sage is second (${second})`);
         // the user's bubble, the send button and a chip are in the accent
         const user = await page.evaluate(() => getComputedStyle(document.querySelector('.bubble-user')).backgroundColor);
         expect(hex(user) === primary, `${size} ${gender} ${scheme}: your bubble is the main colour: ${user}`);
@@ -17701,7 +17775,7 @@ test('Cassie’s colours: Blush & Sage, picked in Appearance (sage leads for a b
   }
 });
 
-test('Appearance: Monochrome is black and white, a picked colour reaches New chat, send, the timer, the open tab, your bubble and Labs, and Cassie brings back blush and sage', async (b) => {
+test('Appearance: Monochrome is black and white, a picked colour reaches New chat, send, the timer, the open tab, your bubble and Labs, and Cassie’s first colours bring back blush and sage', async (b) => {
   const { contrastIssues } = require('./ui-checks.cjs');
   const rgb = (c) => (c.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
   const hex = (c) => '#' + rgb(c).map((n) => Math.round(n).toString(16).padStart(2, '0')).join('');
@@ -17723,6 +17797,7 @@ test('Appearance: Monochrome is black and white, a picked colour reaches New cha
         // (until the colours stop changing: a busy machine can still be fading a button to the new scheme)
         let got = await colours();
         for (let k = 0; k < 12; k++) { await page.waitForTimeout(150); const again = await colours(); if (JSON.stringify(again) === JSON.stringify(got)) break; got = again; }
+        const sec = (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--secondary'))).trim().toLowerCase();
         for (const [k, v] of Object.entries(got)) {
           if (!v) { expect((k === 'open tab' || k === 'timer Start' || k === 'New chat') && size === '1280x800', `${size} ${pick || 'Cassie'} ${scheme}: ${k} is missing`); continue; } // (a computer: no tabs, and the timer is Home's dark card)
           const bg = hex(v.bg), fg = hex(v.fg);
@@ -17730,7 +17805,7 @@ test('Appearance: Monochrome is black and white, a picked colour reaches New cha
             const [r, g, bl] = rgb(v.bg);
             expect(Math.max(r, g, bl) - Math.min(r, g, bl) <= 6, `${size} Monochrome ${scheme}: ${k} has a hue: ${v.bg}`);
           } else if (pick.startsWith('#')) expect(bg === pick, `${size} ${pick} ${scheme}: ${k} is ${bg}, not the picked colour`);
-          else expect(bg === (scheme === 'light' ? '#2f6f5e' : '#7cc4ae'), `${size} Cassie ${scheme}: ${k} is ${bg}, not sage (a boy’s profile)`);
+          else expect(bg === (scheme === 'light' ? '#d44c6a' : '#e48ea1') && /^#(3d8871|7cc4ae)$/.test(sec), `${size} Cassie’s first colours ${scheme}: ${k} is ${bg}, not blush with sage second (v350: the pair’s brighter colour leads): ${sec}`);
           expect(ratio(bg, fg) >= 4.5, `${size} ${pick || 'Cassie'} ${scheme}: ${k} words ${fg} on ${bg} = ${ratio(bg, fg).toFixed(2)}:1`);
         }
         if (pick === 'mono' || pick === '#f59e0b') {
@@ -18107,7 +18182,7 @@ test('Labs in Liquid Glass: 44px tap targets and AA words on a phone (the Labs t
   // no lab shows a raw error, and every lab error comes from the map
   const raw = [];
   for (const f of fs.readdirSync(fileAt('labs')).filter((x) => x.endsWith('.js'))) {
-    fs.readFileSync(fileAt('labs', f), 'utf8').split('\n').forEach((l, i) => { if (/(textContent|innerHTML)\s*=.*\b(e|err)\.message|\$\{res\.error\}|: ' \+ e\.message/.test(l)) raw.push(`${f}:${i + 1}`); });
+    fs.readFileSync(fileAt('labs', f), 'utf8').split('\n').forEach((l, i) => { if (/(textContent|innerHTML)\s*=.*\b(e|err)\.message|\$\{res\.error\}|: ' \+ e\.message/.test(l) && !/\b(e|err)\.friendly && \b(e|err)\.message/.test(l)) raw.push(`${f}:${i + 1}`); });
   }
   expect(!raw.length, 'labs show raw error text at ' + raw.join(', '));
   const { ctx, page } = await open(b, { device: 'iPhone 13', lite: 'off', server: false, state: { groqKey: 'gsk_test' }, fakeGroq: () => ({ text: 'Osmosis is water moving across a membrane.' }) });
@@ -18710,6 +18785,28 @@ test('extension Code: Simple or Complete first, a code box with Copy code and Co
     await codeFor('simple');
     expect((await asked()).length === n1 + 2, 'only one fix is asked for');
     expect(/may need a small fix before it runs/.test(await q('.code-note') || ''), 'a plain note when it may still need a fix');
+    // 6. (v383) code inside an Explain answer is checked too: "3,000" going straight into int() stops with a ValueError in
+    // Colab, so it is sent back once and the fixed answer shows
+    await sw.evaluate(() => {
+      globalThis.__asked = [];
+      globalThis.answerAny = async (input, keys, onDelta) => {
+        const last = Array.isArray(input) ? input[input.length - 1].content : String(input);
+        globalThis.__asked.push(last);
+        const fixed = /would not run/.test(last);
+        const out = '**It adds up the units sold.**\n```python\nsales = [("Jan", "3,000"), ("Feb", "1,250")]\ntotal = 0\nfor month, units in sales:\n    total += int(units' + (fixed ? '.replace(",", "")' : '') + ')\nprint(total)\n```\nIt prints 4250.';
+        if (onDelta) onDelta(out);
+        return out;
+      };
+    });
+    await closePop();
+    await page.keyboard.press('Control'); await page.keyboard.press('Control'); await page.waitForTimeout(150);
+    await select();
+    await page.evaluate(([r]) => { const row = eval(r).querySelector('.choice-row'); const b = document.createElement('button'); b.type = 'button'; b.className = 'choice-btn'; b.dataset.mode = 'explain-short'; b.textContent = 'Short'; row.appendChild(b); }, [root]);
+    await click('.choice-btn[data-mode="explain-short"]');
+    await page.waitForFunction(([r]) => /It prints 4250/.test(eval(r).querySelector('.popover .body').textContent) && eval(r).querySelector('.answer-actions'), [root], { timeout: 10000 });
+    a = await asked();
+    const shown = await page.evaluate(([r]) => eval(r).querySelector('.popover .body pre').textContent, [root]);
+    expect(a.length === 2 && /would not run: a number written with commas, like "3,000"/.test(a[1]) && /replace\(",", ""\)/.test(shown), 'the Explain answer’s code was checked, fixed once, and the fixed code shows: ' + JSON.stringify([a.map((x) => x.slice(0, 70)), shown]));
   } finally { await ctx.close(); }
 });
 

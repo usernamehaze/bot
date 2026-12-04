@@ -1369,3 +1369,23 @@ html.lite .lf-ai * { animation: none !important; }
 .st-own { display: flex; gap: 8px; margin-top: 12px; }
 .st-own .lab-input { flex: 1; min-width: 0; min-height: var(--tap, 48px); }
 .st-own .lab-btn { min-height: var(--tap, 48px); }
+
+/* (v383) Learn's pills are smaller: Teach me, Ask Cassie, Explain it, Summary, Key terms and the rest are slimmer with
+   smaller words; the area you can tap around each stays 44px (48 on a phone), drawn by an invisible ::after */
+.lab-view .lab-btn, .lab-view .lab-tries-toggle { position: relative; min-height: 34px; padding: 0 var(--sp-3, 12px); font-size: .78rem; }
+.lab-view .lab-btn::after, .lab-view .lab-tries-toggle::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+.lab-view .lab-acts .lab-btn { min-height: 36px; font-size: .8rem; }
+.lab-view .lab-row { row-gap: var(--sp-3, 12px); margin: var(--sp-3, 12px) 0; }
+@media (pointer: coarse) {
+  .lab-view .lab-btn, .lab-view .lab-tries-toggle { min-height: 44px; }
+  .lab-view .lab-btn::after, .lab-view .lab-tries-toggle::after { height: var(--tap, 48px); }
+  .lab-view .lab-row { row-gap: var(--sp-2, 8px); margin: var(--sp-3, 12px) 0; }
+  .lab-view .lab-acts .lab-btn { min-height: 44px; } /* (the top row scrolls sideways, which would cut off a bigger tap area) */
+}
+.lab-view textarea::placeholder, .lab-view input::placeholder { color: rgba(255, 255, 255, .62); } /* (the page's own grey is for its light pages, not Learn's dark one) */
+/* (v383) Read my PDF: the file is opened in the middle, where her explanation shows */
+.tl-pdf-info { position: absolute; z-index: 2; top: var(--sp-3, 12px); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100% - 32px)); margin: 0; padding: var(--sp-2, 8px) var(--sp-4, 16px); box-sizing: border-box; border-radius: 12px; background: rgba(16, 17, 22, .94); border: 1px solid rgba(255, 255, 255, .16); }
+.tl-pdf-info[hidden] { display: none; }
+.tl-pdf-empty .tl-file { margin-top: var(--sp-4, 16px); }
+.tl-pdf-page header .tl-file { margin-top: var(--sp-3, 12px); }
+.lab-view .lab-about > summary { min-height: 44px; display: flex; align-items: center; } /* (v383: 44px to tap with a mouse too) */

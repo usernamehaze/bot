@@ -3,14 +3,14 @@
    gas, and what it is known for. Search by name, symbol or number. The facts come from the drawing
    engine (livedraw.js), so the chat's periodic table and this one always agree. */
 import { el, esc, group, seg } from './kit.js';
-import { elInfo, elWhere, ptColors } from '../livedraw.js?v=382';
+import { elInfo, elWhere, ptColors } from '../livedraw.js?v=383';
 
 const KINDS = [['alkali', 'Alkali metals'], ['alkaline', 'Alkaline earth metals'], ['transition', 'Transition metals'], ['post', 'Other metals'], ['metalloid', 'Metalloids'], ['nonmetal', 'Nonmetals'], ['halogen', 'Halogens'], ['noble', 'Noble gases'], ['lanthanide', 'Lanthanides'], ['actinide', 'Actinides']];
 const ONE = { alkali: 'Alkali metal', alkaline: 'Alkaline earth metal', transition: 'Transition metal', post: 'Other metal', metalloid: 'Metalloid', nonmetal: 'Nonmetal', halogen: 'Halogen', noble: 'Noble gas', lanthanide: 'Lanthanide', actinide: 'Actinide' };
 const BLOCKS = [['s', 's block'], ['p', 'p block'], ['d', 'd block'], ['f', 'f block']];
 
 export const ptableLab = {
-  id: 'ptable', name: 'Periodic table', subject: 'chemistry', levels: ['elem', 'hs', 'college'],
+  id: 'ptable', name: 'Periodic table', subject: 'chemistry', levels: ['hs', 'college'],
   topic: 'the periodic table: elements, atomic number, atomic mass, groups, periods, blocks and families of elements',
   blurb: 'All 118 elements in their places. Tap one to read its name, mass, family and what it is known for.',
   words: 'periodic table elements atomic number mass symbol group period block metal nonmetal noble gas halogen alkali',

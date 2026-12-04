@@ -450,7 +450,9 @@ async function uxRuleIssues(page, root = 'body') {
     const filled = (b) => { const x = lum(getComputedStyle(b).backgroundColor); if (!x || x.a < .85) return false; const hi = Math.max(x.L, surf.L), lo = Math.min(x.L, surf.L); return (hi + .05) / (lo + .05) >= 3; };
     const sheets = [...document.querySelectorAll('[role=dialog], [aria-modal="true"], .plus-card, .bp-card')].filter(seen).filter((s, i, all) => !all.some((o) => o !== s && o.contains(s) && o.matches('.plus-card, .bp-card')));
     const many = [];
-    for (const s of sheets) { const f = [...s.querySelectorAll('button, a')].filter(seen).filter(filled); if (f.length > 1) many.push(`${name(s)}: ${f.map((b) => `"${text(b) || b.getAttribute('aria-label')}"`).join(', ')}`); }
+    // (the picked tab in a row of tabs is where you are, not an action: it isn't counted, as with the icon rule)
+    const picked = (b) => b.matches('[role=tab], [aria-pressed="true"], [aria-selected="true"], [aria-current="page"]');
+    for (const s of sheets) { const f = [...s.querySelectorAll('button, a')].filter(seen).filter((b) => !picked(b)).filter(filled); if (f.length > 1) many.push(`${name(s)}: ${f.map((b) => `"${text(b) || b.getAttribute('aria-label')}"`).join(', ')}`); }
     // neighbours: two targets side by side (or stacked) closer than 8px
     const gaps = [];
     const bar = (n) => { for (; n && n !== document.body; n = n.parentElement) { const p = getComputedStyle(n).position; if (p === 'fixed' || p === 'sticky') return n; } return null; };

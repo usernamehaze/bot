@@ -26,6 +26,7 @@ Sources:
 | Punnett squares | biology | High school, LET and after graduation | Grade 8 Science, heredity and inheritance patterns (MATATAG); LET General Education, Science |
 | Virtual garden | biology | Grade school | Grade 3 to 4 Science, living things: parts of plants and what plants need to grow (MATATAG) [uncertain: exact grade] |
 | Build an atom | chemistry | High school, LET and after graduation | Grade 7 and 8 Science, atomic structure and the periodic table (MATATAG); LET General Education, Science |
+| Periodic table | chemistry | High school, College | Grade 7 and 8 Science, atomic structure and the periodic table (MATATAG); college general chemistry |
 | Equation balancer | chemistry | High school, College | Grade 9 and 10 Science, balanced chemical equations (MATATAG); SHS General Chemistry 1; college chemistry |
 | Ice to steam | chemistry | Grade school, High school | Grade 3 to 6 Science, Materials; Grade 7 Science, particle theory and changes of state (MATATAG) |
 | Le Chatelier and equilibrium | chemistry | High school, College | SHS General Chemistry 2 (STEM), chemical equilibrium and Le Chatelier's principle; college general chemistry [uncertain: the MATATAG grade] |
@@ -88,6 +89,7 @@ Sources:
 | Argument & Essay Deconstructor | tools | High school, College | SHS English for Academic and Professional Purposes; college Purposive Communication (CHED GE) |
 | Citation & Thesis Mapper | tools | College, LET and after graduation | College research and thesis; graduate school |
 | Cornell Notes | tools | High school, College | High school and college note taking |
+| Read my PDF | tools | High school, College | High school and college reading of handouts, modules and lecture slides |
 | Smart Flashcard Matrix | tools | College, LET and after graduation | College reviewing; board exam and LET review |
 | Timeline Builder | tools | High school, College | Junior High Araling Panlipunan; college Readings in Philippine History (CHED GE) |
 | Vocabulary Flash-Chain | tools | Grade school, High school | Grade school and Junior High English and Filipino, vocabulary |

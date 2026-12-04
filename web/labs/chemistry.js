@@ -525,7 +525,7 @@ const stoichLab = {
         <p class="wp-lbl">Limiting reactant · see the molecules</p>
         <div class="st-box"><div class="st-cols">${react}</div><p class="st-arrow">↓ react ${runs} ${runs === 1 ? 'time' : 'times'} ↓</p><div class="st-mols st-made">${made || '<small>Nothing can react: add some of each.</small>'}</div>
           <p class="st-say">${runs ? (none ? 'Everything reacted: nothing is left over. That is the exact ratio from the equation.' : `<b>${sub2(eq.left[limJ])} runs out first</b>: it’s the limiting reactant. ${eq.right.map((f, i) => `${runs * co[i + eq.left.length]} ${sub2(f)}`).join(' and ')} made, ${left.map((n, j) => (n ? `${n} ${sub2(eq.left[j])}` : '')).filter(Boolean).join(' and ')} left over.`) : `There isn’t enough ${sub2(eq.left[limJ])} for even one reaction.`}</p></div>`;
-      st.set([['Reaction runs', String(runs)], ['Limiting reactant', runs || have.some(Boolean) ? eq.left[limJ] : '–'], ['Theoretical yield', `${gT.toFixed(1)} g ${name(to)}`]]);
+      st.set([['Reaction runs', String(runs)], ['Limiting reactant', runs || have.some(Boolean) ? eq.left[limJ] : 'None yet'], ['Theoretical yield', `${gT.toFixed(1)} g ${name(to)}`]]);
       const n = src;
       if (n === STOICH[0][1] && from === 0 && name(to) === 'H2O' && Math.abs(grams - 8) < 1e-9) api.check(0);
       if (runs && eq.left[limJ] === 'O2' && left.some((x) => x > 0)) api.check(1);

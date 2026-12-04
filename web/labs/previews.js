@@ -287,6 +287,16 @@ P.thesis = (g, w, h, t, c) => {
   for (let i = 0; i < n; i++) { if (i >= shown) break; const a = i / n * TAU - Math.PI / 2, x = cx + Math.cos(a) * w * 0.34, y = cy + Math.sin(a) * h * 0.34; line(g, cx, cy, x, y, c.line, 1.6); dot(g, x, y, h * 0.07, i % 2 ? c.second : c.mid); }
   dot(g, cx, cy, h * 0.12, c.accent);
 };
+// (v383) Read my PDF: a page with a folded corner, its lines read one by one under a moving highlight
+P.pdf = (g, w, h, t, c) => {
+  const x0 = w * 0.24, y0 = h * 0.08, pw = w * 0.52, ph = h * 0.84, fold = pw * 0.2, n = 6, k = (t * 0.9) % (n + 1);
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + pw - fold, y0); g.lineTo(x0 + pw, y0 + fold); g.lineTo(x0 + pw, y0 + ph); g.lineTo(x0, y0 + ph); g.closePath(); fill(g, c.paper); stroke(g, c.ink, 1.8);
+  g.beginPath(); g.moveTo(x0 + pw - fold, y0); g.lineTo(x0 + pw - fold, y0 + fold); g.lineTo(x0 + pw, y0 + fold); stroke(g, c.line, 1.4);
+  text(g, 'PDF', x0 + pw * 0.3, y0 + ph * 0.13, h * 0.09, c.accent);
+  for (let i = 0; i < n; i++) { const y = y0 + ph * (0.3 + i * 0.11), len = pw * (i === n - 1 ? 0.45 : 0.72 - (i % 2) * 0.12), read = i < Math.floor(k);
+    if (i === Math.floor(k)) { g.beginPath(); g.rect(x0 + pw * 0.1, y - h * 0.03, len, h * 0.06); fill(g, mixA(c.accent, 0.3)); }
+    line(g, x0 + pw * 0.12, y, x0 + pw * 0.1 + len, y, read ? c.ink : c.mid, 2.2); }
+};
 P.museum = (g, w, h, t, c) => {
   const k = (t * 0.35) % 3;
   for (let j = -1; j <= 1; j++) { const x = w / 2 + (j - (k % 1)) * w * 0.5, i = (Math.floor(k) + j + 3) % 3;
