@@ -2994,7 +2994,8 @@ function goLesson(go) {
   else if (k === 'let' && arg === 'practice') openBoardPrep({ view: 'sims', exam: state.prep && state.prep.last });
   else if (k === 'let' && arg === 'course') openBoardPrep({ view: 'lessons' });
   else if (k === 'board') openBoardPrep(arg ? { view: arg } : {});
-  else if (k === 'let' && arg === 'reviewer') { toChat(); promptInput.value = LET_REVIEWER.replace('my LET reviewer', `my ${(BOARD_NAMES[(state.prep && state.prep.last) || 'let'] || BOARD_NAMES.let)[0]} reviewer`) + '\n'; autoGrow(); promptInput.focus(); promptInput.setSelectionRange(promptInput.value.length, promptInput.value.length); }
+  else if (k === 'let' && arg === 'reviewer') openBoardPrep({ view: 'myrev', exam: (state.prep && state.prep.last) || 'let' }); // (v384: her own reviewer page: a file, a picture or typed in)
+  else if (k === 'let' && arg === 'reviewer-chat') { toChat(); promptInput.value = LET_REVIEWER.replace('my LET reviewer', `my ${(BOARD_NAMES[(state.prep && state.prep.last) || 'let'] || BOARD_NAMES.let)[0]} reviewer`) + '\n'; autoGrow(); promptInput.focus(); promptInput.setSelectionRange(promptInput.value.length, promptInput.value.length); }
 }
 /* ---------- the LET course: what the student's LET covers (asked once, tap by tap), then one lesson at a time ----------
    Professional Education first (the anchor), then the major, then General Education. The topic names come from
@@ -3005,7 +3006,7 @@ const LET_WEIGHTS = 'Elementary: 40% General Education and 60% Professional Educ
 let letRescueLoad = null;
 function letRescue() {
   if (window.CassieRescue) return Promise.resolve(window.CassieRescue);
-  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=383'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
+  return letRescueLoad || (letRescueLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rescue.js?v=384'; sc.onload = () => res(window.CassieRescue); sc.onerror = () => { letRescueLoad = null; rej(new Error('rescue.js')); }; document.head.appendChild(sc); }));
 }
 const letCourse = () => (state.letCourse && state.letCourse.level ? state.letCourse : null);
 /* v235: the course is for any board exam: the LET, or one of rescue.js's BOARD (CPALE, the Civil Service Exam, Criminology,
@@ -3027,7 +3028,7 @@ const BOARD_TASTE = 3;
    level and opened lessons carry over. */
 let prepLoad = null;
 function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
-  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=383'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
+  return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=384'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
   return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
@@ -3304,7 +3305,7 @@ let hubPv = null;
 function hubPreviews(el) {
   const cvs = [...el.querySelectorAll('canvas[data-pv]')];
   if (!cvs.length) return;
-  if (!hubPv) hubPv = import('./labs/previews.js?v=383').catch(() => null);
+  if (!hubPv) hubPv = import('./labs/previews.js?v=384').catch(() => null);
   const three = isSubscriber(); // (Plus and Pro: real-looking 3D, like the labs; Free: the flat drawings)
   hubPv.then((m) => { if (m) cvs.forEach((cv) => { if (cv.isConnected) m.preview(cv, cv.dataset.pv, { three }); }); });
 }
@@ -3328,6 +3329,9 @@ function homeTop({ desk = false } = {}) {
     <form class="ht-set" id="ht-set" aria-label="Timer minutes" hidden>
       <label>Focus <input type="number" name="focus" min="${TIMER_LIMITS.focus[0]}" max="${TIMER_LIMITS.focus[1]}" inputmode="numeric" required> min</label>
       <label>Break <input type="number" name="brk" min="${TIMER_LIMITS.brk[0]}" max="${TIMER_LIMITS.brk[1]}" inputmode="numeric" required> min</label>
+      <label class="ht-snd">Study sounds <select name="sound"><option value="off">Off</option><option value="rain">Soft rain</option><option value="waves">Ocean waves</option><option value="calm">Calm piano</option><option value="noise">Brown noise</option></select></label>
+      <label class="ht-chime"><input type="checkbox" name="chime"> Chime when time is up</label>
+      <a class="ht-spotify" href="https://open.spotify.com/search/study%20music" target="_blank" rel="noopener">Open Spotify</a>
       <button type="submit" class="ht-save">Save times</button>
     </form>
     <p class="ht-note"></p>`;
@@ -3343,8 +3347,15 @@ function homeTop({ desk = false } = {}) {
   const edit = top.querySelector('.ht-edit'), form = top.querySelector('.ht-set');
   edit.addEventListener('click', () => {
     const open = form.hidden; form.hidden = !open; edit.setAttribute('aria-expanded', String(open));
-    if (open) { const now = Object.assign({ focus: 25, brk: 5 }, state.pomo || {}); form.focus.value = now.focus; form.brk.value = now.brk; form.focus.focus(); }
+    if (open) {
+      const now = Object.assign({ focus: 25, brk: 5 }, state.pomo || {}); form.focus.value = now.focus; form.brk.value = now.brk;
+      const sd = Object.assign({ kind: 'off', chime: true }, state.pomoSound || {}); form.sound.value = sd.kind; form.chime.checked = !!sd.chime;
+      form.focus.focus();
+    }
   });
+  // (v384) the study sound and the chime change at once (the timer plays them)
+  form.sound.addEventListener('change', () => { if (window.CassiePomoSound) window.CassiePomoSound.set({ kind: form.sound.value }); });
+  form.chime.addEventListener('change', () => { if (window.CassiePomoSound) window.CassiePomoSound.set({ chime: form.chime.checked }); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const clamp = (k) => Math.min(TIMER_LIMITS[k][1], Math.max(TIMER_LIMITS[k][0], Math.round(+form[k].value || 0)));
@@ -5542,8 +5553,9 @@ async function askGroq(msgs, opts = {}) {
       ...trimHistory(msgs, historyBudget).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content })),
     ];
     try {
-      let text = await groqChat(messages, { model, onWait: opts.onWait, rotate: true, noWait: !!state.geminiKey, q: opts.q });
-      if (!text) text = await groqChat(messages, { model, onWait: opts.onWait, rotate: true }); // blank once? ask again
+      const mt = opts.maxTokens ? { maxTokens: opts.maxTokens } : {}; // (v384: a long answer, like a whole board exam reviewer, may ask for more room)
+      let text = await groqChat(messages, { model, onWait: opts.onWait, rotate: true, noWait: !!state.geminiKey, q: opts.q, ...mt });
+      if (!text) text = await groqChat(messages, { model, onWait: opts.onWait, rotate: true, ...mt }); // blank once? ask again
       if (!text) throw friendlyError('I went blank on that one. Ask again, maybe in different words.');
       return text;
     } catch (e) {
@@ -5719,7 +5731,7 @@ async function askClaudeViaServer(msgs, images, opts = {}) {
   const hist = trimHistory(msgs, 12000).slice(-30).map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') }));
   const last = hist[hist.length - 1];
   if (images.length && last) last.content = [{ type: 'text', text: last.content || 'Please look at this and help me with it.' }, ...images.map((img) => ({ type: 'image_url', image_url: { url: `data:${img.mimeType};base64,${img.base64}` } }))];
-  return serverChat([{ role: 'system', content: buildSystemPrompt(opts) }, ...hist], { brain: 'claude', maxTokens: 4000, onWait: opts.onWait, q: opts.q });
+  return serverChat([{ role: 'system', content: buildSystemPrompt(opts) }, ...hist], { brain: 'claude', maxTokens: Math.max(4000, +opts.maxTokens || 0), onWait: opts.onWait, q: opts.q });
 }
 
 /* Pictures: Gemini first (with your key), then Groq's picture reader (your key or the server).
@@ -7947,11 +7959,11 @@ async function liveDrawVerify(question, first) {
 let liveDrawLib = null;
 // (v355) a load that failed once (the phone waking the app, a moment without signal) is tried again, never kept: a kept
 // failed load used to make every drawing after it say "could not load" until the app was closed
-const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=383').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=383'))).catch((e) => { liveDrawLib = null; throw e; })));
+const liveDrawLoad = () => (liveDrawLib || (liveDrawLib = import('./livedraw.js?v=384').catch(() => new Promise((ok) => setTimeout(ok, 800)).then(() => import('./livedraw.js?v=384'))).catch((e) => { liveDrawLib = null; throw e; })));
 // (v310) Cassie's drawing book: a checked drawing of a common subject (a bicycle, the heart, the solar system...) shows
 // at once, right every time, with no AI and no question used (offline too). Anything else is drawn by the AI.
 let liveBookLib = null;
-const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=383').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
+const liveBookLoad = () => (liveBookLib || (liveBookLib = import('./drawbook.js?v=384').then((bk) => { liveBookNow = bk; return bk; }).catch(() => null)));
 // (v332) a typo never hides a drawing: "shoe me how the heart works", "drw the water cycle" are read as meant (drawbook.js
 // fixTypos, which knows the asking words, the book's subjects and the kits' names); loaded once she is idle
 let liveBookNow = null;
@@ -9794,7 +9806,7 @@ async function openExplore(cell, ret, system = null) {
   try {
     if (!exploreMod) {
       islandShow('reading', 'Opening the 3D cell…');
-      exploreMod = await import('./explore/cell3d.js?v=383');
+      exploreMod = await import('./explore/cell3d.js?v=384');
       islandRest();
     }
     if (!exploreMod.supported()) {
@@ -9854,7 +9866,7 @@ async function openLabs(lab, more = {}) {
   try {
     if (!labsMod) {
       islandShow('reading', 'Opening Learn…');
-      labsMod = await import('./labs/labs.js?v=383');
+      labsMod = await import('./labs/labs.js?v=384');
       islandRest();
     }
     labsMod.open({
@@ -10680,7 +10692,101 @@ if (memoryPanel) {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { inp.blur(); openSet(false); } });
   });
 
-  toggleBtn.addEventListener('click', () => (running ? pause() : (nudge(mode === 'focus' ? "Focus time! I'll keep you company." : 'Rest up!', mode === 'focus' ? 'thinking' : 'encouraging'), start())));
+  // ---- (v384) sounds: a chime when study or break time is up, and calm sounds while you study ----
+  // Made right here with Web Audio (no files, nothing sent anywhere); the browser lets sound start only after a tap, so
+  // Start timer opens it. The study sound plays during study time and rests on breaks and when paused.
+  const snd = Object.assign({ kind: 'off', vol: 40, chime: true }, state.pomoSound || {});
+  const pickEl = document.getElementById('pomo-sound'), volEl = document.getElementById('pomo-vol'), chimeEl = document.getElementById('pomo-chime');
+  let actx = null, bed = null; // bed: the playing study sound { out, stop }
+  const audio = () => {
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { actx = new AC(); } catch (e) { return null; } }
+    if (actx.state === 'suspended') actx.resume().catch(() => {});
+    return actx;
+  };
+  const saveSnd = () => { state.pomoSound = { ...snd }; save(); };
+  function chime(kind) {
+    if (!snd.chime) return;
+    const a = audio(); if (!a) return;
+    const notes = kind === 'focus' ? [784, 659, 523] : [523, 659, 784]; // (study over: down, to rest; break over: up, to start)
+    notes.forEach((f, i) => {
+      const t = a.currentTime + i * 0.32;
+      [1, 2.01, 3.02].forEach((m, j) => { // a soft bell: a tone and two quiet overtones that fade
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = 'sine'; o.frequency.value = f * m;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime([0.22, 0.06, 0.03][j], t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        o.connect(g).connect(a.destination); o.start(t); o.stop(t + 1.7);
+      });
+    });
+  }
+  function noiseBuf(a, brown) {
+    const n = a.sampleRate * 4, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w; }
+    return b;
+  }
+  function makeBed(kind) {
+    const a = audio(); if (!a) return null;
+    const out = a.createGain(); out.gain.value = 0.0001; out.connect(a.destination);
+    const stops = [];
+    const loop = (brown) => { const s = a.createBufferSource(); s.buffer = noiseBuf(a, brown); s.loop = true; s.start(); stops.push(s); return s; };
+    const lfo = (hz, depth, target) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = hz; g.gain.value = depth; o.connect(g).connect(target); o.start(); stops.push(o); };
+    if (kind === 'rain') { // white noise through a soft band, with a gentle patter
+      const s = loop(false), bp = a.createBiquadFilter(), lp = a.createBiquadFilter(), g = a.createGain();
+      bp.type = 'highpass'; bp.frequency.value = 400; lp.type = 'lowpass'; lp.frequency.value = 3500; g.gain.value = 0.35;
+      s.connect(bp).connect(lp).connect(g).connect(out); lfo(0.15, 0.08, g.gain);
+    } else if (kind === 'waves') { // deep noise that swells and falls like the sea, about every 9 seconds
+      const s = loop(true), lp = a.createBiquadFilter(), g = a.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = 0.45;
+      s.connect(lp).connect(g).connect(out); lfo(0.11, 0.4, g.gain); lfo(0.11, 500, lp.frequency);
+    } else if (kind === 'noise') { // steady brown noise, for blocking out a noisy room
+      const s = loop(true), g = a.createGain(); g.gain.value = 0.5; s.connect(g).connect(out);
+    } else if (kind === 'calm') { // soft piano-like chords, slowly changing (C, A minor, F, G)
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.connect(out);
+      const chords = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]];
+      let k = 0, alive = true;
+      const play = () => {
+        if (!alive) return;
+        const t = a.currentTime;
+        chords[k++ % chords.length].forEach((f, i) => {
+          [f, f * 2].forEach((ff, j) => {
+            const o = a.createOscillator(), g = a.createGain(); o.type = j ? 'sine' : 'triangle'; o.frequency.value = ff;
+            const at = t + i * 0.18; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(j ? 0.03 : 0.09, at + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, at + 5.5);
+            o.connect(g).connect(lp); o.start(at); o.stop(at + 5.6);
+          });
+        });
+      };
+      play(); const iv = setInterval(play, 4800);
+      stops.push({ stop: () => { alive = false; clearInterval(iv); } });
+    } else return null;
+    return { out, stop: () => stops.forEach((s) => { try { s.stop(); } catch (e) { /* already */ } }) };
+  }
+  function soundNow() { // what should be playing: the picked sound while study time runs
+    const want = running && mode === 'focus' && snd.kind !== 'off' ? snd.kind : 'off';
+    if (bed && bed.kind === want) { bed.out.gain.setTargetAtTime(Math.max(0.0001, snd.vol / 100), audio().currentTime, 0.3); return; }
+    if (bed) { const old = bed; bed = null; try { old.out.gain.setTargetAtTime(0.0001, actx.currentTime, 0.4); } catch (e) { /* */ } setTimeout(() => { old.stop(); try { old.out.disconnect(); } catch (e) { /* */ } }, 1800); }
+    if (want === 'off') return;
+    const b = makeBed(want); if (!b) return;
+    bed = { ...b, kind: want };
+    b.out.gain.setTargetAtTime(Math.max(0.0001, snd.vol / 100), actx.currentTime, 0.8); // (fades in)
+  }
+  window.CassiePomoSound = { now: () => (bed ? bed.kind : 'off'), chime, // (now: for checks)
+    set(o) { // (Home's timer tile picks them too)
+      Object.assign(snd, o); saveSnd();
+      if (pickEl) pickEl.value = snd.kind; if (volEl) volEl.value = snd.vol; if (chimeEl) chimeEl.checked = !!snd.chime;
+      if (snd.kind !== 'off' || o.chime) audio();
+      if (o.chime) chime('break'); // (a sample of the chime)
+      soundNow();
+    } };
+  if (pickEl) { pickEl.value = snd.kind; pickEl.addEventListener('change', () => { snd.kind = pickEl.value; saveSnd(); if (snd.kind !== 'off') audio(); soundNow(); }); }
+  if (volEl) { volEl.value = snd.vol; volEl.addEventListener('input', () => { snd.vol = +volEl.value; saveSnd(); soundNow(); }); }
+  if (chimeEl) { chimeEl.checked = !!snd.chime; chimeEl.addEventListener('change', () => { snd.chime = chimeEl.checked; saveSnd(); if (snd.chime) chime('break'); }); }
+  const startBase = start, pauseBase = pause, switchBase = switchMode, completeBase = complete;
+  start = function () { startBase(); soundNow(); };
+  pause = function () { pauseBase(); soundNow(); };
+  switchMode = function (next) { switchBase(next); soundNow(); };
+  complete = function () { chime(mode === 'focus' ? 'focus' : 'break'); completeBase(); };
+
+  toggleBtn.addEventListener('click', () => { audio(); (running ? pause() : (nudge(mode === 'focus' ? "Focus time! I'll keep you company." : 'Rest up!', mode === 'focus' ? 'thinking' : 'encouraging'), start())); });
   resetBtn.addEventListener('click', () => { pause(); mode = 'focus'; cycles = 0; remaining = times.focus * 60; render(); });
   skipBtn.addEventListener('click', () => { pause(); switchMode(mode === 'focus' ? 'break' : 'focus'); });
   render();
@@ -11839,10 +11945,10 @@ const reduceMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-
 // Cassie stays, still, for Reduce Motion, Lite mode or no WebGL, and until the 3D one is ready.
 let fr3d = null;
 const fr3dWanted = () => !reduceMotion() && !window.CASSIE_LITE;
-const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=383').catch(() => null); return fr3d; };
+const fr3dLoad = () => { if (!fr3d && fr3dWanted()) fr3d = import('./cassie-3d.js?v=384').catch(() => null); return fr3d; };
 // (during the welcome: only downloaded, at low priority, so the welcome's timing stays the same;
 // running three.js waits for the Get started screen)
-const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=383', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
+const fr3dFetch = () => { if (!fr3dWanted()) return; ['cassie-3d.js?v=384', 'explore/three.module.min.js', 'explore/RoomEnvironment.js'].forEach((u) => { try { fetch(u, { priority: 'low' }).catch(() => {}); } catch (e) { /* ignore */ } }); };
 // Which Cassie is decided before she's painted: the 3D one (her place stays empty until her first
 // frame), or the flat one from the start (Reduce Motion, Lite mode, no WebGL, 3D failed here before).
 // If the 3D one fails, the flat one shows in her place instead: never one then the other.

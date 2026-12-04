@@ -1531,7 +1531,7 @@ test('v369 (390x844): a data structure is drawn at once as a textbook draws it (
   const card = await page.evaluate(() => document.querySelector('.pt-card').textContent);
   await page.fill('.pt-find', 'Au'); await page.waitForTimeout(300);
   const found = await page.evaluate(() => document.querySelector('.pt-card h5').textContent);
-  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=383'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
+  const inChem = await page.evaluate(async () => { const L = await import('./labs/labs.js?v=384'); const l = L.LABS.find((x) => x.id === 'ptable'); return l && l.subject; });
   expect(n === 118 && /Mercury/.test(card) && /a liquid/.test(card) && found === 'Gold' && inChem === 'chemistry', 'Learn has the periodic table: ' + JSON.stringify({ n, card: card.slice(0, 80), found, inChem }));
   await page.evaluate(() => { const x = document.querySelector('.labs-x'); if (x) x.click(); });
   // 5. the board on a phone: the top buttons fill the width; the tools fade where there are more
@@ -4511,9 +4511,23 @@ test('the LET, Cassie’s way: every major gets its own areas and all of Profess
   await page.evaluate(() => openExamTask({ kind: 'learn', topic: 'Cells' }, { name: 'Bio finals' })); await page.waitForTimeout(1200);
   expect(/Teach me Cells for my Bio finals exam/.test(last()) && !/board exam/.test(last()), 'another exam is unchanged');
   // the student's own reviewer: the ask box is ready for its questions (pasted, attached or snapped)
-  await page.evaluate(() => goLesson('let:reviewer')); await page.waitForTimeout(300);
-  const box = await page.$eval('#prompt-input', (e) => ({ v: e.value, focus: document.activeElement === e }));
-  expect(/^These are questions from my LET reviewer\. For each one: tell me the right answer, check it against the answer key if I gave one/.test(box.v) && /teach it step by step/.test(box.v) && box.focus, 'Check my LET reviewer readies the ask box: ' + JSON.stringify(box).slice(0, 200));
+  // (v384) its own page first: upload from files, picture it, or type it in; then the questions go to Cassie
+  await page.evaluate(() => goLesson('let:reviewer')); await page.waitForSelector('.bp .bp-revways');
+  const ways = await page.$$eval('.bp .bp-rway b', (x) => x.map((e) => e.textContent));
+  expect(ways.join('|') === 'Upload from files|Picture it|Type it in', 'three ways to give her the reviewer: ' + ways);
+  expect(await page.$eval('.bp .bp-rphoto', (e) => e.accept === 'image/*' && e.getAttribute('capture') === 'environment') && /\.pdf/.test(await page.$eval('.bp .bp-rfile', (e) => e.accept)), 'Picture it opens the camera; Upload takes PDFs and Word files');
+  await page.setInputFiles('.bp .bp-rfile', { name: 'my-reviewer.txt', mimeType: 'text/plain', buffer: Buffer.from('1. Who wrote the Code of Ethics for Professional Teachers? A. PRC B. DepEd C. CHED D. Congress  Key: A') });
+  await page.waitForFunction(() => /Code of Ethics/.test((document.querySelector('.bp #bp-rtext') || {}).value || ''));
+  expect(/Read my-reviewer\.txt/.test(await page.locator('.bp .bp-fmsg').innerText()), 'the file is read into the box to look over');
+  const before = groqCalls.length;
+  await page.click('.bp .bp-rcheck'); await page.waitForTimeout(1200);
+  expect(!(await page.locator('.bp').count()) && groqCalls.length > before && /^These are questions from my LET reviewer\. For each one: tell me the right answer, check it against the answer key if I gave one/.test(last()) && /teach it step by step/.test(last()) && /Code of Ethics for Professional Teachers/.test(last()), 'Check it with Cassie sends her reviewer: ' + last().slice(0, 300));
+  await page.evaluate(() => goLesson('let:reviewer')); await page.waitForSelector('.bp .bp-revways');
+  await page.click('.bp [data-way="type"]');
+  expect(await page.evaluate(() => document.activeElement && document.activeElement.id === 'bp-rtext'), 'Type it in: the box is ready');
+  await page.click('.bp .bp-rcheck');
+  expect(/Add your questions first/.test(await page.locator('.bp .bp-fmsg').innerText()), 'an empty box asks for the questions');
+  await page.evaluate(() => window.CassieBoardPrep.close());
   expect(!errors.length, 'page errors: ' + errors.join('; '));
   await ctx.close();
   // the LET page offers both, and its link opens the reviewer in the app
@@ -4525,7 +4539,7 @@ test('the LET, Cassie’s way: every major gets its own areas and all of Profess
   const { bad } = await require('./ui-checks.cjs').contrastIssues(L.page, '.rs-let-more');
   expect(!bad.length, 'readable: ' + bad.join(' | '));
   await L.page.goto(APP + (APP.includes('?') ? '&' : '?') + 'lesson=let:reviewer'); await L.page.waitForTimeout(1500);
-  expect(/^These are questions from my LET reviewer/.test(await L.page.$eval('#prompt-input', (e) => e.value)), 'app.html?lesson=let:reviewer opens it ready');
+  expect(await L.page.locator('.bp .bp-revways').count() === 1, 'app.html?lesson=let:reviewer opens Check my own reviewer (v384)');
   await L.ctx.close();
 });
 
@@ -4560,6 +4574,7 @@ test('Home by level: every onboarding grade opens its own Lessons and Learn leve
   expect(tm.pomo.focus === 40 && tm.pomo.brk === 8 && tm.tile === '40:00' && tm.panel === '40:00', 'the edited minutes are kept and the timer uses them: ' + JSON.stringify(tm));
   await page.click('#home .ht-edit'); await page.fill('#home .ht-set [name=focus]', '500'); await page.click('#home .ht-save'); await page.waitForTimeout(200);
   expect(await page.evaluate(() => state.pomo.focus === 40 && !document.querySelector('#home .ht-set [name=focus]').checkValidity()), 'more than 90 minutes is refused (the box says why) and nothing changes');
+  await page.fill('#home .ht-set [name=focus]', '40'); await page.waitForTimeout(5500); // (v384: the browser's "too many" bubble goes, so it isn't measured over the Study sounds row below it)
   const taps = await page.$$eval('#home .home-top button', (bs) => bs.filter((x) => x.getClientRects().length && !x.closest('[hidden]')).map((x) => [x.className, Math.round(x.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
   expect(!taps.length, 'every button up top is at least 44px: ' + JSON.stringify(taps));
   for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.waitForTimeout(300); const { bad } = await require('./ui-checks.cjs').contrastIssues(page, '#home .home-top'); expect(!bad.length, `phone Home (${scheme}) reads: ` + bad.join(' | ')); }
@@ -4634,7 +4649,7 @@ test('Quiz me, Explain a topic, Solve step by step and Research a topic wait for
 // (a stand-in for Cassie in the Board exams tests: a lesson as data, or N exam-style questions with B the answer)
 const prepFake = (body) => {
   const m = JSON.stringify(body.messages || []);
-  if (/short reviewer lesson/.test(m)) return { text: JSON.stringify({ goals: ['Tell what estate tax covers', 'Compute the tax due', 'Know the deadline'], cards: [{ h: 'What it is', p: 'A tax on passing property to heirs at death.' }, { h: 'The rate', p: 'A flat 6% of the net estate.' }, { h: 'The deadline', p: 'File within one year of death.' }], example: { q: 'What is the estate tax rate?', o: ['2%', '6%', '10%', '12%'], a: 1, why: 'The TRAIN law set a flat 6%.' }, traps: ['Using the gross estate', 'Forgetting the standard deduction'], terms: [{ t: 'Net estate', d: 'The gross estate less deductions.' }, { t: 'Gross estate', d: 'Everything the person owned at death.' }], summary: ['6% of the net estate', 'File within a year', 'Deductions first'] }) };
+  if (/complete reviewer lesson/.test(m)) return { text: JSON.stringify({ goals: ['Tell what estate tax covers', 'Compute the tax due', 'Know the deadline'], cards: [{ h: 'What it is', pts: ['Rate: 6% of the net estate', 'Filed within one year of death'], p: 'A tax on passing property to heirs at death.' }, { h: 'The rate', p: 'A flat 6% of the net estate.' }, { h: 'The deadline', p: 'File within one year of death.' }], example: { q: 'What is the estate tax rate?', o: ['2%', '6%', '10%', '12%'], a: 1, why: 'The TRAIN law set a flat 6%.' }, traps: ['Using the gross estate', 'Forgetting the standard deduction'], terms: [{ t: 'Net estate', d: 'The gross estate less deductions.' }, { t: 'Gross estate', d: 'Everything the person owned at death.' }], summary: ['6% of the net estate', 'File within a year', 'Deductions first'] }) };
   const n = +((m.match(/Write (\d+) exam-style/) || [])[1] || 5);
   return { text: JSON.stringify(Array.from({ length: n }, (_, i) => ({ t: 'topic', q: `Practice question ${i + 1}?`, o: ['First', 'Second', 'Third', 'Fourth'], a: 1, why: `Because the second one is right (${i + 1}).` }))) };
 };
@@ -5472,7 +5487,11 @@ test('Board exams v240: Lessons splits College from Board and Licensure exams; t
   const lessonTxt = await page.locator('.bp .bp-lesson').innerText();
   expect(!(await page.locator('.bp .bp-wait').count()), 'the waiting dots are gone once the lesson is there');
   expect(/What you’ll learn/i.test(lessonTxt) && /Worked example/i.test(lessonTxt) && /Exam traps/i.test(lessonTxt) && /Key terms/i.test(lessonTxt) && /Remember this/i.test(lessonTxt) && groqCalls.length === before + 1, 'the lesson: goals, cards, a worked example, traps, terms and a summary: ' + lessonTxt.slice(0, 200));
-  expect(/short reviewer lesson on \\"FAR: cash and receivables\\" for the CPA Licensure Examination/.test(JSON.stringify(groqCalls.at(-1).messages)), 'written for the CPALE topic');
+  expect(/complete reviewer lesson on \\"FAR: cash and receivables\\" for the CPA Licensure Examination/.test(JSON.stringify(groqCalls.at(-1).messages)), 'written for the CPALE topic');
+  // (v384) a full reviewer, not a short overview: every subtopic, each with its key facts, and room for it all
+  const lessonAsk = JSON.stringify(groqCalls.at(-1).messages);
+  expect(/Cover EVERYTHING this topic includes on the exam/.test(lessonAsk) && /6 to 10 cards, one for each subtopic/.test(lessonAsk) && groqCalls.at(-1).max_tokens >= 7000, 'the lesson asks for the whole topic, with room for it: ' + groqCalls.at(-1).max_tokens);
+  expect(await page.locator('.bp .bp-lcard .bp-pts li', { hasText: 'Rate: 6% of the net estate' }).count() === 1, 'each subtopic shows its key facts');
   await shot('bp-5-lesson');
   await page.click('.bp .bp-cardsave'); expect(/Saved 2 cards/.test(await page.locator('.bp .bp-cardsave').innerText()), 'key terms become flashcards');
   // Quiz me: one at a time, explained; Stop keeps the place
@@ -5542,7 +5561,7 @@ test('exam courses v239: TOEFL iBT (the 2026 tasks), SAT (its eight content area
   const txt = await page.locator('.bp').innerText();
   expect(/^JLPT lessons$/.test(await page.locator('#bp-h').innerText()) && /Japanese-Language Proficiency Test \(JLPT\), N3/.test(txt) && /Japan Foundation/.test(txt) && /not affiliated with or endorsed by them/.test(txt), 'the JLPT N3 lessons with the disclaimer: ' + txt.slice(0, 300));
   await page.click('.bp [data-topic="JLPT: kanji readings and writing"]'); await page.click('.bp .bp-read'); await page.waitForSelector('.bp .bp-lesson');
-  expect(/short reviewer lesson on \\"JLPT: kanji readings and writing\\" for the Japanese-Language Proficiency Test \(JLPT\), N3/.test(JSON.stringify(groqCalls.at(-1).messages)), 'the lesson is for N3');
+  expect(/complete reviewer lesson on \\"JLPT: kanji readings and writing\\" for the Japanese-Language Proficiency Test \(JLPT\), N3/.test(JSON.stringify(groqCalls.at(-1).messages)), 'the lesson is for N3');
   expect(!errors.length, 'page errors: ' + errors.join('; '));
   await ctx.close();
   const terms = fs.readFileSync(fileAt('terms.html'), 'utf8');
@@ -5570,7 +5589,7 @@ test('exam courses v237: Nursing follows the PRC’s 2025 tables; NCLEX-RN, IELT
   expect(/jointly owned by the British Council/.test(txt) && /not affiliated with or endorsed by them/.test(txt) && /Every practice question is Cassie’s own/.test(txt), 'it says who owns IELTS and that Cassie isn’t affiliated: ' + txt.slice(0, 600));
   await page.click('.bp [data-topic="IELTS Listening: everyday conversations"]'); await page.click('.bp .bp-read'); await page.waitForSelector('.bp .bp-lesson');
   const ask = JSON.stringify(groqCalls.at(-1).messages);
-  expect(/short reviewer lesson on \\"IELTS Listening: everyday conversations\\" for the IELTS, General Training/.test(ask) && !/Philippines/.test(ask), 'the lesson is for IELTS General Training: ' + ask.slice(0, 220));
+  expect(/complete reviewer lesson on \\"IELTS Listening: everyday conversations\\" for the IELTS, General Training/.test(ask) && !/Philippines/.test(ask), 'the lesson is for IELTS General Training: ' + ask.slice(0, 220));
   // a Philippine exam says the PRC line
   await page.evaluate(() => { window.CassieBoardPrep.close(); openBoardPrep({ view: 'lessons', exam: 'nle' }); }); await page.waitForSelector('.bp .bp-parts');
   const nt = await page.locator('.bp').innerText();
@@ -5609,16 +5628,16 @@ test('board exam courses v235: the course asks the exam first (LET, CPALE, Civil
   await page.emulateMedia({ colorScheme: 'light' });
   // a lesson and a quiz, written for the CPALE
   await page.click('.bp [data-topic="TAX: estate tax"]'); await page.click('.bp .bp-read'); await page.waitForSelector('.bp .bp-lesson');
-  expect(/short reviewer lesson on \\"TAX: estate tax\\" for the CPA Licensure Examination/.test(JSON.stringify(groqCalls.at(-1).messages)), 'the lesson is for the CPALE');
+  expect(/complete reviewer lesson on \\"TAX: estate tax\\" for the CPA Licensure Examination/.test(JSON.stringify(groqCalls.at(-1).messages)), 'the lesson is for the CPALE');
   await page.click('.bp .bp-end .bp-quiz'); await page.waitForSelector('.bp .bp-opt');
   const qa = JSON.stringify(groqCalls.at(-1).messages);
   expect(/exam-style multiple-choice questions for the CPA Licensure Examination/.test(qa) && /never copied from a real exam/.test(qa), 'the quiz: CPALE-style, Cassie’s own');
   // practice opens its simulation; the reviewer follows the exam
   await page.evaluate(() => { window.CassieBoardPrep.close(); goLesson('let:practice'); }); await page.waitForSelector('.bp [data-size="mini"]');
   expect(/CPALE simulation/.test(await page.locator('#bp-h').innerText()), 'practice: the CPALE simulation');
-  await page.evaluate(() => { window.CassieBoardPrep.close(); goLesson('let:reviewer'); });
-  expect(/my CPALE reviewer/.test(await page.inputValue('#prompt-input')), 'the reviewer is the CPALE reviewer');
-  await page.fill('#prompt-input', '');
+  await page.evaluate(() => { window.CassieBoardPrep.close(); goLesson('let:reviewer'); }); await page.waitForSelector('.bp .bp-revlead');
+  expect(/your CPALE reviewer/.test(await page.locator('.bp .bp-revlead').innerText()), 'the reviewer is the CPALE reviewer');
+  await page.evaluate(() => window.CassieBoardPrep.close());
   // Home's tile names the exam
   await page.evaluate(() => deskGo('home')); await page.waitForSelector('.desk-home .ht-lessons');
   expect(await page.$eval('.desk-home .ht-lessons .ht-go b', (e) => e.textContent) === 'Board exams' && /^CPALE:/.test(await page.$eval('.desk-home .ht-lessons small', (e) => e.textContent)), 'Home: Board exams, CPALE');
@@ -5674,7 +5693,7 @@ test('the LET course: the topic map (Prof Ed, Gen Ed and each major), Cassie ask
   await page.emulateMedia({ colorScheme: 'light' });
   // a lesson, written for the LET, then its quiz passed
   await page.click('.bp [data-topic="Math: calculus"]'); await page.click('.bp .bp-read'); await page.waitForSelector('.bp .bp-lesson');
-  expect(/short reviewer lesson on \\"Math: calculus\\" for the Licensure Examination for Teachers \(LET\), Secondary \(Mathematics major\)/.test(JSON.stringify(groqCalls.at(-1).messages)), 'the lesson is for LET Secondary, Mathematics');
+  expect(/complete reviewer lesson on \\"Math: calculus\\" for the Licensure Examination for Teachers \(LET\), Secondary \(Mathematics major\)/.test(JSON.stringify(groqCalls.at(-1).messages)), 'the lesson is for LET Secondary, Mathematics');
   await page.click('.bp .bp-end .bp-quiz'); await page.waitForSelector('.bp .bp-opt');
   for (let i = 0; i < 5; i++) { await page.click('.bp .bp-opt >> nth=1'); await page.click('.bp .bp-next'); }
   await page.waitForSelector('.bp .bp-big');
@@ -7957,8 +7976,25 @@ test('board: pictures are things on the board: the Move tool picks one (corner h
   // a second picture lands on top; Send to back puts it under the first
   await pastePicture(page, 'Picture two');
   await page.waitForFunction(() => window.CassieSketch.session().pictures().length === 2, null, { timeout: 5000 });
-  let ps = await P(); const second = ps.find((p) => p.id !== a0.id);
+  let ps = await P(); let second = ps.find((p) => p.id !== a0.id);
   expect(ps[ps.length - 1].id === second.id, 'the new picture is on top');
+  // (v384) it goes beside the first, not piled on it, and the Move tool has it, ready to drag anywhere
+  const over = (p, q) => !(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y);
+  expect(!over(second, a1), 'the second picture lands beside the first, not on top of it: ' + JSON.stringify([a1, second]));
+  expect(await page.$eval('[data-tool="select"]', (e) => e.classList.contains('on')), 'a new picture: the Move tool is picked');
+  const c2 = await center(second);
+  await page.mouse.move(c2[0], c2[1]); await page.mouse.down(); await page.mouse.move(c2[0] + 140, c2[1] + 90, { steps: 8 }); await page.mouse.up();
+  const moved2 = (await P()).find((p) => p.id === second.id);
+  expect(moved2.x > second.x + 20 && moved2.y > second.y + 20, 'dragged somewhere else on the board: ' + JSON.stringify([second, moved2]));
+  second = moved2;
+  // the wheel moves the board wherever it is on the board (the edge round the page, the zoom buttons), never the page behind
+  const pageY = () => page.evaluate(() => [document.scrollingElement.scrollTop, ...[...document.querySelectorAll('*')].filter((e) => e.scrollTop > 0).map((e) => e.className + ':' + e.scrollTop)].join());
+  const y0 = await pageY(), o0 = await on(0, 0);
+  const zb = await page.locator('.csk-zoom').boundingBox();
+  for (const [x, y] of [[live.x + live.width / 2, live.y + live.height / 2], [zb.x + zb.width / 2, zb.y + zb.height / 2], [live.x + 3, live.y + live.height - 3]]) { await page.mouse.move(x, y); await page.mouse.wheel(0, 120); await page.waitForTimeout(80); }
+  const o1 = await on(0, 0);
+  expect(o1[1] < o0[1] - 100 && await pageY() === y0, 'the wheel moved the board, the page stayed: ' + JSON.stringify([o0, o1, y0, await pageY()]));
+  await page.click('[data-act="fit"]'); await page.waitForTimeout(200); // (everything back on screen)
   await page.mouse.click(...(await center(second)));
   await page.click('.csk-picmenu [data-pic="back"]');
   ps = await P();
@@ -16782,6 +16818,49 @@ test('board: an equation typed on the board is sent as text (no picture to misre
   await ctx.close();
 });
 
+test('v384 the focus timer sounds: a chime when study or break time is up (it can be turned off), calm study sounds made in the app that play only while study time runs, and Open Spotify', async (b) => {
+  const { ctx, page, errors } = await open(b, { server: false, device: 'Desktop Chrome', viewport: { width: 1280, height: 800 }, state: { groqKey: 'gsk_test' } });
+  await page.clock.install();
+  await page.evaluate(() => { // count the tones Web Audio makes
+    window.__osc = 0; window.__src = 0;
+    const AC = window.AudioContext; const o = AC.prototype.createOscillator, s = AC.prototype.createBufferSource;
+    AC.prototype.createOscillator = function () { window.__osc++; return o.call(this); };
+    AC.prototype.createBufferSource = function () { window.__src++; return s.call(this); };
+  });
+  const opts = await page.$$eval('#pomo-sound option', (x) => x.map((e) => e.textContent));
+  expect(opts.join('|') === 'Off|Soft rain|Ocean waves|Calm piano|Brown noise', 'the study sounds: ' + opts);
+  const sp = await page.$eval('#pomo-spotify', (a) => [a.href, a.target, a.rel]);
+  expect(/^https:\/\/open\.spotify\.com\//.test(sp[0]) && sp[1] === '_blank' && /noopener/.test(sp[2]), 'Open Spotify opens Spotify in a new tab: ' + sp);
+  await page.evaluate(() => { const s = document.getElementById('pomo-sound'); s.value = 'rain'; s.dispatchEvent(new Event('change')); window.CassiePomo.set({ focus: 1, brk: 1 }); });
+  expect(await page.evaluate(() => window.CassiePomoSound.now()) === 'off', 'nothing plays before the timer starts');
+  await page.evaluate(() => document.getElementById('pomo-toggle').click());
+  expect(await page.evaluate(() => window.CassiePomoSound.now()) === 'rain' && await page.evaluate(() => window.__src) >= 1, 'Soft rain plays while study time runs');
+  await page.evaluate(() => document.getElementById('pomo-toggle').click());
+  expect(await page.evaluate(() => window.CassiePomoSound.now()) === 'off', 'and rests when the timer is paused');
+  await page.evaluate(() => document.getElementById('pomo-toggle').click());
+  const osc0 = await page.evaluate(() => window.__osc);
+  await page.clock.fastForward(62000);
+  const after = await page.evaluate(() => ({ osc: window.__osc, mode: document.getElementById('pomo-mode').textContent, now: window.CassiePomoSound.now() }));
+  expect(after.osc - osc0 >= 9 && after.mode === 'Break' && after.now === 'off', 'study time up: a chime (three soft bell notes), the break starts and the rain rests: ' + JSON.stringify(after));
+  await page.clock.fastForward(62000);
+  expect(await page.evaluate(() => document.getElementById('pomo-mode').textContent) === 'Focus' && await page.evaluate(() => window.__osc) - after.osc >= 9 && await page.evaluate(() => window.CassiePomoSound.now()) === 'rain', 'break over: another chime, and the rain comes back for study time');
+  // the chime can be turned off; the picks are kept
+  await page.evaluate(() => { const c = document.getElementById('pomo-chime'); c.checked = false; c.dispatchEvent(new Event('change')); });
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('cassie.v2')).pomoSound);
+  expect(s && s.kind === 'rain' && s.chime === false, 'the sound and the chime setting are kept: ' + JSON.stringify(s));
+  const osc1 = await page.evaluate(() => window.__osc);
+  await page.clock.fastForward(62000);
+  expect(await page.evaluate(() => window.__osc) === osc1, 'no chime when it is turned off');
+  // Home's timer (what students see) picks them too: its Edit has the sound, the chime and Open Spotify
+  await page.evaluate(() => deskGo('home')); await page.waitForTimeout(600);
+  await page.locator('.ht-dtimer .ht-edit').click();
+  await page.selectOption('.ht-set:visible [name=sound]', 'calm');
+  const hs = await page.evaluate(() => ({ s: JSON.parse(localStorage.getItem('cassie.v2')).pomoSound, side: document.getElementById('pomo-sound').value, chime: document.querySelector('.ht-set [name=chime]').checked, sp: !!document.querySelector('.ht-set .ht-spotify[href^="https://open.spotify.com/"]') }));
+  expect(hs.s.kind === 'calm' && hs.side === 'calm' && hs.chime === false && hs.sp, 'Home’s timer picks the study sound (and shows the chime setting and Open Spotify): ' + JSON.stringify(hs));
+  expect(!errors.length, 'page errors: ' + errors.join('; '));
+  await ctx.close();
+});
+
 test('brain check: real questions with known answers, saved for the dashboard', async () => {
   await serverMode({ gemini: 'ok', groqVision: 'ok', reply: '', geminiReply: '' });
   try {
@@ -16812,7 +16891,12 @@ test('brain check: real questions with known answers, saved for the dashboard', 
     await serverMode({ gemini: 'ok' });
     const back = await (await fetch(SERVER + '/health', { headers: { authorization: 'Bearer test-admin-token-0123456789' } })).json();
     expect(back.checks.find((c) => c.name === 'Gemini: text maths').ok, 'Gemini is tried again on the next check');
-  } finally { await serverMode({ gemini: 'off', groqVision: 'ok', aiVision: 'ok' }); }
+    // (v384) Claude with no answer says why (it was a blank "Failing"): here, no credit left on the key
+    await serverMode({ claude: 'credit' });
+    const cr = await (await fetch(SERVER + '/health', { headers: { authorization: 'Bearer test-admin-token-0123456789' } })).json();
+    const cc = cr.checks.filter((c) => /^Claude/.test(c.name));
+    expect(cc.length === 2 && cc.every((c) => !c.ok && /billing/.test(c.detail) && /credit balance is too low/.test(c.detail)), 'a failing Claude check gives its reason: ' + JSON.stringify(cc));
+  } finally { await serverMode({ gemini: 'off', groqVision: 'ok', aiVision: 'ok', claude: 'ok' }); }
 });
 
 test('iPhone: copy words, then Paste & ask', async (b) => {

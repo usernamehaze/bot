@@ -1113,6 +1113,16 @@ html.lite .hub-say { animation: none; }
 .pomo-btn:hover { border-color: var(--primary); }
 .pomo-btn:active { transform: translateY(1px); }
 .pomo-btn.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.pomo-btn:focus-visible, .pomo-sound-pick:focus-visible, .pomo-vol:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* (v384) sounds while you study: a calm sound made here, or Spotify */
+.pomo-sound { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: var(--sp-2, 8px); margin-top: var(--sp-3, 12px); }
+.pomo-sound-l { grid-column: 1 / -1; font-size: .74rem; font-weight: 700; color: var(--muted); }
+.pomo-sound-pick { grid-column: 1 / -1; min-height: 44px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: .82rem; padding: 0 var(--sp-2, 8px); }
+.pomo-vol { min-height: 44px; accent-color: var(--primary); width: 100%; }
+.pomo-spotify { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; }
+.pomo-chime { display: flex; align-items: center; gap: var(--sp-2, 8px); min-height: 44px; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.pomo-chime input { width: 20px; height: 20px; accent-color: var(--primary); }
+@media (pointer: coarse) { .pomo-sound-pick, .pomo-vol, .pomo-spotify, .pomo-chime { min-height: 48px; } }
 
 /* ---------- ELI5 / complexity control in the highlight popover ---------- */
 .popover-complexity { display: flex; gap: var(--sp-2, 8px); margin: var(--sp-2, 8px) 0; }
@@ -3786,6 +3796,11 @@ html.native:not(.lite) body { background:
 .ht-edit { min-height: var(--tap, 48px); padding: 0 var(--sp-2, 8px); white-space: nowrap; border-radius: 999px; border: 1px solid var(--lg-line, var(--border)); background: transparent; color: var(--text); font: inherit; font-size: .76rem; font-weight: 650; cursor: pointer; }
 .ht-set { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3, 12px) var(--sp-4, 16px); padding: var(--sp-3, 12px) var(--sp-4, 16px); border-radius: 18px; background: var(--lg-fill-thick); border: 1px solid var(--lg-line, var(--border)); }
 .ht-set[hidden] { display: none; }
+.ht-set select { min-height: var(--tap, 48px); box-sizing: border-box; padding: 0 var(--sp-2, 8px); border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: .9rem; } /* (v384: study sounds) */
+.ht-set .ht-chime { min-height: var(--tap, 48px); cursor: pointer; }
+.ht-set .ht-chime input { width: 20px; min-height: 20px; height: 20px; padding: 0; accent-color: var(--primary); }
+.ht-set .ht-spotify { display: inline-flex; align-items: center; min-height: var(--tap, 48px); padding: 0 var(--sp-4, 16px); border-radius: 999px; border: 1px solid var(--border); color: var(--text); font-size: .85rem; font-weight: 600; text-decoration: none; }
+.ht-set .ht-spotify:hover { border-color: var(--primary); }
 .ht-set label { display: flex; align-items: center; gap: var(--sp-2, 8px); font-size: .8rem; color: var(--text); }
 .ht-set input { width: 64px; min-height: var(--tap, 48px); box-sizing: border-box; padding: 0 var(--sp-2, 8px); border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: .95rem; }
 :is(.home-top, .hw-grid) .ht-save { min-height: var(--tap, 48px); padding: 0 var(--sp-5, 24px); margin-left: auto; border: 0; border-radius: 999px; background: var(--primary); color: var(--on-primary); font: inherit; font-weight: 700; cursor: pointer; }
@@ -4148,6 +4163,8 @@ html.native:not(.lite) .bubble-assistant.error, html.native:not(.lite) .bubble.e
 .bp-lead { margin: 0 0 var(--sp-2, 8px); color: var(--text); }
 .bp-folders { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3, 12px); margin: var(--sp-2, 8px) 0 var(--sp-4, 16px); }
 .bp-folder { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1, 4px); min-height: 120px; padding: var(--sp-4, 16px); border-radius: 20px; border: 1px solid var(--lg-line, var(--border)); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bp-revways .bp-folder { min-height: 88px; } /* (v384: Check my own reviewer: three ways in) */
+.bp-revform[hidden] { display: none; }
 .bp-folder:hover { border-color: var(--primary); }
 .bp-folder b { font-size: 1.1rem; }
 .bp-folder small { font-size: .88rem; line-height: 1.4; color: var(--text); }
@@ -4178,6 +4195,8 @@ html.native:not(.lite) .bubble-assistant.error, html.native:not(.lite) .bubble.e
 .bp-lesson ul { margin: 0; padding-left: 1.2em; display: grid; gap: var(--sp-1, 4px); line-height: 1.5; }
 .bp-lcard { padding: var(--sp-3, 12px) var(--sp-4, 16px); border-radius: 16px; background: color-mix(in srgb, var(--primary) 7%, transparent); }
 .bp-lcard p { margin: 0; line-height: 1.55; }
+.bp-lcard .bp-pts { margin: var(--sp-2, 8px) 0 0; padding-left: 20px; line-height: 1.5; } /* (v384: each subtopic's key facts) */
+.bp-lcard .bp-pts li + li { margin-top: var(--sp-1, 4px); }
 .bp-ex { padding: var(--sp-3, 12px) var(--sp-4, 16px); border-radius: 16px; border: 1px dashed var(--lg-line, var(--border)); }
 .bp-ex ol { margin: var(--sp-2, 8px) 0; padding-left: 1.6em; display: grid; gap: var(--sp-1, 4px); }
 .bp-ex li.right { font-weight: 750; color: var(--ok); }

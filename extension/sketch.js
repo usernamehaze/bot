@@ -1212,12 +1212,23 @@
       cam.x = pinch.at[0] - mx * dpr / cam.k; cam.y = pinch.at[1] - my * dpr / cam.k; // (the point between the fingers stays under them)
       drawAll();
     }
-    live.addEventListener('wheel', (e) => {
+    // (v384) the wheel moves the board wherever the pointer is on it (its edges, a picture's menu, the zoom buttons too),
+    // never the page behind it; and nowhere on the board's window does a wheel scroll the page behind
+    const onWheel = (e) => {
       e.preventDefault();
       const r = live.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) { setZoom(zoomNow() * Math.exp(-clamp(e.deltaY, -60, 60) * 0.01), e.clientX - r.left, e.clientY - r.top); return; }
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
       cam.x += dx * dpr / cam.k; cam.y += dy * dpr / cam.k; drawAll();
+    };
+    stage.addEventListener('wheel', onWheel, { passive: false });
+    wrap.addEventListener('wheel', (e) => {
+      if (e.defaultPrevented || stage.contains(e.target)) return;
+      for (let p = e.target; p && p !== wrap; p = p.parentElement) { // (a box that scrolls itself, like the tools row or an answer, still scrolls)
+        const st = getComputedStyle(p);
+        if ((/(auto|scroll)/.test(st.overflowY) && p.scrollHeight > p.clientHeight + 1) || (/(auto|scroll)/.test(st.overflowX) && p.scrollWidth > p.clientWidth + 1)) return;
+      }
+      e.preventDefault();
     }, { passive: false });
     live.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // (no autoscroll)
 
@@ -1656,15 +1667,40 @@
       try { if (!src) src = jpegOf(img, 1800, 0.9); } catch (e) { return false; } // (a picture from another site can't be kept)
       if (room) { src = await roomPicture(src); if (!src) { toast('That picture is too big to share in the room'); return false; } }
       // at most 60% of the view's width (and 80% of its height), in the middle of what's on screen
-      const vw = CW / cam.k, vh = CH / cam.k, k = Math.min(vw * 0.6 / iw, vh * 0.8 / ih), w = iw * k, h = ih * k, mid = worldAt(CW / dpr / 2, CH / dpr / 2);
-      const st = { tool: 'image', id: rid(), x: mid[0] - w / 2, y: mid[1] - h / 2, w, h, src, mode: 'free', z: ++zTop };
+      // (v384) a picture goes in a free spot near the middle, beside the ones already there (yours or a classmate's),
+      // never piled on top of them; then the Move tool has it, ready to drag anywhere
+      const n0 = pics().filter((p) => p.mode !== 'background').length, shrink = n0 ? 0.6 : 1;
+      const vw = CW / cam.k, vh = CH / cam.k, k = Math.min(vw * 0.6 / iw, vh * 0.8 / ih) * shrink, w = iw * k, h = ih * k, mid = worldAt(CW / dpr / 2, CH / dpr / 2);
+      const spot = freeSpot(mid[0] - w / 2, mid[1] - h / 2, w, h);
+      const st = { tool: 'image', id: rid(), x: spot[0], y: spot[1], w, h, src, mode: 'free', z: ++zTop };
       strokes.push(st); redo.length = 0;
       share(st);
-      if (tool === 'select') sel = st;
-      redraw(); redrawObjs();
-      toast('Picture added. Draw on it, or use Move to resize it or lock it as the background');
+      setTool('select'); sel = st;
+      showSpot(st); drawAll(); redrawObjs();
+      toast('Picture added. Drag it anywhere, or a corner to resize it. Pick a pen to draw on it');
       if (opts.onImage) { try { opts.onImage(typeof url === 'string' ? url : null, img); } catch (e) { /* ignore */ } }
       return true;
+    }
+    function freeSpot(x0, y0, w, h) {
+      const others = pics().filter((p) => p.mode !== 'background'), gap = Math.max(16, Math.min(w, h) * 0.08);
+      const clear = (x, y) => others.every((p) => x + w + gap / 2 <= p.x || x >= p.x + p.w + gap / 2 || y + h + gap / 2 <= p.y || y >= p.y + p.h + gap / 2);
+      if (clear(x0, y0)) return [x0, y0];
+      const a = worldAt(0, 0), b = worldAt(CW / dpr, CH / dpr), seen = (x, y) => x >= a[0] && y >= a[1] && x + w <= b[0] && y + h <= b[1];
+      const free = [];
+      for (let ring = 1; ring <= 4; ring++) { // around the middle, one picture's width and height at a time
+        for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i++) {
+          if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+          const x = x0 + i * (w + gap), y = y0 + j * (h + gap);
+          if (clear(x, y)) free.push([x, y, (seen(x, y) ? 0 : 1e9) + Math.hypot(x - x0, (y - y0) * 1.3)]); // (on screen first, then nearest; beside before below)
+        }
+      }
+      free.sort((p, q) => p[2] - q[2]);
+      return free.length ? free[0] : [x0 + others.length * gap * 2, y0 + others.length * gap * 2]; // (a full board: at least not exactly on top)
+    }
+    function showSpot(st) { // a new picture off the screen: the view moves to it
+      const a = worldAt(0, 0), b = worldAt(CW / dpr, CH / dpr);
+      if (st.x >= a[0] && st.y >= a[1] && st.x + st.w <= b[0] && st.y + st.h <= b[1]) return;
+      cam.x = st.x + st.w / 2 - CW / (2 * cam.k); cam.y = st.y + st.h / 2 - CH / (2 * cam.k);
     }
     const fileToUrl = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(f); });
     $('.csk-picfile').addEventListener('change', async (e) => {

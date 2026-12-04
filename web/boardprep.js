@@ -39,6 +39,20 @@
     try { localStorage.setItem(LESSON_KEY, JSON.stringify(all)); } catch (e) { /* full or blocked: it stays on screen */ }
   };
   const json = (text, open) => { const s = noDashes(String(text || '')), i = s.indexOf(open), j = s.lastIndexOf(open === '[' ? ']' : '}'); if (i < 0 || j <= i) return null; try { return JSON.parse(s.slice(i, j + 1)); } catch (e) { return null; } };
+  // (v384) a long answer cut off at the end (a whole reviewer can run past the AI's room): keep every part that came through whole
+  const jsonCut = (text, open) => {
+    const s = noDashes(String(text || '')), i = s.indexOf(open); if (i < 0) return null;
+    const closers = (str) => { const st = []; let q = false, esc2 = false; for (const ch of str) { if (q) { if (esc2) esc2 = false; else if (ch === '\\') esc2 = true; else if (ch === '"') q = false; continue; } if (ch === '"') q = true; else if (ch === '{' || ch === '[') st.push(ch === '{' ? '}' : ']'); else if (ch === '}' || ch === ']') st.pop(); } return q ? null : st.reverse().join(''); };
+    let tries = 0;
+    for (let j = s.length - 1; j > i && tries < 80; j--) {
+      if (s[j] !== '}' && s[j] !== ']') continue;
+      tries++;
+      const part = s.slice(i, j + 1), end = closers(part);
+      if (end == null) continue;
+      try { return JSON.parse(part + end); } catch (e) { /* a bit earlier */ }
+    }
+    return null;
+  };
 
   // ---------- each exam: its name, its level and its parts (LET from the LET map, the rest from BOARD) ----------
   let R = null, info = {};
@@ -90,6 +104,7 @@
       if (ex && start.view === 'topic' && start.t) { go(needsSetup(ex) ? { v: 'setup', ex, then: { v: 'topic', ex, t: start.t, part: start.part } } : { v: 'topic', ex, t: start.t, part: start.part || '' }, true); return; }
       if (ex && start.view === 'note' && start.id) { go({ v: 'note', ex, id: start.id }, true); return; }
       if (ex && start.view === 'addnote') { go({ v: 'addnote', ex }, true); return; }
+      if (start.view === 'myrev') { go({ v: 'myrev', ex: ex || P().last || 'let' }, true); return; } // (v384: Check my own reviewer, from Learn)
       if (ex && start.view === 'setup') { go({ v: 'setup', ex, then: { v: 'exam', ex } }, true); return; }
       if (start.view === 'sims') go(ex ? { v: 'simexam', ex } : { v: 'exams', mode: 'sims' }, true);
       else if (start.view === 'lessons' || ex) go(ex ? { v: 'exam', ex } : { v: 'exams', mode: 'lessons' }, true);
@@ -114,7 +129,7 @@
     const v = nav[nav.length - 1];
     back.hidden = nav.length < 2;
     body.innerHTML = '';
-    ({ home, exams, setup, exam, topic, read, quiz, simexam, sim, results, review, addnote, note }[v.v] || home)(v);
+    ({ home, exams, setup, exam, topic, read, quiz, simexam, sim, results, review, addnote, note, myrev }[v.v] || home)(v);
     const card = w.querySelector('.bp-card'); card.scrollTop = 0;
     const first = body.querySelector('button, a, input'); if (first && v.v !== 'sim') first.focus({ preventScroll: true });
   }
@@ -141,7 +156,7 @@
     h(`<div class="letc-row"><button type="button" class="letc-line bp-rev">Check my own reviewer</button></div><p class="letc-note">Philippine board exams, and exams for studying or working abroad. Cassie isn’t affiliated with any exam’s owner, and every practice question is her own.</p>`);
     on('[data-go="lessons"]', () => go({ v: 'exams', mode: 'lessons' }));
     on('[data-go="sims"]', () => go({ v: 'exams', mode: 'sims' }));
-    on('.bp-rev', () => reviewer(P().last || 'let'));
+    on('.bp-rev', () => go({ v: 'myrev', ex: P().last || 'let' }));
   }
   function row(title, sub, badge, fn, cls = '') {
     const b = document.createElement('button');
@@ -201,7 +216,7 @@
     body.querySelector('.bp-says').textContent = says(ex);
     on('.bp-change', () => go({ v: 'setup', ex }));
     on('.bp-sim', () => go({ v: 'simexam', ex }));
-    on('.bp-rev', () => reviewer(ex));
+    on('.bp-rev', () => go({ v: 'myrev', ex }));
     const parts = body.querySelector('.bp-parts');
     let idx = 0;
     partsOf(ex).forEach((p) => {
@@ -235,19 +250,31 @@
       handleSend(`Teach me "${t}" for the ${fullName(ex)}, step by step, then ask me if I have questions.`);
     });
   }
-  // the lesson: written once, then kept
+  // the lesson: written once, then kept. (v384) A full reviewer: every subtopic of the topic, each with its key facts,
+  // not a short overview; a cut-off answer keeps what came through whole, and one more try comes before any error
+  const LESSON_FULL = 2;
   async function read(v) {
     const { ex, t } = v, k = key(ex, t);
     head.textContent = examInfo(ex).name;
     const kept = lessons()[k];
-    if (kept && kept.l) { showLesson(v, kept.l); return; }
+    if (kept && kept.l && (kept.l.full >= LESSON_FULL || !canChat())) { showLesson(v, kept.l); return; } // (an older, shorter one is written again, fuller)
     if (cannot()) return;
-    wait('Cassie is writing your lesson…');
-    const ask = `Write a short reviewer lesson on "${t}" for the ${fullName(ex)}. ${where(ex)} Plain words, like a good tutor. Reply with ONLY JSON, no other text, in this shape: {"goals": ["3 short things they'll be able to do"], "cards": [{"h": "a short heading", "p": "the idea in 2 to 4 short sentences"}], "example": {"q": "one exam-style question", "o": ["option A", "option B", "option C", "option D"], "a": 0, "why": "why the right one is right and the others are wrong, in 2 or 3 sentences"}, "traps": ["2 or 3 mistakes examinees often make on this"], "terms": [{"t": "key term", "d": "its meaning in one sentence"}], "summary": ["3 lines to remember"]}. Use 3 or 4 cards and 3 to 6 terms.`;
+    wait('Cassie is writing your full reviewer for this topic…');
+    const shape = (cards, terms) => `Reply with ONLY JSON, no other text, in this shape: {"goals": ["3 to 5 things they'll be able to do"], "cards": [{"h": "the subtopic", "p": "the idea explained in 3 to 5 sentences", "pts": ["3 to 6 key facts an examinee must know: laws and their numbers, dates, names, formulas, steps, classifications"]}], "example": {"q": "one exam-style question", "o": ["option A", "option B", "option C", "option D"], "a": 0, "why": "why the right one is right and the others are wrong, in 2 or 3 sentences"}, "traps": ["3 to 5 mistakes examinees often make on this"], "terms": [{"t": "key term", "d": "its meaning in one sentence"}], "summary": ["5 lines to remember"]}. Use ${cards} cards, one for each subtopic, and ${terms} terms. Keep every string on one line, with no line breaks inside it.`;
+    const ask = (cards, terms) => `Write a complete reviewer lesson on "${t}" for the ${fullName(ex)}. ${where(ex)} Cover EVERYTHING this topic includes on the exam, the way a good review center's reviewer does: every subtopic, theory, law, principle, process, formula, classification and the names an examinee could be asked about, not just an overview. Be accurate: only facts you are sure of. Plain words, like a good tutor. ${shape(cards, terms)}`;
+    const good = (l) => l && Array.isArray(l.cards) && l.cards.filter((c) => c && (c.h || c.p)).length >= 2;
     let l = null;
-    try { l = json(await askCassie([{ role: 'user', content: ask }]), '{'); } catch (e) { /* below */ }
-    if (!w || nav[nav.length - 1].v !== 'read') return;
-    if (!l || !Array.isArray(l.cards) || !l.cards.length) { oops('Cassie couldn’t write this lesson just now.', () => render()); return; }
+    for (const [cards, terms, room] of [['6 to 10', '6 to 12', 7000], ['5 or 6', '5 to 8', 4500]]) {
+      let text = '';
+      try { text = await askCassie([{ role: 'user', content: ask(cards, terms) }], null, { maxTokens: room }); } catch (e) { text = ''; }
+      if (!w || nav[nav.length - 1].v !== 'read') return;
+      l = json(text, '{') || jsonCut(text, '{');
+      if (good(l)) break;
+      l = null;
+      wait('Still writing… a little shorter this time.');
+    }
+    if (!l) { if (kept && kept.l) { showLesson(v, kept.l); return; } oops('Cassie couldn’t write this lesson just now. Check your connection, then try again.', () => render()); return; }
+    l.full = LESSON_FULL;
     keepLesson(k, l); track('feature', 'board-lesson');
     showLesson(v, l);
   }
@@ -269,7 +296,12 @@
     const li = (sel, xs) => { const u = body.querySelector(sel); arr(xs).forEach((x) => { const e = document.createElement('li'); e.textContent = String(x); u.appendChild(e); }); if (!u.children.length) u.closest('section').remove(); };
     li('.bp-goals ul', l.goals); li('.bp-traps ul', l.traps); li('.bp-sum ul', l.summary);
     const cards = body.querySelector('.bp-cards');
-    arr(l.cards).forEach((c) => { const s = document.createElement('section'); s.className = 'bp-lcard'; s.innerHTML = '<h4></h4><p></p>'; s.querySelector('h4').textContent = c.h || ''; s.querySelector('p').textContent = c.p || ''; cards.appendChild(s); });
+    arr(l.cards).filter((c) => c && (c.h || c.p)).forEach((c) => {
+      const s = document.createElement('section'); s.className = 'bp-lcard'; s.innerHTML = '<h4></h4><p></p>'; s.querySelector('h4').textContent = c.h || ''; s.querySelector('p').textContent = c.p || '';
+      const pts = arr(c.pts).filter((x) => x && typeof x !== 'object'); // (v384: each subtopic's key facts)
+      if (pts.length) { const u = document.createElement('ul'); u.className = 'bp-pts'; pts.forEach((x) => { const e = document.createElement('li'); e.textContent = String(x); u.appendChild(e); }); s.appendChild(u); }
+      cards.appendChild(s);
+    });
     if (ex1) {
       body.querySelector('.bp-exq').textContent = ex1.q;
       const ol = body.querySelector('.bp-exo');
@@ -574,13 +606,62 @@
       sim: (ex) => { const s = P().sims[ex]; return s ? { fin: !!s.fin, score: s.score, i: s.i, n: s.n } : null; },
     };
   }
-  // the student's own reviewer, checked in the chat (one question at a time)
-  function reviewer(ex) {
+  // (v384) Check my own reviewer: her questions from a file, a picture of the page, or typed in; then Cassie checks
+  // them in the chat (the right answer, the answer key checked, and why), one question at a time
+  const REV_MAX = 12000;
+  function myrev(v) {
+    const ex = v.ex, name = (examInfo(ex) || { name: 'board exam' }).name;
+    head.textContent = 'Check my own reviewer';
+    h(`<p class="letc-note bp-revlead">Give Cassie the questions from your ${esc(name)} reviewer. She tells you each right answer, checks your answer key, and teaches why.</p>
+      <div class="bp-folders bp-revways">
+        <button type="button" class="bp-folder bp-rway" data-way="file"><b>Upload from files</b><small>A PDF, a Word file or a text file.</small></button>
+        <button type="button" class="bp-folder bp-rway" data-way="photo"><b>Picture it</b><small>Take or pick a photo of the page.</small></button>
+        <button type="button" class="bp-folder bp-rway" data-way="type"><b>Type it in</b><small>Type or paste the questions.</small></button>
+      </div>
+      <input type="file" class="bp-rfile" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" hidden>
+      <input type="file" class="bp-rphoto" accept="image/*" capture="environment" hidden>
+      <form class="bp-form bp-revform" novalidate hidden>
+        <label class="bp-lab" for="bp-rtext">Your reviewer’s questions</label>
+        <textarea id="bp-rtext" class="bp-in bp-ta" rows="10" placeholder="Type or paste the questions here, with the choices and your answer key if you have one"></textarea>
+        <div class="letc-row"><button type="submit" class="letc-go bp-rcheck">Check it with Cassie</button></div>
+      </form>
+      <p class="letc-note bp-fmsg" role="status"></p>
+      <p class="letc-note">Only use reviewers that are yours or that you’re allowed to use.</p>`);
+    const form = body.querySelector('.bp-revform'), ta = form.querySelector('.bp-ta'), msg = body.querySelector('.bp-fmsg');
+    const fileIn = body.querySelector('.bp-rfile'), photoIn = body.querySelector('.bp-rphoto');
+    const show = () => { form.hidden = false; };
+    on('[data-way="file"]', () => fileIn.click());
+    on('[data-way="photo"]', () => photoIn.click());
+    on('[data-way="type"]', () => { show(); ta.focus(); });
+    const take = async (input) => {
+      const f = input.files && input.files[0]; input.value = ''; if (!f) return;
+      msg.textContent = /^image\//.test(f.type) ? 'Cassie is reading your picture…' : 'Reading your file…';
+      try {
+        const text = String(await readNoteFile(f) || '').trim();
+        if (!text) { msg.textContent = `${f.name} had no words Cassie could read. Try a clearer photo, or type the questions in.`; show(); return; }
+        ta.value = (ta.value.trim() ? ta.value.trim() + '\n\n' : '') + text.slice(0, REV_MAX);
+        show(); msg.textContent = `Read ${f.name}. Look it over, then tap Check it with Cassie.`;
+      } catch (e) { show(); msg.textContent = (e && e.friendly && e.message) || 'That file couldn’t be read. Try a PDF, a Word file, a text file or a clear photo, or type the questions in.'; }
+    };
+    fileIn.addEventListener('change', () => take(fileIn));
+    photoIn.addEventListener('change', () => take(photoIn));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = ta.value.trim().slice(0, REV_MAX);
+      if (!text) { msg.textContent = 'Add your questions first: upload a file, take a picture, or type them in.'; ta.focus(); return; }
+      track('feature', 'board-reviewer');
+      reviewer(ex, text);
+    });
+  }
+  // the student's own reviewer, checked in the chat (one question at a time); with her questions, it is sent at once
+  function reviewer(ex, text = '') {
     const name = (examInfo(ex) || { name: 'board exam' }).name;
     close();
     if (onPhoneHome()) window.CassieNative.go('chat'); else if (document.body.classList.contains('desk-on')) deskGo('chat');
-    promptInput.value = LET_REVIEWER.replace('my LET reviewer', `my ${name} reviewer`) + '\n';
-    autoGrow(); promptInput.focus(); promptInput.setSelectionRange(promptInput.value.length, promptInput.value.length);
+    promptInput.value = LET_REVIEWER.replace('my LET reviewer', `my ${name} reviewer`) + '\n' + text;
+    autoGrow();
+    if (text) { const send = document.getElementById('send-btn'); if (send) { send.click(); return; } }
+    promptInput.focus(); promptInput.setSelectionRange(promptInput.value.length, promptInput.value.length);
   }
   // [done, all] for Home and the Study plan: the exam studied last
   function progress() {

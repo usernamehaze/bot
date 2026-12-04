@@ -584,6 +584,8 @@ async function countChat(env, day, src) {
    dashboard can't load npm packages. Groq and Workers AI stay as the backup. */
 const ANTHROPIC = 'https://api.anthropic.com/v1';
 let claudeIds = { ids: [], at: 0 };
+// (v384) why Claude last gave no answer, for the brain check: a short reason, and Anthropic's own words (only the check shows those: its questions are fixed, never a student's)
+let claudeLast = { why: '', raw: '' };
 const anthropicHeaders = (env) => ({ 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_KEY, 'anthropic-version': '2023-06-01' });
 // Anthropic's newest model of a family — haiku, sonnet or opus (the Models API lists newest
 // first) — unless CLAUDE_MODEL picks one for everyone.
@@ -592,9 +594,11 @@ async function claudeModel(env, family = 'opus') {
   if (!claudeIds.ids.length || Date.now() - claudeIds.at > 6 * 3600e3) {
     try {
       const r = await fetch(`${ANTHROPIC}/models?limit=100`, { headers: anthropicHeaders(env), signal: AbortSignal.timeout(10000) });
-      const ids = ((await r.json()).data || []).map((m) => m.id);
+      const j = await r.json().catch(() => ({}));
+      const ids = (j.data || []).map((m) => m.id);
       if (ids.length) claudeIds = { ids, at: Date.now() };
-    } catch (e) { /* keep the old list */ }
+      else claudeLast = { why: reasonOf(r.status, j.error && j.error.message), raw: 'models list: ' + ((j.error && j.error.message) || r.status) };
+    } catch (e) { claudeLast = { why: reasonOf(0, e.message), raw: 'models list: ' + e.message }; /* keep the old list */ }
   }
   const ids = claudeIds.ids;
   return ids.find((x) => x.toLowerCase().includes(family)) || ids[0] || '';
@@ -623,7 +627,7 @@ function toClaude(messages) {
 }
 async function askClaude(env, cleaned, family = 'opus', ms = 120000) {
   const model = await claudeModel(env, family);
-  if (!model) return null;
+  if (!model) { if (!claudeLast.why) claudeLast = { why: 'no model', raw: 'the key lists no Claude models' }; return null; }
   const { system, messages } = toClaude(cleaned.messages);
   if (!messages.length) return null;
   const base = { model, max_tokens: 16000, messages, ...(system ? { system } : {}) };
@@ -637,10 +641,10 @@ async function askClaude(env, cleaned, family = 'opus', ms = 120000) {
     });
     // a model picked in CLAUDE_MODEL may not take those options: ask it plainly
     if (r.status === 400) r = await fetch(`${ANTHROPIC}/messages`, { method: 'POST', headers: anthropicHeaders(env), body: JSON.stringify(base), signal: AbortSignal.timeout(ms) });
-  } catch (e) { return null; } // no answer in 2 minutes: the backup brain answers
-  if (!r.ok) return null;
+  } catch (e) { claudeLast = { why: reasonOf(0, e.message), raw: String(e.message || e) }; return null; } // no answer in 2 minutes: the backup brain answers
+  if (!r.ok) { let m = ''; try { m = (await r.json()).error?.message || ''; } catch (e) { /* not JSON */ } claudeLast = { why: reasonOf(r.status, m), raw: `${model}: ${r.status} ${m}` }; return null; }
   const data = await r.json();
-  if (data.stop_reason === 'refusal') return null; // let the backup brain try
+  if (data.stop_reason === 'refusal') { claudeLast = { why: 'declined', raw: `${model}: refusal` }; return null; } // let the backup brain try
   const text = (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
   return text || null;
 }
@@ -1988,13 +1992,16 @@ async function runHealth(env) {
   } else checks.push({ name: 'Groq', ok: false, ms: 0, detail: 'GROQ_KEY is not set' });
   if (env.GEMINI_KEY) {
     // a place Google blocks is shown as a warning with the fix, not as a broken brain
-    const gem = (q) => async () => { const g = await askGemini(env, q, 300); if (g.blocked) { const e = new Error(g.detail); e.warn = true; throw e; } if (!g.reply) throw new Error(g.detail); return g.reply; };
+    const gem = (q) => async () => { const g = await askGemini(env, q, 300, { fast: true, ms: 15000 }); /* (v384: the quick mode photos use, no thinking step) */ if (g.blocked) { const e = new Error(g.detail); e.warn = true; throw e; } if (!g.reply) throw new Error(g.detail); return g.reply; };
     run('Gemini: text maths', gem(textQ), (t) => /\b391\b/.test(t));
     run('Gemini: read a picture', gem(picQ), (t) => /\b56\b/.test(t));
   }
   if (env.ANTHROPIC_KEY) {
-    run('Claude: text maths', () => askClaude(env, { messages: textQ }, 'haiku'), (t) => /\b391\b/.test(t));
-    run('Claude: read a picture', () => askClaude(env, { messages: picQ }, 'haiku'), (t) => /\b56\b/.test(t));
+    // (v384) a check with no answer says why (it was a blank Failing): Anthropic's own reason, like a key or credit problem
+    claudeIds.at = 0; // (and the model list is asked again, in case the key changed)
+    const cl = (q) => async () => { claudeLast = { why: '', raw: '' }; const t = await askClaude(env, { messages: q }, 'haiku', 30000); if (!t) throw new Error(claudeLast.why ? `${claudeLast.why}: ${claudeLast.raw}`.slice(0, 300) : 'no answer'); return t; };
+    run('Claude: text maths', cl(textQ), (t) => /\b391\b/.test(t));
+    run('Claude: read a picture', cl(picQ), (t) => /\b56\b/.test(t));
   }
   if (env.OPENROUTER_KEY) run('OpenRouter: text maths', async () => { const o = await askOpenRouter(env, textQ, 300, 30000); if (!o.reply) throw new Error(o.detail); return o.reply; }, (t) => /\b391\b/.test(t));
   if (env.AI) run('Workers AI (backup): read a picture', async () => { const v = await aiVision(env, picQ, 300); if (!v.reply) throw new Error(v.detail); return v.reply; }, (t) => /\b56\b/.test(t));
