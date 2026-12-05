@@ -49,16 +49,16 @@
   .csk-wrap.csk-float .csk-head { cursor: move; touch-action: none; }
   /* (v366) a phone: the board is always the whole screen, opaque, under the status bar's safe area; never a floating
      window at a spot saved earlier (it was coming back small, the chat showing through round it) */
-  .csk-tuck-btn { display: none; }
+  /* (v389) the Tools drop-down hides the tool rows and the ask box on a computer too, not only on a phone */
+  .csk-tuck-btn { display: inline-flex; align-items: center; gap: 4px; }
+  .csk-tuck-btn svg { transition: transform .2s; }
+  .csk-wrap.csk-tucked .csk-tuck-btn svg { transform: rotate(0deg); }
+  .csk-wrap:not(.csk-tucked) .csk-tuck-btn svg { transform: rotate(180deg); }
+  .csk-wrap.csk-tucked .csk-tools, .csk-wrap.csk-tucked .csk-ask, .csk-wrap.csk-tucked .csk-note { display: none !important; }
   @media (max-width: 700px) {
-    .csk-tuck-btn { display: inline-flex; align-items: center; gap: 4px; }
     .csk-head .csk-title { display: none; } /* (v367: the screen already says it is the board; the buttons get the room) */
-    .csk-tuck-btn svg { transition: transform .2s; }
-    .csk-wrap.csk-tucked .csk-tuck-btn svg { transform: rotate(0deg); }
-    .csk-wrap:not(.csk-tucked) .csk-tuck-btn svg { transform: rotate(180deg); }
-    .csk-wrap.csk-tucked .csk-tools, .csk-wrap.csk-tucked .csk-ask, .csk-wrap.csk-tucked .csk-note { display: none !important; }
   }
-  @media (max-width: 700px) and (prefers-reduced-motion: reduce) { .csk-tuck-btn svg { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .csk-tuck-btn svg { transition: none; } }
   @media (max-width: 700px) {
     .csk-wrap, .csk-wrap.csk-float, .csk-wrap.side { inset: 0; width: auto; background: #000; pointer-events: auto; }
     .csk-wrap .csk-panel, .csk-wrap.csk-float .csk-panel { position: static; left: auto !important; top: auto !important; width: 100vw !important; height: 100% !important; max-width: none; max-height: none; border-radius: 0 !important; box-shadow: none; }
@@ -597,7 +597,7 @@
           ${(opts.extra || []).map((b, i) => `<button class="csk-btn" data-extra="${i}" title="${b.title || ''}">${b.label}</button>`).join('')}
           ${opts.onCheck ? `<button class="csk-btn primary" data-act="check" title="Send your sketch to Cassie">${svg('check')}<span>${opts.checkLabel || 'Check my work'}</span></button>` : ''}
           <button class="csk-btn" data-act="save" title="Save or open: picture, PDF or a board file">${svg('save')}</button>
-          ${opts.allowDock ? `<button class="csk-btn" data-act="dock" title="Dock to the side / full screen">${svg(opts.dock === 'side' ? 'full' : 'side')}</button>` : ''}
+          ${opts.allowDock ? `<button class="csk-btn" data-act="dock" aria-pressed="${opts.dock === 'side'}" aria-label="${opts.dock === 'side' ? 'Make the board bigger' : 'Dock to the side'}" title="${opts.dock === 'side' ? 'Make the board bigger' : 'Dock to the side'}">${svg('side')}</button>` : ''}
           <button class="csk-btn csk-tuck-btn" data-act="tuck" aria-expanded="true" aria-label="Hide the tools" title="Tools"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Tools</span></button>
           <button class="csk-btn csk-focus-btn" data-act="focus" title="Full screen: only the board" aria-label="Full screen">${svg('full')}</button>
           <button class="csk-btn" data-act="close" title="Close board" aria-label="Close">${svg('close')}</button>
@@ -678,7 +678,7 @@
       const item = (k, label, icon, i) => `<button type="button" role="menuitem" data-more="${k}"${i != null ? ` data-i="${i}"` : ''}>${icon ? svg(icon) : ''}<span>${esc(label)}</span></button>`;
       moreMenu.innerHTML = (opts.extra || []).map((b, i) => item('extra', b.label, '', i)).join('')
         + item('save', 'Save or open', 'save')
-        + (opts.allowDock ? item('dock', wrap.classList.contains('side') ? 'Full screen' : 'Dock to the side', wrap.classList.contains('side') ? 'full' : 'side') : '')
+        + (opts.allowDock ? item('dock', wrap.classList.contains('side') ? 'Make the board bigger' : 'Dock to the side', 'side') : '')
         + item('close', 'Close board', 'close');
       moreMenu.style.top = ($('.csk-head').offsetHeight + 6) + 'px';
       moreMenu.hidden = false; moreBtn.setAttribute('aria-expanded', 'true');
@@ -1638,7 +1638,7 @@
         const side = !wrap.classList.contains('side');
         if (wrap.classList.contains('csk-float')) { wrap.classList.remove('csk-float'); $('.csk-panel').removeAttribute('style'); boxMove.forget(); } // (docked again: no longer floating)
         wrap.classList.toggle('side', side);
-        t.innerHTML = svg(side ? 'full' : 'side');
+        t.setAttribute('aria-pressed', String(side)); t.title = side ? 'Make the board bigger' : 'Dock to the side'; t.setAttribute('aria-label', t.title); // (v389: its own icon, never the Full screen one twice)
         setTimeout(fit, 30);
       } else if (act === 'check' && opts.onCheck) {
         const label = t.querySelector('span'); const was = label.textContent;
@@ -1749,8 +1749,21 @@
     // Cassie's replies come with light markdown — show **bold** as real bold and
     // "- " lines as a list, never the raw asterisks.
     const escHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    // (v389) math in a reply ($x^2$, \\(...\\), \\[...\\], $$...$$) is set as real math, not raw LaTeX; money stays money
     function mdInline(t) {
-      return escHtml(t)
+      const B = window.CassieBoard, math = [];
+      let src = String(t);
+      if (B && B.texToMathML) {
+        const keep = (tex, disp) => { try { math.push(B.texToMathML(tex.trim(), disp)); return '\u0006' + (math.length - 1) + '\u0006'; } catch (e) { return tex; } };
+        src = src.replace(/\$\$([\s\S]+?)\$\$/g, (m, x) => keep(x, true))
+          .replace(/\\\[([\s\S]+?)\\\]/g, (m, x) => keep(x, true))
+          .replace(/\\\(([\s\S]+?)\\\)/g, (m, x) => keep(x, false))
+          .replace(/(^|[^\\\w$])\$(?!\s)([^$\n]{1,200}?)(?<!\s)\$(?![\w$])/g, (m, pre, x) => (/^\d+(?:[.,]\d+)?$/.test(x) ? pre + x : !/[\\^_=+\-*/<>a-zA-Z()]/.test(x) ? m : pre + keep(x, false)));
+      }
+      return mdMarks(escHtml(src)).replace(/\u0006(\d+)\u0006/g, (m, i) => math[+i] || '');
+    }
+    function mdMarks(h) {
+      return h
         .replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong>$1</strong>')
         .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
         .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
@@ -1764,15 +1777,17 @@
       let list = null;
       String(text).replace(/\r/g, '').split('\n').forEach((line) => {
         const t = line.trim();
-        const li = t.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+        const li = t.match(/^(?:[-*•]|(\d+)[.)])\s+(.*)$/);
         if (li) {
-          const tag = /^\d/.test(t) ? 'OL' : 'UL';
-          if (!list || list.tagName !== tag) { list = document.createElement(tag); out.appendChild(list); }
-          const item = document.createElement('li'); item.innerHTML = mdInline(li[1]); list.appendChild(item);
+          const tag = li[1] ? 'OL' : 'UL';
+          // (v389) a numbered list with a blank line between its items stays one list (it read "1. 1. 1."), and a list
+          // that starts at 3 starts at 3
+          if (!list || list.tagName !== tag) { list = document.createElement(tag); if (li[1] && +li[1] > 1) list.start = +li[1]; out.appendChild(list); }
+          const item = document.createElement('li'); item.innerHTML = mdInline(li[2]); list.appendChild(item);
           return;
         }
+        if (!t) return; // (a blank line between items keeps the list going)
         list = null;
-        if (!t) return;
         const p = document.createElement('p');
         const h = t.match(/^#{1,6}\s+(.*)$/);
         p.innerHTML = h ? `<strong>${mdInline(h[1].replace(/\*\*/g, ''))}</strong>` : mdInline(t);
@@ -1792,7 +1807,7 @@
       }
       if (n.steps && n.steps.length) {
         const ol = document.createElement('ol');
-        n.steps.forEach((s) => { const li = document.createElement('li'); li.innerHTML = mdInline(s); ol.appendChild(li); });
+        n.steps.forEach((s) => { const li = document.createElement('li'); li.innerHTML = mdInline(String(s).replace(/^\s*(?:step\s*)?\d+\s*[.):]\s*/i, '')); ol.appendChild(li); }); // (v389: never "1. 1.")
         note.appendChild(ol);
       }
       if (n.reply) note.appendChild(mdBlock(n.reply));

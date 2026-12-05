@@ -1496,19 +1496,26 @@
       let out = null;
       host.style.visibility = 'hidden';
       await waitFrames();
-      try { out = await chrome.runtime.sendMessage({ type: 'CASSIE_SNIP', rect: { left: r.left, top: r.top, width: r.width, height: r.height }, vw: window.innerWidth, vh: window.innerHeight }); }
-      catch (e) { host.style.visibility = ''; throw new Error('reload'); }
+      const shot = () => chrome.runtime.sendMessage({ type: 'CASSIE_SNIP', rect: { left: r.left, top: r.top, width: r.width, height: r.height }, vw: window.innerWidth, vh: window.innerHeight });
+      try {
+        out = await shot();
+        // (v389) Chrome turns down a screenshot taken too soon after another, or while the tab is busy: wait and try
+        // once more, instead of giving up on screenshots for the rest of the visit
+        if (!out || out.error) { await new Promise((ok) => setTimeout(ok, 700)); out = await shot(); }
+      } catch (e) { host.style.visibility = ''; throw new Error('reload'); }
       host.style.visibility = '';
       if (out && out.dataUrl && out.full) {
         const flatAll = out.full.std < 4;
         diag.push(`tab ${out.w}x${out.h}${flatAll ? ` flat(${Math.round(out.full.mean)})` : ''}`);
         if (!flatAll) {
-          if (out.crop.std >= 2.5) return { image: out.dataUrl, status: 'ok', diag };
+          if (out.crop.std >= 2.5) { CAP.tabFails = 0; return { image: out.dataUrl, status: 'ok', diag }; }
           if (!boxHasContent(r)) return { image: out.dataUrl, status: 'empty', diag };
           diag.push(`box blank(${Math.round(out.crop.mean)}) but page has content`);
         }
       } else diag.push('tab: ' + ((out && out.error) || 'no picture'));
-      CAP.tabBroken = true;
+      // only a screenshot that came back blank twice means this computer hands out blank ones; one bad try doesn't
+      CAP.tabFails = (CAP.tabFails || 0) + 1;
+      if (CAP.tabFails >= 2) CAP.tabBroken = true;
     } else diag.push('tab skipped');
     // 2) Draw the box from the page itself.
     try {
@@ -1647,6 +1654,8 @@
     } catch (e) {
       // keep the snip anyway: it shows up in the Cassie app, where they can ask again
       try { chrome.runtime.sendMessage({ type: 'CASSIE_LOG', log: { kind, q: kind === 'paste' ? 'Explain the picture I pasted' : 'Explain my snip' }, reply: `I couldn't read this one just then (${errorText(e)}). Ask me about it here and I'll try again.`, image }); } catch (x) { /* extension reloaded */ }
+      // (v389) the words inside the snipped box come first: they are the question itself, so she still answers it
+      if (boxText && boxText.length >= 25 && e.message !== 'reload') { explainFromText(sess, boxText, '', 'I couldn’t read the picture just then, so I read the words in your box:'); return; }
       const text = ctx && ctx.length > 40 ? ctx : '';
       if (text && (e.message === 'no-vision' || /unavailable|empty/i.test(e.message))) explainFromText(sess, text, 'To read the picture itself, add a free Google (Gemini) key in the Cassie toolbar popup.');
       else say({ reply: errorText(e) });
