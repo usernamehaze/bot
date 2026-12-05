@@ -11,20 +11,23 @@ import { INK, DIM, FAINT, GRID, C, el, esc, num, canvas, drag, at, clock, group,
 function shell(panel, api, id, onNew, standard = () => true) {
   const box = el('div', 'puz-head');
   panel.appendChild(box);
-  let t0 = performance.now(), stopped = false, practice = false, extra = 0;
+  // (v386) the clock waits for the first move: opening a puzzle, or making a new one, doesn't start it
+  let t0 = 0, started = false, stopped = false, practice = false, extra = 0;
   const done = api.doneToday();
   const s = {
-    get seconds() { return Math.max(0, ((stopped ? s.end : performance.now()) - t0) / 1000 + extra); },
+    get seconds() { return started ? Math.max(0, ((stopped ? s.end : performance.now()) - t0) / 1000 + extra) : 0; },
+    get started() { return started; },
+    go() { if (!started && !stopped) { started = true; t0 = performance.now(); } },
     end: 0,
     get practice() { return practice; },
     seed(k = '') { return seedOf(practice ? 'practice' + Math.random() : dayKey() + id + k); },
-    stop() { if (!stopped) { stopped = true; s.end = performance.now(); } },
-    restart() { t0 = performance.now(); stopped = false; extra = 0; },
+    stop() { if (!stopped) { if (!started) { started = true; t0 = performance.now(); } stopped = true; s.end = performance.now(); } },
+    restart() { t0 = 0; started = false; stopped = false; extra = 0; },
     penalty(sec) { extra += sec; },
     get counts() { return !practice && standard(); },
     render() {
       box.innerHTML = `<p class="puz-day">${practice ? 'Practice puzzle, not on the score board' : standard() ? `Today’s puzzle · ${esc(dayKey())}` : `Today’s puzzle at this size. Only the standard size goes on the score board`}</p>
-        <p class="puz-time">${fmtTime(s.seconds)}</p>${!practice && done ? `<p class="puz-done">You finished today’s in ${esc(done.shown)}, it’s on the score board. Try a new one too!</p>` : ''}`;
+        <p class="puz-time${started ? '' : ' puz-wait'}" title="The clock starts with your first move">${fmtTime(s.seconds)}</p>${!practice && done ? `<p class="puz-done">You finished today’s in ${esc(done.shown)}, it’s on the score board. Try a new one too!</p>` : ''}`;
       const btns = el('div', 'puz-btns');
       const nb = el('button', 'lab-btn main', practice ? 'Another new puzzle' : 'New puzzle');
       nb.type = 'button';
@@ -50,8 +53,18 @@ function shell(panel, api, id, onNew, standard = () => true) {
       return res && res.me ? `Solved in ${shown}! You’re #${res.me.rank} today with ${res.me.points} points.` : `Solved in ${shown}!`;
     },
   };
-  const tick = setInterval(() => { const p = box.querySelector('.puz-time'); if (p) p.textContent = fmtTime(s.seconds); }, 500);
-  s.destroy = () => clearInterval(tick);
+  const tick = setInterval(() => { const p = box.querySelector('.puz-time'); if (p) { p.textContent = fmtTime(s.seconds); p.classList.toggle('puz-wait', !started); } }, 500);
+  // a tap on the puzzle itself, or a key that plays it, is the first move (not the size or New puzzle buttons)
+  let root = panel; while (root.parentElement && !root.querySelector('.lab-stage')) root = root.parentElement;
+  const stage = root.querySelector('.lab-stage') || panel;
+  const tap = () => { if (!started) s.go(); };
+  const key = (e) => {
+    if (started || !panel.isConnected || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target, onPage = t === document.body || stage.contains(t);
+    if (onPage && (e.key.length === 1 || /^(Arrow|Backspace|Delete|Enter)/.test(e.key))) s.go();
+  };
+  stage.addEventListener('pointerdown', tap, true); document.addEventListener('keydown', key, true);
+  s.destroy = () => { clearInterval(tick); stage.removeEventListener('pointerdown', tap, true); document.removeEventListener('keydown', key, true); };
   s.render();
   return s;
 }
@@ -757,7 +770,9 @@ const geographyLab = {
     const qbox = el('div', 'geo-q'); stage.appendChild(qbox);
     function make() {
       rand = rng(S.seed());
-      rounds = shuffle(COUNTRIES, rand).slice(0, 8);
+      // (v386) easy to hard: the eight countries go from the best known (listed first in their region) to the least known
+      const rank = new Map(), seen = {}; COUNTRIES.forEach((c) => { seen[c[5]] = (seen[c[5]] || 0) + 1; rank.set(c, seen[c[5]]); });
+      rounds = shuffle(COUNTRIES, rand).slice(0, 8).sort((a2, b2) => rank.get(a2) - rank.get(b2));
       k = 0; step = 0; points = 0; over = false; msg.hidden = true; if (!S.practice) S.restart();
       if (mode === 'quiz') newStep(); else { vk = 1; vx = 0; vy = 0; nextFind(); }
     }

@@ -12575,11 +12575,14 @@ test('Labs puzzles: today’s puzzle is the same for everyone, finishing it goes
   const mirrors = (await page.locator('.lab-stage').getAttribute('data-mirrors')).split(',').map(Number);
   const geo = JSON.parse(await page.locator('.lab-stage').getAttribute('data-geo'));
   const box = await page.locator('.lab-stage canvas').boundingBox();
-  await page.waitForTimeout(9000); // a believable solving time (the server refuses impossibly fast finishes)
+  // (v386) the clock waits for the first move: still 0:00 after a while with no move
+  await page.waitForTimeout(1500);
+  expect(/^0:00$/.test((await page.locator('.puz-time').innerText()).trim()), 'the puzzle clock does not start until the first move');
   let done = false;
   for (let i = 1; i < 2 ** mirrors.length && !done; i++) {
     const bit = Math.log2(i & -i), m = mirrors[bit], r = Math.floor(m / 7), c = m % 7;
     await page.mouse.click(box.x + geo.ox + c * geo.cell + geo.cell / 2, box.y + geo.oy + r * geo.cell + geo.cell / 2);
+    if (i === 1) await page.waitForTimeout(9000); // a believable solving time (the server refuses impossibly fast finishes)
     done = await page.locator('.puz-win:not([hidden])').count() > 0;
   }
   expect(done, 'the mirrors puzzle can be solved');

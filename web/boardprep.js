@@ -109,7 +109,7 @@
       if (start.view === 'sims') go(ex ? { v: 'simexam', ex } : { v: 'exams', mode: 'sims' }, true);
       else if (start.view === 'lessons' || ex) go(ex ? { v: 'exam', ex } : { v: 'exams', mode: 'lessons' }, true);
       else go({ v: 'home' }, true);
-    }).catch(() => { body.innerHTML = '<p class="letc-note">The exams couldn’t load. Check your connection, then open them again.</p>'; });
+    }).catch((e) => { const p = document.createElement('p'); p.className = 'letc-note'; const t = 'The exams couldn’t open just now. Open them again in a moment.'; p.textContent = window.CassieErrors ? window.CassieErrors.explain(e, t) : t; body.innerHTML = ''; body.appendChild(p); });
     track('feature', 'board-prep');
   }
   function close() {
@@ -273,7 +273,7 @@
       l = null;
       wait('Still writing… a little shorter this time.');
     }
-    if (!l) { if (kept && kept.l) { showLesson(v, kept.l); return; } oops('Cassie couldn’t write this lesson just now. Check your connection, then try again.', () => render()); return; }
+    if (!l) { if (kept && kept.l) { showLesson(v, kept.l); return; } oops(navigator.onLine === false && window.CassieErrors ? window.CassieErrors.say('offline') : 'Cassie couldn’t write this lesson just now. Tap Try again.', () => render()); return; }
     l.full = LESSON_FULL;
     keepLesson(k, l); track('feature', 'board-lesson');
     showLesson(v, l);

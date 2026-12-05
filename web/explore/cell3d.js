@@ -415,7 +415,7 @@ function createView() {
     <div class="x3d-loading">Building the cell…</div>
     <section class="x3d-sheet" hidden aria-live="polite">
       <button type="button" class="x3d-sheet-x" aria-label="Close">×</button>
-      <button type="button" class="x3d-sheet-x x3d-sheet-min" aria-label="Make the details small" aria-expanded="true" hidden>, </button>
+      <button type="button" class="x3d-sheet-x x3d-sheet-min" aria-label="Make the details small" aria-expanded="true" hidden><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
       <div class="x3d-sheet-head"><span class="x3d-dot"></span><h3></h3><span class="x3d-sheet-sub">Tap to read what it is and does</span></div>
       <p class="x3d-path" hidden></p>
       <p class="x3d-like"></p>
@@ -929,7 +929,7 @@ function createView() {
   function setSheetMini(on) {
     sheet.classList.toggle('mini', on);
     const m = sheet.querySelector('.x3d-sheet-min');
-    m.textContent = on ? '+' : '-';
+    m.innerHTML = on ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg>' : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg>';
     m.setAttribute('aria-expanded', String(!on));
     m.setAttribute('aria-label', on ? 'Show the details' : 'Make the details small');
   }

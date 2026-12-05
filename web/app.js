@@ -3044,7 +3044,7 @@ function boardPrepReady() { // (also Learn's Board and Licensure exams folders)
   return window.CassieBoardPrep ? Promise.resolve(window.CassieBoardPrep) : (prepLoad || (prepLoad = letRescue().then(() => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'boardprep.js?v=384'; sc.onload = () => res(window.CassieBoardPrep); sc.onerror = () => { prepLoad = null; rej(new Error('boardprep.js')); }; document.head.appendChild(sc); }))));
 }
 function openBoardPrep(start = {}) {
-  return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch(() => alert('The board exams couldn’t load. Check your connection, then try again.'));
+  return boardPrepReady().then(() => window.CassieBoardPrep.open(start)).catch((e) => alert(CassieErrors.explain(e, 'The board exams couldn’t open just now. Try again in a moment.')));
 }
 function openLetCourse() { return openBoardPrep({ view: 'lessons' }); } // (old links and the LET page's ?lesson=let:course)
 // Home and the Study plan: topics done in the exam studied last (from what was saved, no loading)
@@ -3695,13 +3695,15 @@ function openPodcast(text, title) {
     if (!canChat()) { close(); openSettings(); return; }
     const goDone = busyButton(go, 'Writing the script…'); status.textContent = '';
     try {
-      const lines = parsePodcast(await askCassie([{ role: 'user', content: podPrompt(text, podMinutes()) }]));
-      if (lines.length < 2) throw new Error('no script');
+      // (v386) a script that comes back unusable, or a hiccup that isn't the internet, gets one quiet second try
+      const write = async () => { const l = parsePodcast(await askCassie([{ role: 'user', content: podPrompt(text, podMinutes()) }])); if (l.length < 2) throw new Error('no script'); return l; };
+      let lines;
+      try { lines = await write(); } catch (e1) { if (navigator.onLine === false || /fetch|network|load failed/i.test(String(e1 && e1.message))) throw e1; lines = await write(); }
       track('feature', 'podcast');
       w.querySelector('.pod-facts').remove(); go.remove(); w.querySelector('.plus-why').remove(); status.textContent = '';
       w.querySelector('.pod-x').textContent = 'Close';
       player = podPlayer(w.querySelector('.pod-card'), lines, title, voiceOk);
-    } catch (e) { goDone(); status.textContent = 'Cassie couldn’t write the podcast. Check your connection, then try again.'; }
+    } catch (e) { goDone(); status.textContent = CassieErrors.explain(e, String(e && e.message) === 'no script' ? 'Cassie couldn’t turn these notes into a podcast this time. Tap Make my podcast to try again.' : 'Cassie couldn’t write the podcast just now. Tap Make my podcast to try again.'); }
   });
   document.body.appendChild(w);
   go.focus({ preventScroll: true });
@@ -9513,7 +9515,7 @@ function openTalk() {
       }
       wait.remove(); all.push(m); talkSave(all); add(m);
     } catch (er) {
-      wait.remove(); const m = add({ role: 'assistant', content: CassieErrors.explain(er, 'network') }); m.classList.add('tk-err');
+      wait.remove(); const m = add({ role: 'assistant', content: CassieErrors.explain(er, 'live_failed') }); m.classList.add('tk-err');
     } finally { done(); input.focus({ preventScroll: true }); }
   });
   document.body.appendChild(w); document.documentElement.classList.add('add-open');
@@ -10062,7 +10064,7 @@ async function setRemind(change) {
     renderRemind();
   } catch (e) {
     state.remind = { ...p, on: false }; save(); renderRemind();
-    note.textContent = e.why === 'blocked' ? 'Notifications are blocked for Cassie. Allow them in your browser’s site settings, then try again.' : e.why === 'server' ? 'Reminders aren’t on yet. Try again later.' : 'Cassie couldn’t turn reminders on just now. Check your connection, then try again.';
+    note.textContent = e.why === 'blocked' ? 'Notifications are blocked for Cassie. Allow them in your browser’s site settings, then try again.' : e.why === 'server' ? 'Reminders aren’t on yet. Try again later.' : CassieErrors.explain(e, 'Cassie couldn’t turn reminders on just now. Try again in a moment.');
   }
 }
 function renderRemindKeep() { const s = (id, v) => { document.getElementById(id).value = String(v); }; const p = remindPrefs(); s('remind-hour', p.hour); s('quiet-from', p.quietFrom); s('quiet-to', p.quietTo); }

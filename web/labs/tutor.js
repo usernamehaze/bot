@@ -81,7 +81,7 @@ export function tutor({ view, lab, mounted, described, ask, speak, speaker, hear
   box.innerHTML = `
     <div class="tut-head"><span class="tut-who">${CURSOR}<b>Cassie is teaching</b></span>
       <button type="button" class="tut-icon tut-voice" aria-pressed="${voiceOn}" title="Cassie’s voice on or off">${voiceOn ? 'Voice on' : 'Voice off'}</button>
-      <button type="button" class="tut-icon tut-min" aria-label="Make the card small" title="Make it small (Cassie keeps teaching)">, </button>
+      <button type="button" class="tut-icon tut-min" aria-label="Make the card small" title="Make it small (Cassie keeps teaching)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
       <button type="button" class="tut-icon tut-x" aria-label="Stop teaching">✕</button></div>
     <button type="button" class="tut-pill" aria-label="Show Cassie’s card again">${CURSOR}<span class="tut-pill-text">Cassie is teaching</span></button>
     <p class="tut-say" aria-live="polite"></p>

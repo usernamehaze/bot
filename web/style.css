@@ -1536,8 +1536,11 @@ html.x3d-open, html.x3d-open body { overflow: hidden; }
 }
 .x3d-sheet[hidden] { display: none; }
 @keyframes x3dUp { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
-.x3d-sheet-x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; padding: 0; font-size: 1.1rem; line-height: 1; }
-.x3d-sheet-head { display: flex; align-items: center; gap: var(--sp-2, 8px); padding-right: var(--sp-7, 40px); }
+.x3d-sheet-x { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; min-width: 0; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; line-height: 1; }
+.x3d-sheet-x[hidden] { display: none; }
+/* (v386) the head keeps clear of the close button (and the shrink button when it shows), with 12px to spare, so Listen never touches them */
+.x3d-sheet-head { display: flex; align-items: center; gap: var(--sp-2, 8px); padding-right: 64px; min-height: 44px; }
+.x3d-sheet:has(.x3d-sheet-min:not([hidden])) .x3d-sheet-head { padding-right: 114px; }
 .x3d-sheet h3 { margin: 0; font-size: 1.1rem; }
 .x3d-like { margin: var(--sp-2, 8px) 0 0; color: rgba(var(--hi-rgb), .62); font-size: .85rem; font-style: italic; }
 .x3d-does { margin: var(--sp-2, 8px) 0 0; line-height: 1.5; font-size: .92rem; }
@@ -1774,9 +1777,9 @@ html.native .sidebar { padding-bottom: calc(88px + var(--safe-bottom)); }
   .x3d-sex button, .x3d-seg button, .x3d-act, .x3d-reassemble, .x3d-results button { min-height: var(--tap, 48px); }
   .x3d-search { min-height: var(--tap, 48px); }
   .x3d-sheet-x { width: var(--tap, 48px); height: var(--tap, 48px); right: 6px; top: 6px; }
-  .x3d-sheet-head { padding-right: var(--sp-8, 48px); }
-  .x3d-sheet .x3d-sheet-min { right: 54px; }
-  .x3d-body-mode .x3d-sheet .x3d-sheet-head { padding-right: 104px; }
+  .x3d-sheet-head { padding-right: 66px; }
+  .x3d .x3d-sheet .x3d-sheet-min { right: 60px; }
+  .x3d-sheet:has(.x3d-sheet-min:not([hidden])) .x3d-sheet-head, .x3d-body-mode .x3d-sheet .x3d-sheet-head { padding-right: 120px; }
   .x3d-spread { height: var(--tap, 48px); }
   .x3d-gizmo { --gz-r: 44px; width: 132px; height: 132px; }
   .x3d-gizmo button { width: 30px; height: 30px; min-width: 0; min-height: 0; margin: calc(-1 * var(--sp-4, 16px)) 0 0 calc(-1 * var(--sp-4, 16px)); font-size: .74rem; }
@@ -1794,11 +1797,12 @@ html.native .sidebar { padding-bottom: calc(88px + var(--safe-bottom)); }
 .x3d-trays span { position: absolute; left: 0; top: 0; margin-top: calc(-1 * var(--sp-3, 12px)); white-space: nowrap; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(var(--hi-rgb), .78); border-left: 2px solid var(--on-dark); padding: 1px 0 1px var(--sp-2, 8px); }
 /* the details card, small: just the name and "Selection details" */
 .x3d-sheet-sub { display: none; }
-.x3d-sheet-min { right: 46px; }
+.x3d-sheet .x3d-sheet-min { right: 58px; }
 .x3d-sheet.mini { max-height: none; padding: var(--sp-3, 12px) var(--sp-4, 16px); cursor: pointer; }
 .x3d-sheet.mini > :not(.x3d-sheet-head):not(.x3d-sheet-x) { display: none; }
-.x3d-sheet.mini .x3d-sheet-head { flex-wrap: wrap; row-gap: 0; padding-right: 80px; }
+.x3d-sheet.mini .x3d-sheet-head { flex-wrap: wrap; row-gap: 0; padding-right: 114px; }
 .x3d-sheet.mini .x3d-sheet-head h3 { font-size: .98rem; }
+@media (pointer: coarse) { .x3d-sheet.mini .x3d-sheet-head { padding-right: 120px; } }
 .x3d-sheet.mini .x3d-sheet-sub { display: block; flex-basis: 100%; padding-left: var(--sp-4, 16px); font-size: .74rem; color: rgba(var(--hi-rgb), .55); }
 .x3d-up { border: 0; background: none; padding: 0; font: inherit; color: var(--on-dark); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .hv-set { margin: -2px 0 var(--sp-3, 12px); }

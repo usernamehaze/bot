@@ -3,7 +3,7 @@
    gas, and what it is known for. Search by name, symbol or number. The facts come from the drawing
    engine (livedraw.js), so the chat's periodic table and this one always agree. */
 import { el, esc, group, seg } from './kit.js';
-import { elInfo, elWhere, ptColors } from '../livedraw.js?v=385';
+import { elInfo, elWhere, ptColors } from '../livedraw.js?v=386';
 
 const KINDS = [['alkali', 'Alkali metals'], ['alkaline', 'Alkaline earth metals'], ['transition', 'Transition metals'], ['post', 'Other metals'], ['metalloid', 'Metalloids'], ['nonmetal', 'Nonmetals'], ['halogen', 'Halogens'], ['noble', 'Noble gases'], ['lanthanide', 'Lanthanides'], ['actinide', 'Actinides']];
 const ONE = { alkali: 'Alkali metal', alkaline: 'Alkaline earth metal', transition: 'Transition metal', post: 'Other metal', metalloid: 'Metalloid', nonmetal: 'Nonmetal', halogen: 'Halogen', noble: 'Noble gas', lanthanide: 'Lanthanide', actinide: 'Actinide' };

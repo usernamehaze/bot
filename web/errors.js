@@ -15,6 +15,7 @@
     network: 'Cassie couldn’t connect. The internet may have dropped for a moment. Check your Wi-Fi or data, then try again.',
     timeout: 'That took too long, so Cassie stopped waiting. Try again in a moment.',
     busy: 'Cassie is very busy right now because lots of people are asking at once. Wait a minute, then try again.',
+    server_hiccup: 'Cassie’s server had a hiccup. Your internet is fine. Try again in a moment.',
     unknown: 'Something didn’t work, and it isn’t your fault. Try again. If it keeps happening, tap “Report a problem” in Settings.',
     not_found: 'Cassie couldn’t find that. It may have been removed. Go back and try again.',
     too_big: 'That is too big to save. Make it shorter, then try again.',
@@ -63,7 +64,7 @@
     gemini_key: 'Google keys start with “AIza” or “AQ.”, and this one doesn’t. Copy the whole key again from aistudio.google.com/apikey.',
 
     // sending things
-    report_failed: 'Your report didn’t send because Cassie couldn’t reach the internet. Check your connection, then tap Send again.',
+    report_failed: 'Your report didn’t send this time. Tap Send again.',
     room_unavailable: 'Study rooms can’t open right now because Cassie’s server isn’t answering. Try again in a moment.',
     room_gone: 'That room has ended, so it can’t be joined. Rooms last one day. Ask for a new code.',
     room_none: 'There’s no room with that code. Rooms last one day, so it may have ended. Check the code, or ask for a new one.',
@@ -92,20 +93,20 @@
     heic: 'That’s an iPhone HEIC photo, which this browser can’t open. Send a screenshot of it instead, or set iPhone Camera, Formats, Most Compatible.',
     photo_unreadable: 'Cassie couldn’t open {name} as a picture. The file may be damaged. Take a screenshot of it and attach that instead.',
     tab_file: 'Cassie couldn’t open the file from your browser tab because the browser blocked it. Download it, then attach it with the paperclip.',
-    file_failed: 'Cassie couldn’t make the {label} file, maybe because the internet dropped. Check your connection, then tap the button again.',
+    file_failed: 'Cassie couldn’t make the {label} file this time. Tap the button again.',
     file_failed_saveas: 'Cassie couldn’t make that file here. Use “Save as” above to save it another way.',
     cards_failed: 'Cassie couldn’t make flashcards from that answer just now. Tap the button to try again.',
     picture_busy: 'The picture makers are busy right now because lots of people are making pictures. Wait a minute, then ask again.',
     picture_busy_free: 'The free picture maker is busy right now, so your picture didn’t come. Wait a minute and ask again, or describe it more simply. Everything else still works.',
     picture_failed: 'Cassie couldn’t make that picture, and it isn’t your fault. Try again, or describe it more simply.',
     picture_save_failed: 'Cassie couldn’t turn this answer into a picture just now. Use “Save as”, then “Image”, under her answer instead.',
-    research_unreachable: 'Cassie couldn’t reach the research library, maybe because the internet dropped. Check your connection, then try again.',
+    research_unreachable: 'Cassie couldn’t reach the research library just now. Try again in a moment.',
     search_busy: 'Google’s free web search is busy right now, so Cassie can’t look it up. Wait a minute, then try again.',
     not_set_up: 'Cassie isn’t set up yet, so she can’t answer. Open Settings to connect her, then try again.',
     webgl: 'This browser can’t show 3D right now because its graphics are turned off. Try Chrome, or turn on “Use graphics acceleration” in its settings.',
-    open_3d_failed: 'Cassie couldn’t open the 3D view, maybe because the internet dropped. Check your connection, then try again.',
+    open_3d_failed: 'Cassie couldn’t open the 3D view this time. Try again.',
     open_labs_offline: 'Learn isn’t saved on this phone yet. Open Cassie once with internet (or tap Save for offline in Settings), and Learn works with no internet after that.',
-    open_labs_failed: 'Cassie couldn’t open Learn, maybe because the internet dropped. Check your connection, then try again.',
+    open_labs_failed: 'Cassie couldn’t open Learn this time. Try again.',
     voice_unsupported: 'This browser can’t play Cassie’s voice, so she types her answers instead. Try Chrome, Edge or Safari.',
     voice_typing: 'Cassie’s voice isn’t available right now, so she’ll type her answers instead.',
     voice_resting: 'Cassie’s voice is resting until {date}. Until then she types her answers.',
@@ -126,17 +127,17 @@
     lab_ai_off: 'Cassie can’t help here right now because she isn’t connected. {next}',
     lab_ai_failed: 'Cassie couldn’t answer just now because her brain didn’t reply. {next}',
     lab_start_failed: 'This lab couldn’t start, and it isn’t your fault. Go back to all labs and open it again.',
-    lab_3d_failed: 'The 3D view couldn’t load, maybe because the internet dropped. Check your connection, then open it again.',
-    lab_map_failed: 'The map couldn’t load, maybe because the internet dropped. Check your connection, then open this again.',
+    lab_3d_failed: 'The 3D view couldn’t load this time. Open it again.',
+    lab_map_failed: 'The map couldn’t load this time. Open this again.',
     lab_board_saved_here: 'Solved in {time}! The score board didn’t get it because Cassie’s server didn’t answer, but your finish is kept on this device.',
     atlas_search_offline: 'Searching places needs the internet, and you seem to be offline. Countries still work, so try a country name.',
-    atlas_page_failed: 'That page couldn’t load, maybe because the internet dropped. Try another result, or try again in a moment.',
-    atlas_history_failed: 'The history couldn’t load, maybe because the internet dropped. Tap Ask Cassie to hear about it instead.',
+    atlas_page_failed: 'That page couldn’t load this time. Try another result, or try again in a moment.',
+    atlas_history_failed: 'The history couldn’t load this time. Tap Ask Cassie to hear about it instead.',
     cards_no_lines: 'Cassie couldn’t find lines to make cards from. Each card needs a word and its meaning on one line, like “Osmosis: water moving across a membrane”.',
     formula_unreadable: 'Cassie can’t read that formula. Use x, numbers, + − × ÷ ^ and words like sin or sqrt, like 2x + 1.',
     pattern_unreadable: 'Cassie can’t read that pattern. Check that every ( and [ has a partner, then try again.',
     file_unreadable: 'Cassie couldn’t read that file. It may be a kind she doesn’t know. Try a PDF, Word, PowerPoint or text file.',
-    tutor_no_brain: 'Cassie couldn’t reach her brain just now, maybe because the internet dropped. Check your connection, then ask again.',
+    tutor_no_brain: 'Cassie couldn’t think of an answer just now. Ask again.',
     quiz_failed: 'Cassie couldn’t write a quiz just now because her brain didn’t reply. Try again in a moment.',
 
     // exam plans (Home)
@@ -195,7 +196,9 @@
     if (err && err.friendly && m) return m; // already written for people (by Cassie or her server)
     if (err && err.status === 429) return say('busy');
     if (err && err.status === 401) return say('signed_out');
-    return say(fallback);
+    if (err && err.status >= 500) return say('server_hiccup');
+    // (v386) the fallback can be a key or the words themselves: a failure that isn't the internet says what really went wrong
+    return STRINGS[fallback] ? say(fallback) : String(fallback || say('unknown'));
   }
 
   // Inline checks: the reason shows under the field as you type (after a short pause, or when you

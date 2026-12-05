@@ -92,7 +92,7 @@ const circuitLab = {
       }
       // scramble the tiles
       for (let i = 0; i < n * n; i++) { const t = Math.floor(rand() * 4); for (let q = 0; q < t; q++) tiles[i] = rot(tiles[i]); }
-      moves = 0; t0 = performance.now(); done = false; tag(msgBox, '');
+      moves = 0; t0 = 0; done = false; tag(msgBox, ''); // (v386) the clock starts with the first turn or switch, not when the board opens
       run(); drawHud(); cv.redraw();
     }
     // follow the current from the battery
@@ -116,7 +116,7 @@ const circuitLab = {
       sim = { lit, blocked, bulb: lit.has(goal) && !blocked.has(goal) && !!(tiles[goal] & 2), powered: open };
       if (sim.bulb && open === gates.size && !done) {
         done = true;
-        const secs = (performance.now() - t0) / 1000;
+        const secs = t0 ? (performance.now() - t0) / 1000 : 0;
         api.check(0); if (level !== 'easy') api.check(1); if (level === 'hard') api.check(2);
         const b = api.best(-Math.round(secs), `${level} in ${fmtTime(secs)}`);
         tag(msgBox, `Lit! The bulb glows with all ${gates.size} gates powered: ${moves} turns in ${fmtTime(secs)}.${b && b.isNew ? ' New best!' : ''}`, 'good');
@@ -136,6 +136,7 @@ const circuitLab = {
       else if (x) vars.x = Math.max(0, Math.min(9, vars.x + +x.dataset.x));
       else return;
       if (done) return;
+      if (!t0) t0 = performance.now();
       run(); drawHud(); cv.redraw();
     });
     const cv = canvas(stage, (ctx, w, h) => {
@@ -173,7 +174,7 @@ const circuitLab = {
       if (!geo || done) return;
       const p = at(cv.c, e), c = Math.floor((p.x - geo.ox) / geo.cell), r = Math.floor((p.y - geo.oy) / geo.cell);
       if (r < 0 || c < 0 || r >= n || c >= n) return;
-      tiles[r * n + c] = rot(tiles[r * n + c]); moves++;
+      tiles[r * n + c] = rot(tiles[r * n + c]); moves++; if (!t0) t0 = performance.now();
       run(); cv.redraw();
     });
     panel.appendChild(el('p', 'lab-note', 'Tap a tile to turn it. Set the switches at the top so every gate on your circuit turns green.'));

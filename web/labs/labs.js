@@ -32,11 +32,11 @@ import { PUZZLES } from './puzzles.js';
 import { space3dLab } from './space3d.js';
 import { atlasLab } from './atlas.js';
 import { TOOLS } from './tools.js';
-import { MUSEUM } from './museum.js?v=385';
+import { MUSEUM } from './museum.js?v=386';
 import { GAMES } from './games.js';
 import { GAMES2 } from './games2.js';
 import { KIDS } from './kids.js';
-import { LEVEL_LESSONS } from './level-lessons.js?v=385';
+import { LEVEL_LESSONS } from './level-lessons.js?v=386';
 
 // two shelves: things to learn with (simulations, 3D models, the atlas) and games (the daily puzzles)
 export const SUBJECTS = [['all', 'All'], ['3d', '3D'], ['biology', 'Biology'], ['chemistry', 'Chemistry'], ['physics', 'Physics'], ['space', 'Space'], ['math', 'Math'], ['computing', 'Computing'], ['geography', 'Geography'], ['history', 'History']];
@@ -247,9 +247,12 @@ function createView() {
       ? (section === 'games') === (shelfOf(l) === 'games') && (l.name + ' ' + l.blurb + ' ' + (l.words || '') + ' ' + (NAMES[l.subject] || '')).toLowerCase().includes(q)
       : section !== 'learn' ? shelfOf(l) === section : shelfOf(l) === 'learn' && (subject === 'all' || (subject === '3d' ? is3d(l) : l.subject === subject))));
     if (section === 'games' && !q) { // (v351) Games: a heading per subject, the games under it
+      // (v386) under each heading the easiest game comes first and the hardest last (by the youngest level it is for, then the oldest)
+      const LV = ['pre', 'elem', 'hs', 'college'], lv = (l, f) => { const xs = (l.levels || ['hs']).map((x) => LV.indexOf(x)).filter((x) => x >= 0); return xs.length ? Math[f](...xs) : 2; };
+      const easyFirst = (a2, b2) => lv(a2, 'min') - lv(b2, 'min') || lv(a2, 'max') - lv(b2, 'max');
       const by = new Map(); list.forEach((l) => { const k = GAME_SUBJECT[l.id] || 'More games'; if (!by.has(k)) by.set(k, []); by.get(k).push(l); });
       const keys = [...by.keys()].sort((a2, b2) => (GAME_ORDER.indexOf(a2) + 99) % 99 - (GAME_ORDER.indexOf(b2) + 99) % 99);
-      grid.replaceChildren(...keys.flatMap((k) => { const h = el('h3', 'labs-gsub'); h.textContent = k; h.setAttribute('role', 'presentation'); return [h, ...by.get(k).map(card)]; }));
+      grid.replaceChildren(...keys.flatMap((k) => { const h = el('h3', 'labs-gsub'); h.textContent = k; h.setAttribute('role', 'presentation'); return [h, ...by.get(k).slice().sort(easyFirst).map(card)]; }));
     } else grid.replaceChildren(...list.map(card));
     const none = $('.labs-empty');
     none.hidden = list.length > 0;
@@ -547,7 +550,7 @@ function createView() {
   const bpBox = (cls, fill) => {
     const box = el('div', 'lf-board ' + cls);
     const go = () => { box.replaceChildren(); fill(box); };
-    if (bpCat) go(); else { box.innerHTML = '<div class="lf-skel skel-wait" role="status" aria-label="Getting the exams ready"><span class="skel-block"></span><span class="skel-block"></span><span class="skel-block"></span><span class="skel-block"></span></div>'; /* (v288) a skeleton of the folders, after a second */ bpLoad().then(go).catch(() => { box.innerHTML = '<p class="lf-hint">The exams couldn’t load. Check your connection, then open this again.</p>'; }); }
+    if (bpCat) go(); else { box.innerHTML = '<div class="lf-skel skel-wait" role="status" aria-label="Getting the exams ready"><span class="skel-block"></span><span class="skel-block"></span><span class="skel-block"></span><span class="skel-block"></span></div>'; /* (v288) a skeleton of the folders, after a second */ bpLoad().then(go).catch((e) => { const t = 'The exams couldn’t open just now. Open this again in a moment.'; box.innerHTML = '<p class="lf-hint"></p>'; box.firstChild.textContent = window.CassieErrors ? window.CassieErrors.explain(e, t) : t; }); }
     return box;
   };
   // every exam, as folders: kind bexam (its lessons) or bsim (its simulation)

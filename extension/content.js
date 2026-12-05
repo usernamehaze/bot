@@ -1607,7 +1607,7 @@
     if (m === 'reload' || /context invalidated|receiving end does not exist|Could not establish connection/i.test(m)) return 'Cassie was just updated. Refresh this tab (F5) and try again.';
     // (v292) never a vague "something went wrong": what happened and what to do, in plain words (errors.js)
     if (window.CassieErrors && (!m || /failed to fetch|networkerror|load failed|network|timeout|timed out|abort|^\w*Error\b|^HTTP \d|status \d{3}/i.test(m))) return window.CassieErrors.explain({ message: m }, 'unknown');
-    return m || 'Cassie couldn’t answer this time. Check your internet, then ask again.';
+    return m || 'Cassie couldn’t answer this time. Ask again.';
   }
 
   async function askVision(image, prompt, system, maxTokens, board, log) {
