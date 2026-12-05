@@ -13425,7 +13425,8 @@ test('Games: Animal habitats, World jigsaw, Landform match, History in order, Sh
     await lab('sequencer');
     const years = () => page.$$eval(`${V} .sq-ev`, (xs) => xs.map((x) => +x.dataset.year));
     const sortIt = async () => { for (let pass = 0; pass < 8; pass++) { const y = await years(); const i = y.findIndex((v, k) => k > 0 && y[k - 1] > v); if (i < 0) break; await page.click(`${V} .sq-ev:nth-child(${i + 1}) .sq-mv:first-of-type`); } for (let pass = 0; pass < 40; pass++) { const y = await years(); const i = y.findIndex((v, k) => k > 0 && y[k - 1] > v); if (i < 0) return; await page.click(`${V} .sq-ev:nth-child(${i + 1}) .sq-mv:first-of-type`); } };
-    await press('Check my order'); expect(/of 6 in the right place/.test(await msg()) && !(await done('sequencer'))[0], `${where}: mixed up is not in order: ` + await msg());
+    expect((await years()).length === 4, `${where}: the first round is the easiest, 4 events (v386: 4, then 5, then 6)`);
+    await press('Check my order'); expect(/of 4 in the right place/.test(await msg()) && !(await done('sequencer'))[0], `${where}: mixed up is not in order: ` + await msg());
     await sortIt(); await press('Check my order');
     expect(/All in order in 2 tries/.test(await msg()) && (await done('sequencer'))[0] && !(await done('sequencer'))[1], `${where}: in order on the second check: ` + await msg());
     await segBtn('World history'); await sortIt(); await press('Check my order');

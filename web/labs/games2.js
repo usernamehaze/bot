@@ -146,7 +146,7 @@ const habitatsLab = {
       const set = Object.keys(HABITATS).map(pickOne);
       const homes = Object.entries(HABITATS).map(([id, [e, name]]) => ({ id, html: `${homeSvg(id)}<span class="mt-name">${esc(name)}</span>`, label: name }));
       const ob = oneByOne(stage, {
-        items: shuffle(set, rand).map(([id, e, name, to, why]) => ({ id, html: `${animalSvg(id)}<span class="ob-name">${esc(name)}</span>`, label: name, to, why })),
+        items: set.slice().sort((a2, b2) => ANIMALS.filter((a) => a[3] === a2[3]).indexOf(a2) - ANIMALS.filter((a) => a[3] === b2[3]).indexOf(b2)).map(([id, e, name, to, why]) => ({ id, html: `${animalSvg(id)}<span class="ob-name">${esc(name)}</span>`, label: name, to, why })),
         choicesFor: (it) => pick3(homes.find((h) => h.id === it.to), homes, rand),
         cls: 'ob-toons', againText: 'New animals', onAgain: () => deal(),
         onRight: (it) => { right++; homeScene(ob.board.querySelector('.ob-card'), it); tell(`Yes! ${it.why}`, 'good'); say(`Yes! ${it.why}`); api.check(0); report(); },
@@ -292,7 +292,9 @@ const landformsLab = {
     button(row(panel, 'lab-row-btns'), 'New landforms', () => deal(), 'main');
     function deal() {
       wrong = 0;
-      const set = shuffle(LANDFORMS, rand).slice(0, 6);
+      // (v386) easy to hard: the six go from the landforms young children know first to the trickier ones
+      const EASE = { mountain: 1, island: 1, volcano: 1, plain: 2, valley: 2, bay: 2, plateau: 3, peninsula: 3, canyon: 3, delta: 3 };
+      const set = shuffle(LANDFORMS, rand).slice(0, 6).sort((a2, b2) => (EASE[a2[0]] || 2) - (EASE[b2[0]] || 2));
       const names = LANDFORMS.map(([id, name]) => ({ id, html: `<span class="ob-word">${esc(name)}</span>`, label: name }));
       const ob = oneByOne(stage, {
         items: set.map(([id, name, def, svg]) => ({ id, html: `<svg viewBox="0 0 96 64" aria-hidden="true">${toon(svg)}</svg>`, label: 'A landform picture', to: id, why: `${name}: ${def}` })),
@@ -351,9 +353,9 @@ const sequencerLab = {
   words: 'history timeline chronology sequence events order dates philippine history world history inventions game',
   icon: '<path d="M8 10h20M8 22h28M8 34h14"/><path d="M40 8v30M36 34l4 4 4-4"/>',
   tries: ['Put a set in order', 'Get a whole set right the first time', 'Finish all three sets'],
-  about: 'Move the events up and down until the earliest is at the top, then press Check. Events in the right place turn green; the others stay for another try. Each round takes six events from one set: Philippine history, World history, or Science and inventions.\nYears before the birth of Jesus are counted backwards and marked BC (2560 BC is earlier than 776 BC). Some dates are approximate, like the building of the Great Pyramid.',
+  about: 'Move the events up and down until the earliest is at the top, then press Check. Events in the right place turn green; the others stay for another try. The first round has four events, the next five, then six, each from one set: Philippine history, World history, or Science and inventions.\nYears before the birth of Jesus are counted backwards and marked BC (2560 BC is earlier than 776 BC). Some dates are approximate, like the building of the Great Pyramid.',
   mount({ stage, panel, api }) {
-    let set = 'ph', list = [], tries = 0, finished = new Set(), checked = new Set();
+    let set = 'ph', list = [], tries = 0, finished = new Set(), checked = new Set(), size = 4, rounds = 0;
     const board = el('div', 'mt-board sq-board'); stage.appendChild(board);
     const ol = el('ol', 'sq-list'); board.appendChild(ol);
     const msg = el('p', 'gm-msg', 'Earliest at the top.'); msg.setAttribute('aria-live', 'polite');
@@ -362,7 +364,7 @@ const sequencerLab = {
     button(r, 'Check my order', () => check(), 'main'); button(r, 'New events', () => deal());
     panel.appendChild(msg);
     const st = stats(panel);
-    function deal() { list = shuffle(shuffle(EVENT_SETS[set][1], rand).slice(0, 6), rand); while (list.every((e, i) => i === 0 || list[i - 1][0] < e[0])) list = shuffle(list, rand); tries = 0; checked = new Set(); msg.className = 'gm-msg'; msg.textContent = 'Earliest at the top. Move them with the arrows, then press Check.'; draw(); report(); }
+    function deal() { /* (v386) easy to hard: 4 events first, then 5, then 6 */ size = Math.min(6, 4 + (rounds++)); list = shuffle(shuffle(EVENT_SETS[set][1], rand).slice(0, size), rand); while (list.every((e, i) => i === 0 || list[i - 1][0] < e[0])) list = shuffle(list, rand); tries = 0; checked = new Set(); msg.className = 'gm-msg'; msg.textContent = 'Earliest at the top. Move them with the arrows, then press Check.'; draw(); report(); }
     function draw() {
       ol.replaceChildren();
       list.forEach((e, i) => {
@@ -384,7 +386,7 @@ const sequencerLab = {
         api.check(0); if (tries === 1) api.check(1); finished.add(set); if (finished.size === 3) api.check(2);
         const b = api.best(-tries, `in order in ${tries} ${tries === 1 ? 'try' : 'tries'}`, false);
         msg.className = 'gm-msg good'; msg.textContent = `All in order${tries === 1 ? ' on the first try' : ` in ${tries} tries`}!${b && b.isNew ? ' A new best!' : ''} The years are shown.`;
-      } else { msg.className = 'gm-msg bad'; msg.textContent = `${checked.size} of 6 in the right place (green). Move the others and check again.`; }
+      } else { msg.className = 'gm-msg bad'; msg.textContent = `${checked.size} of ${list.length} in the right place (green). Move the others and check again.`; }
       draw(); report();
     }
     function report() { st.set([['Set', EVENT_SETS[set][0]], ['Checks this round', String(tries)], ['Sets finished', `${finished.size} of 3`]]); }

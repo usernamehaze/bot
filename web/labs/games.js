@@ -463,8 +463,17 @@ const blitzLab = {
       for (const poly of target.c.polys) for (const ring of poly) for (let i = 1; i < ring.length; i++) { const [ax, ay] = L.toS(...ring[i - 1]), [bx, by] = L.toS(...ring[i]); const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); best = Math.min(best, Math.hypot(x - ax - t * dx, y - ay - t * dy)); }
       return best < 10;
     }
+    // (v386) easy to hard: the first asks come from the best known places (a country listed early in its region,
+    // a diagram's first parts); each right answer opens up harder ones, until all of them can come up
+    function rankOf(it) {
+      if (!it.c) return items.indexOf(it);
+      const row = COUNTRIES.find((x) => x[0] === it.c.name); if (!row) return 99;
+      return COUNTRIES.filter((x) => x[5] === row[5]).indexOf(row);
+    }
     function next() {
-      const pool = items.filter((i) => i !== ask);
+      const byEase = items.slice().sort((a2, b2) => rankOf(a2) - rankOf(b2));
+      const open = Math.max(4, Math.ceil(byEase.length * Math.min(1, 0.3 + right * 0.06)));
+      const pool = byEase.slice(0, open).filter((i) => i !== ask);
       ask = pool[Math.floor(Math.random() * pool.length)];
       askedAt = performance.now(); last = null;
       if (style === 'name') {
