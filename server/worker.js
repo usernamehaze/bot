@@ -357,6 +357,8 @@ const SCHEMA = [
   // reminders: a push address and when to use it (no names, no card words)
   `CREATE TABLE IF NOT EXISTS push_subs (id TEXT PRIMARY KEY, endpoint TEXT, hour INTEGER, tz INTEGER, qfrom INTEGER, qto INTEGER, next_due INTEGER, streak INTEGER, streak_day TEXT, last_sent TEXT, at INTEGER)`,
   `CREATE INDEX IF NOT EXISTS identities_account ON identities(account)`,
+  // (v385) sign in with a mobile number and a password, for learners with no email: the number (+63…) and its account
+  `CREATE TABLE IF NOT EXISTS phones (phone TEXT PRIMARY KEY, account TEXT UNIQUE)`,
   // the Pasado Pass early list: an email to tell when it opens, which plan, where they joined (nothing else)
   `CREATE TABLE IF NOT EXISTS early (email TEXT PRIMARY KEY, plan TEXT, src TEXT, account TEXT, at INTEGER)`,
   // (v297) the free Plus trial: one per account, ever (only when it started is kept)
@@ -1864,9 +1866,12 @@ function sameText(a, b) { // compare without leaking timing
 const providersQuery = (env, id) => env.DB.prepare('SELECT provider FROM identities WHERE account = ?').bind(id);
 const providerList = (r) => ((r && r.results) || []).map((x) => x.provider).sort();
 async function providersOf(env, id) { return providerList(await providersQuery(env, id).all()); }
-async function publicAccount(env, a, providers) {
+const phoneQuery = (env, id) => env.DB.prepare('SELECT phone FROM phones WHERE account = ?').bind(id);
+const phoneOf = (r) => ((r && r.results && r.results[0]) || {}).phone || '';
+async function publicAccount(env, a, providers, phone) {
   if (!providers) providers = await providersOf(env, a.id);
-  return { email: a.email || '', name: a.name || '', password: !!a.pass, providers, google: providers.includes('google'), apple: providers.includes('apple'), data: a.data ? JSON.parse(await openData(env, a.data, a.id)) : null };
+  if (phone == null) phone = phoneOf(await phoneQuery(env, a.id).all());
+  return { email: a.email || '', phone, name: a.name || '', password: !!a.pass, providers, google: providers.includes('google'), apple: providers.includes('apple'), data: a.data ? JSON.parse(await openData(env, a.data, a.id)) : null };
 }
 // (v302) Each account's saved study data is encrypted (AES-256-GCM) when the DATA_KEY secret is set, and tied to its
 // own account, so a row copied to another account can't be read. Saves from before DATA_KEY was set still open, and
@@ -1902,8 +1907,8 @@ const freePlan = { plan: 'free', until: 0 };
 async function signedInReply(env, acc, isNew) {
   // the new session, the ways to sign in and the plan: one trip to the database
   const token = randomToken(), now = Date.now();
-  const [, ways, plan] = await env.DB.batch([sessionInsert(env, await sha256(token), acc.id, now), providersQuery(env, acc.id), planQuery(env, acc.id)]);
-  return { token, account: await publicAccount(env, acc, providerList(ways)), isNew, plan: paidPlan((plan.results || [])[0]) };
+  const [, ways, plan, ph] = await env.DB.batch([sessionInsert(env, await sha256(token), acc.id, now), providersQuery(env, acc.id), planQuery(env, acc.id), phoneQuery(env, acc.id)]);
+  return { token, account: await publicAccount(env, acc, providerList(ways), phoneOf(ph)), isNew, plan: paidPlan((plan.results || [])[0]) };
 }
 
 const sessionInsert = (env, hash, accountId, now) => env.DB.prepare('INSERT INTO sessions (token, account, created, seen) VALUES (?, ?, ?, ?)').bind(hash, accountId, now, now);
@@ -1931,6 +1936,18 @@ async function authAllowed(request, env, key, max = 100) {
 // Throwaway inboxes, used to make account after account for more free questions.
 const DISPOSABLE_RE = /@(mailinator|guerrillamail|guerrillamailblock|sharklasers|grr|10minutemail|10minemail|tempmail|temp-mail|tempmailo|tempail|yopmail|trashmail|getnada|nada|dispostable|maildrop|throwawaymail|mintemail|mohmal|emailondeck|fakeinbox|spamgourmet|moakt|tmpmail|tmail|burnermail|inboxkitten|mailnesia|mytemp|emailfake|fakemail|discard|mailcatch|spambox|33mail)\./i;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+// (v385) a mobile number, written any usual way (0917 123 4567, 639171234567, +63 917…), as +639XXXXXXXXX;
+// another country's number needs its + and country code. '' when it isn't a number.
+function cleanPhone(v) {
+  const s = String(v || '').trim(), d = s.replace(/[\s().-]/g, '');
+  if (!/^\+?\d{7,15}$/.test(d)) return '';
+  const n = d.replace(/^\+/, '');
+  if (/^09\d{9}$/.test(n)) return '+63' + n.slice(1);
+  if (/^9\d{9}$/.test(n)) return '+63' + n;
+  if (/^639\d{9}$/.test(n)) return '+' + n;
+  if (d.startsWith('+') && !/^\+63/.test(d)) return '+' + n;
+  return '';
+}
 /* Sign in with Google and Apple. Their ID tokens are checked here against their own public keys
    (signature, who it's for, who made it, when it ends); the client IDs come from the server's
    variables GOOGLE_CLIENT_ID and APPLE_SERVICES_ID, and a provider without one is simply off. */
@@ -2047,7 +2064,7 @@ async function auth(request, env, path) {
   let body = {};
   if (request.method === 'POST') {
     const text = await request.text();
-    if (text.length > (path === '/auth/save' ? 300000 : 16384)) return fail('That is too big to save. Make it shorter, then try again.', 413, 'too_big'); // (v302: only a save carries more than a few lines)
+    if (text.length > (path === '/auth/save' ? 1100000 : 16384)) return fail('That is too big to save. Make it shorter, then try again.', 413, 'too_big'); // (v302: only a save carries more than a few lines)
     try { body = JSON.parse(text || '{}'); } catch (e) { return fail('Cassie didn’t understand that request. Close this and try again.', 400, 'bad_request'); }
   }
 
@@ -2076,6 +2093,32 @@ async function auth(request, env, path) {
     const now = Date.now();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
+    // (v385) a mobile number instead of an email: the same password rules, kept in the phones table
+    if (!email && body.phone != null) {
+      const phone = cleanPhone(body.phone);
+      if (!phone) return fail('That doesn’t look like a mobile number yet. Type it like 0917 123 4567.', 400, 'phone_bad');
+      if (path === '/auth/signup') {
+        if (body.website) return fail('Cassie couldn’t make that account. Close this page, open it again, then sign up.', 400, 'signup_blocked');
+        if (!(+body.age >= 2 && +body.age <= 100)) return fail('Ages go from 2 to 100. Check the number you typed.', 400, 'age_range');
+        if (password.length < 8) return fail('Your password needs at least 8 letters or numbers so it’s hard to guess.', 400, 'password_short');
+        if (password.length > 200) return fail('That password is too long. Use one with fewer than 200 letters and numbers.', 400, 'password_long');
+        if (await env.DB.prepare('SELECT account FROM phones WHERE phone = ?').bind(phone).first()) return fail('That number is already signed up. Try signing in instead.', 409, 'phone_taken');
+        if (!(await authAllowed(request, env, 'signup:' + (request.headers.get('cf-connecting-ip') || 'unknown'), +env.SIGNUPS_PER_HOUR || 30))) return fail('Lots of accounts were just made from this network, so new ones are paused for an hour. Try again later, or continue as a guest for now.', 429, 'too_many_signups');
+        const salt = randomToken(16);
+        const acc = { id: randomToken(12), email: null, name: String(body.name || '').trim().slice(0, 40), data: null };
+        await env.DB.batch([
+          env.DB.prepare('INSERT INTO accounts (id, email, pass, salt, name, created, updated) VALUES (?, NULL, ?, ?, ?, ?, ?)').bind(acc.id, await hashPassword(password, salt), salt, acc.name, now, now),
+          env.DB.prepare('INSERT INTO phones (phone, account) VALUES (?, ?)').bind(phone, acc.id),
+        ]);
+        return ok({ token: await newSession(env, acc.id), account: await publicAccount(env, acc), isNew: true, plan: freePlan });
+      }
+      if (!(await authAllowed(request, env, 'authm:' + (await sha256(phone)), 15))) return fail('There were too many tries, so signing in is paused to keep accounts safe. Wait an hour, then try again.', 429, 'too_many_tries');
+      if (password.length > 200) return fail('That number and password don’t match. Check both for typos, then try again.', 401, 'wrong_password_phone');
+      const acc = await env.DB.prepare('SELECT a.* FROM phones p JOIN accounts a ON a.id = p.account WHERE p.phone = ?').bind(phone).first();
+      const tried = await hashPassword(password, (acc && acc.salt) || 'no-account-salt');
+      if (!(acc && acc.pass && sameText(tried, acc.pass))) return fail('That number and password don’t match. Check both for typos, then try again.', 401, 'wrong_password_phone');
+      return ok(await signedInReply(env, acc, !acc.data));
+    }
     if (!EMAIL_RE.test(email)) return fail('That doesn’t look like an email yet. It needs an @ and a dot, like name@gmail.com.', 400, 'email_bad');
     if (path === '/auth/signup') {
       // (v302) a bot trap: the sign-up form has a field people never see (it's hidden), so only a script fills it in
@@ -2113,12 +2156,12 @@ async function auth(request, env, path) {
   const acc = await accountFromRequest(request, env, path === '/auth/me'); // (only /auth/me sends the saved data back)
   if (!acc) return fail('You’ve been signed out, so Cassie can’t save to your account. Sign in again to carry on.', 401, 'signed_out');
   if (path === '/auth/me') {
-    const [, ways, plan] = await env.DB.batch([env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(Date.now(), acc.sessionHash), providersQuery(env, acc.id), planQuery(env, acc.id)]);
-    return ok({ account: await publicAccount(env, acc, providerList(ways)), plan: paidPlan((plan.results || [])[0]) });
+    const [, ways, plan, ph] = await env.DB.batch([env.DB.prepare('UPDATE sessions SET seen = ? WHERE token = ?').bind(Date.now(), acc.sessionHash), providersQuery(env, acc.id), planQuery(env, acc.id), phoneQuery(env, acc.id)]);
+    return ok({ account: await publicAccount(env, acc, providerList(ways), phoneOf(ph)), plan: paidPlan((plan.results || [])[0]) });
   }
   if (path === '/auth/save') {
     const data = body.data && typeof body.data === 'object' ? JSON.stringify(body.data) : null;
-    if (!data || data.length > 250000) return fail('There was nothing to save yet. Change something first, then save.', 400, 'nothing_to_save');
+    if (!data || data.length > 1000000) return fail('There was nothing to save yet. Change something first, then save.', 400, 'nothing_to_save');
     const name = String((body.data.profile && body.data.profile.name) || acc.name || '').slice(0, 40);
     await env.DB.prepare('UPDATE accounts SET data = ?, name = ?, updated = ? WHERE id = ?').bind(await sealData(env, data, acc.id), name, Date.now(), acc.id).run();
     return ok({ saved: true });
@@ -2128,7 +2171,7 @@ async function auth(request, env, path) {
     return ok({ signedOut: true });
   }
   if (path === '/auth/delete') { // "Delete my account" — removes everything about it (its plan too)
-    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM identities WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM plans WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM early WHERE account = ? OR email = ?').bind(acc.id, acc.email || ''), env.DB.prepare('UPDATE payments SET account = NULL WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(acc.id)]);
+    await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM identities WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM phones WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM plans WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM early WHERE account = ? OR email = ?').bind(acc.id, acc.email || ''), env.DB.prepare('UPDATE payments SET account = NULL WHERE account = ?').bind(acc.id), env.DB.prepare('DELETE FROM accounts WHERE id = ?').bind(acc.id)]);
     return ok({ deleted: true });
   }
   return fail('Cassie couldn’t find that. It may have been removed. Go back and try again.', 404, 'not_found');

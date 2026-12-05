@@ -2412,7 +2412,7 @@ test('v270 sign in, Cassie’s way (390x844 and 1280x800, light and dark): a 1.2
       await page.waitForTimeout(600);
       const sheet = await page.evaluate(() => { const L = document.querySelector('.auth-left'), q = (s) => document.querySelector(s), bb = (s) => q(s).getBoundingClientRect();
         const g = bb('.auth-google'), a = bb('.auth-apple');
-        return { title: q('.auth-title').textContent, sub: q('.auth-sub').textContent, or: q('.auth-or').innerText.trim(), radius: parseFloat(getComputedStyle(L).borderTopLeftRadius), icons: document.querySelectorAll('.auth-form .auth-in .auth-ico').length,
+        return { title: q('.auth-title').textContent, sub: q('.auth-sub').textContent, or: q('.auth-or').innerText.trim(), radius: parseFloat(getComputedStyle(L).borderTopLeftRadius), icons: [...document.querySelectorAll('.auth-form .auth-in .auth-ico')].filter((i) => !i.closest('[hidden]')).length, // (v385: the mobile number field waits hidden behind "No email?")
           side: Math.abs(g.top - a.top) < 2 && Math.abs(g.width - a.width) < 2 && g.right <= a.left, under: g.top > bb('.auth-or').bottom - 1 && bb('.auth-or').top > bb('.auth-go').bottom - 1,
           labels: [q('.auth-google').getAttribute('aria-label'), q('.auth-apple').getAttribute('aria-label')] }; });
       expect(sheet.title === 'Welcome back' && sheet.sub === 'Your notes and streak are waiting', `${where}: Welcome back and its line: ` + JSON.stringify(sheet));
@@ -19195,4 +19195,74 @@ test('v356 what students search most: a solved math problem shows numbered steps
     expect(L.join() === 'trace-letters,trace-numbers,count,shapes', 'preschool lessons are its activities: ' + L);
     expect(!errors.length, 'page errors: ' + errors.join(' | '));
   } finally { await ctx.close(); }
+});
+
+test('v385: no email? sign up with a mobile number; the words of the chats are backed up to the account and come back on a new phone; a deleted chat stays deleted; offline, the chats and progress are all still there after a reload, and what changed offline is saved to the account once the internet is back', async (b) => {
+  const phone = '0917' + String(Date.now()).slice(-7);
+  let { ctx, page } = await open(b, { state: null });
+  await toSignIn(page, { name: 'Joy', who: 'shs', age: 17 });
+  await page.click('.auth-via');
+  expect(await page.evaluate(() => document.querySelector('.auth-form input[name=email]').closest('label').hidden && !document.querySelector('.auth-phone').hidden), 'the email field gives way to the mobile number');
+  await page.fill('.auth-form input[name=phone]', '12');
+  await page.fill('.auth-form input[name=password]', 'secret-pass-1');
+  await page.click('.auth-go');
+  await page.waitForSelector('.auth-phone .field-err:not([hidden])');
+  expect(/mobile number/.test(await page.locator('.auth-phone .field-err').textContent()), 'a number that is too short is caught under its field');
+  await page.fill('.auth-form input[name=phone]', phone);
+  await page.click('.auth-go');
+  await skipPaywall(page);
+  await page.waitForFunction(() => !document.querySelector('.auth-page, .fr'), null, { timeout: 10000 });
+  expect(await page.evaluate(() => state.account && /^\+639\d{9}$/.test(state.account.phone) && state.account.email === state.account.phone), 'signed in with the number, kept as +63…: ' + JSON.stringify(await page.evaluate(() => state.account)));
+  // two chats, one then deleted
+  await page.evaluate(() => {
+    const a = makeChat(); a.title = 'Mitosis'; a.messages.push({ role: 'user', content: 'What is mitosis?' }, { role: 'assistant', content: 'Cell division into two cells.', image: 'data:image/png;base64,' + 'A'.repeat(5000) });
+    const g = makeChat(); g.title = 'Gone'; g.messages.push({ role: 'user', content: 'Delete me' });
+    state.chats.push(a, g); a.updatedAt = Date.now() + 1; save(); deleteChat(g.id); syncAccount(true);
+  });
+  await page.waitForFunction(() => lastSynced.includes('Cell division into two cells.') && !lastSynced.includes('Delete me'), null, { timeout: 8000 });
+  expect(await page.evaluate(() => !lastSynced.includes('AAAAAAAAAA')), 'pictures are not backed up, only words');
+  // offline: a reload still shows every chat, and a new message is saved on the phone, then to the account when back online
+  await ctx.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await page.reload(); await page.waitForFunction(() => typeof state === 'object' && state.chats, null, { timeout: 15000 });
+  expect(await page.evaluate(() => state.chats.some((c) => c.title === 'Mitosis' && c.messages.length === 2) && !!state.profile && !!state.account), 'offline after a reload: the chats, profile and sign-in are all there');
+  await page.evaluate(() => { const c = state.chats.find((x) => x.title === 'Mitosis'); c.messages.push({ role: 'user', content: 'Asked with no internet' }); c.updatedAt = Date.now() + 5; save(); syncAccount(true); });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => !lastSynced.includes('Asked with no internet') && JSON.parse(localStorage.getItem('cassie.v2')).chats.some((c) => c.messages.some((m) => m.content === 'Asked with no internet'))), 'offline: kept on the phone, not yet in the account');
+  await ctx.setOffline(false); await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => lastSynced.includes('Asked with no internet'), null, { timeout: 10000 });
+  await ctx.close();
+  // a new phone: sign in with the number, and the chats come back (not the deleted one)
+  ({ ctx, page } = await open(b, { state: null }));
+  await toSignIn(page);
+  await page.click('.auth-switch [data-to=signin]');
+  await page.click('.auth-via');
+  await page.fill('.auth-form input[name=phone]', '+63 ' + phone.slice(1));
+  await page.fill('.auth-form input[name=password]', 'wrong-password');
+  await page.click('.auth-go');
+  await page.waitForSelector('.auth-form .field-err:not([hidden])');
+  const errs = await page.locator('.auth-form .field-err:not([hidden])').allTextContents();
+  expect(errs.length === 1 && /number and password don’t match/.test(errs[0]), 'a wrong password is said under the password (only): ' + JSON.stringify(errs) + JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.auth-form input')].map((i) => i.name + '=' + i.value + (i.closest('[hidden]') ? '(h)' : '')))) + (await page.locator('.auth-page').count()));
+  await page.fill('.auth-form input[name=password]', 'secret-pass-1');
+  await page.click('.auth-go');
+  await page.waitForSelector('.auth-page', { state: 'detached' });
+  await page.waitForFunction(() => state.chats.some((c) => c.title === 'Mitosis'), null, { timeout: 8000 });
+  const back = await page.evaluate(() => { const c = state.chats.find((x) => x.title === 'Mitosis'); return { n: c.messages.length, last: c.messages[c.messages.length - 1].content, gone: state.chats.some((x) => x.title === 'Gone'), name: state.profile && state.profile.name }; });
+  expect(back.n === 3 && back.last === 'Asked with no internet' && !back.gone && back.name === 'Joy', 'the chats came back on the new phone, the deleted one did not: ' + JSON.stringify(back));
+  await ctx.close();
+});
+
+test('v385: storage full: pictures inside the oldest chats are let go so the chats and progress still save', async (b) => {
+  const { ctx, page } = await open(b, { server: false });
+  const r = await page.evaluate(() => {
+    const big = 'data:image/png;base64,' + 'B'.repeat(900000);
+    for (let i = 0; i < 3; i++) { const c = makeChat(); c.title = 'Pic ' + i; c.updatedAt = i; c.messages.push({ role: 'assistant', content: 'a picture', image: big }); state.chats.push(c); }
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === 'cassie.v2' && v.length > 1500000) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); };
+    const c = makeChat(); c.title = 'New words'; c.messages.push({ role: 'user', content: 'keep me' }); state.chats.push(c); save();
+    Storage.prototype.setItem = real;
+    const kept = JSON.parse(localStorage.getItem('cassie.v2'));
+    return { words: kept.chats.some((x) => x.title === 'New words'), pics: kept.chats.filter((x) => x.messages.some((m) => m.image)).map((x) => x.title) };
+  });
+  expect(r.words && r.pics.join() === 'Pic 2', 'the new chat is saved, the two oldest pictures let go: ' + JSON.stringify(r));
+  await ctx.close();
 });

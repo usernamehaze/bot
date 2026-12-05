@@ -43,6 +43,10 @@
 
     // fields, checked as you type
     need_email: 'Type your email so Cassie knows which account is yours.',
+    need_phone: 'Type your mobile number so Cassie knows which account is yours.',
+    phone_bad: 'That doesn’t look like a mobile number yet. Type it like 0917 123 4567.',
+    phone_taken: 'That number is already signed up. Try signing in instead.',
+    wrong_password_phone: 'That number and password don’t match. Check both for typos, then try again.',
     need_password: 'Type your password to sign in.',
     need_new_password: 'Make a password of at least 8 letters or numbers for your account.',
     password_short: 'Your password needs at least 8 letters or numbers so it’s hard to guess. Add {n} more.',

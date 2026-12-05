@@ -66,9 +66,22 @@ if ('apiKey' in state) { if (state.apiKey && !state.geminiKey) state.geminiKey =
 if (state.groqKey === undefined) state.groqKey = '';
 if (!state.groqModel) state.groqModel = 'openai/gpt-oss-120b';
 
+// (v385) when the browser's storage is full, nothing may be lost silently: pictures kept inside old chats (the
+// biggest things saved) are let go first, oldest chat first, until the chats and progress fit again; the words stay
+function freeRoom() {
+  const old = (state.chats || []).slice().sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+  for (const c of old) for (const m of c.messages || []) if (m.image && String(m.image).length > 2000) { delete m.image; return true; }
+  return false;
+}
+var saveWarned = false;
 function save() {
   const { messages, ...rest } = state; // `messages` is a runtime alias to the current chat
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(rest)); } catch (e) { /* quota */ }
+  let ok = false;
+  for (let i = 0; i < 40 && !ok; i++) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(rest)); ok = true; }
+    catch (e) { if (!freeRoom()) break; }
+  }
+  if (!ok && !saveWarned) { saveWarned = true; setTimeout(() => { try { mascotSay('This device’s storage is full, so new changes may not be kept. Sign in to back them up, or delete some old chats.', 6000); } catch (e) { /* not ready */ } }, 0); }
   syncAccount();
   sideListSoon();
   remindSoon(); // (reminders on: the facts the server needs, when they change)
@@ -4199,7 +4212,7 @@ function deskChats() {
     card.querySelector('.dk-chat-q').textContent = String(first.display || first.content || '').replace(/\s+/g, ' ').slice(0, 140);
     card.querySelector('.dk-open').setAttribute('aria-label', `Open ${card.querySelector('b').textContent}`);
     card.querySelector('.dk-open').addEventListener('click', () => selectChat(c.id));
-    card.querySelector('.dk-del').addEventListener('click', async () => { if (!(await askSure({ title: `Delete “${card.querySelector('b').textContent}”?`, text: 'Its messages go, and this can’t be undone.', yes: 'Delete chat', no: 'Keep chat' }))) return; state.chats = state.chats.filter((x) => x.id !== c.id); if (!state.chats.length) state.chats.push(makeChat()); if (!state.chats.some((x) => x.id === state.currentId)) { state.currentId = state.chats[0].id; state.messages = curChat().messages; } save(); renderChatList(); renderHistory(); });
+    card.querySelector('.dk-del').addEventListener('click', async () => { if (!(await askSure({ title: `Delete “${card.querySelector('b').textContent}”?`, text: 'Its messages go, and this can’t be undone.', yes: 'Delete chat', no: 'Keep chat' }))) return; state.chats = state.chats.filter((x) => x.id !== c.id); chatGone(c.id); if (!state.chats.length) state.chats.push(makeChat()); if (!state.chats.some((x) => x.id === state.currentId)) { state.currentId = state.chats[0].id; state.messages = curChat().messages; } save(); renderChatList(); renderHistory(); });
     grid.appendChild(card);
   });
   if (!list.length) grid.replaceWith(cassieEmpty(CassieErrors.empty({ title: all.length ? 'No chats here' : 'No chats yet', text: all.length ? 'Nothing matches this filter.' : 'Ask Cassie anything and your chat shows up here.', action: all.length ? 'Show all chats' : 'Ask Cassie', onAction: () => { if (all.length) { deskChatsFilter = 'all'; renderHistory(); } else deskAct('ask'); } }), all.length ? 'filter' : 'chats'));
@@ -10899,10 +10912,12 @@ function createNewChat() {
   closeSidebar();
   promptInput.focus();
 }
+// (v385) a deleted chat is remembered (its id only), so the account's backup doesn't bring it back
+function chatGone(id) { state.chatsGone = [...(state.chatsGone || []).filter((x) => x !== id), id].slice(-300); }
 function deleteChat(id) {
   const idx = state.chats.findIndex((c) => c.id === id);
   if (idx === -1) return;
-  state.chats.splice(idx, 1);
+  state.chats.splice(idx, 1); chatGone(id);
   if (!state.chats.length) state.chats.push(makeChat());
   if (state.currentId === id) {
     state.currentId = state.chats[0].id;
@@ -12310,8 +12325,8 @@ function firstRun() {
 }
 
 /* ---------- Cassie accounts: sign in once, and your profile follows you ---------- */
-// Only with Cassie's server (config.js). What syncs: profile, settings and saved quiz
-// mistakes — never chats or API keys. Without an account everything stays on the device.
+// Only with Cassie's server (config.js). What syncs: profile, settings, progress, saved quiz
+// mistakes and (v385) the words of the chats — never photos or API keys. Without an account everything stays on the device.
 // (var/function, not const: save() can run before this part of the file has loaded)
 function accountsOn() { return !!SERVER; }
 var AUTH_KEY = 'cassie.auth';
@@ -12346,7 +12361,42 @@ function mergeLabs(theirs) {
   try { localStorage.setItem('cassie.labs', JSON.stringify(mine)); } catch (e) { /* ignore */ }
 }
 function accountData() {
-  return { letCourse: state.letCourse || null, profile: state.profile || null, mistakes: state.mistakes || [], cards: (state.cards || []).slice(-500), exams: (state.exams || []).slice(-10), calItems: (state.calItems || []).slice(-600), progress: state.progress || {}, audience: state.audience, level: state.level, accent: state.accent, citationStyle: state.citationStyle, textSize: state.textSize, easyRead: state.easyRead, analytics: state.analytics, tour: state.tour || null, answerStyle: state.answerStyle || '', helpWith: state.helpWith || [], streak: window.CassieMemory ? window.CassieMemory.streakData() : null, labs: labsProgress(), subjects: (state.subjects || []).slice(0, 30) };
+  return { letCourse: state.letCourse || null, profile: state.profile || null, mistakes: state.mistakes || [], cards: (state.cards || []).slice(-500), exams: (state.exams || []).slice(-10), calItems: (state.calItems || []).slice(-600), progress: state.progress || {}, audience: state.audience, level: state.level, accent: state.accent, citationStyle: state.citationStyle, textSize: state.textSize, easyRead: state.easyRead, analytics: state.analytics, tour: state.tour || null, answerStyle: state.answerStyle || '', helpWith: state.helpWith || [], streak: window.CassieMemory ? window.CassieMemory.streakData() : null, labs: labsProgress(), subjects: (state.subjects || []).slice(0, 30), chats: chatsBackup(), chatsGone: (state.chatsGone || []).slice(-300) };
+}
+// (v385) the chats, backed up to the account: words only (no photos or pictures), newest chats first, up to
+// about 600 KB, so they come back on a new phone and after the browser is cleared
+const CHAT_TEXT = (v, n) => (typeof v === 'string' ? v.slice(0, n) : undefined);
+function chatsBackup() {
+  const out = []; let size = 0;
+  const all = (state.chats || []).filter((c) => c && c.id && c.messages && c.messages.length).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  for (const c of all.slice(0, 200)) {
+    const one = { id: c.id, title: CHAT_TEXT(c.title, 120) || '', updatedAt: c.updatedAt || 0, ...(c.kind ? { kind: c.kind } : {}),
+      messages: c.messages.slice(-200).map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: CHAT_TEXT(m.content, 8000) || '', ...(typeof m.display === 'string' ? { display: CHAT_TEXT(m.display, 8000) } : {}), ...(m.at ? { at: m.at } : {}) })) };
+    const n = JSON.stringify(one).length;
+    if (size + n > 600000) break;
+    out.push(one); size += n;
+  }
+  return out;
+}
+// a chat from the account: a new one is added; one this device has too keeps this device's messages (they can
+// hold pictures and drawings) and gets the newer messages the other device added
+function mergeChats(theirs, gone) {
+  const dead = new Set([...(state.chatsGone || []), ...(Array.isArray(gone) ? gone : [])].filter((x) => typeof x === 'string'));
+  state.chatsGone = [...dead].slice(-300);
+  state.chats = (state.chats || []).filter((c) => !dead.has(c.id));
+  if (Array.isArray(theirs)) {
+    const mine = new Map(state.chats.map((c) => [c.id, c]));
+    theirs.forEach((t) => {
+      if (!t || typeof t.id !== 'string' || !/^[\w-]{1,40}$/.test(t.id) || dead.has(t.id) || !Array.isArray(t.messages)) return;
+      const msgs = t.messages.filter((m) => m && typeof m.content === 'string').map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.content, ...(typeof m.display === 'string' ? { display: m.display } : {}), ...(m.at ? { at: +m.at || 0 } : {}) }));
+      const m = mine.get(t.id);
+      if (!m) { state.chats.push({ id: t.id, title: String(t.title || ''), messages: msgs, updatedAt: +t.updatedAt || Date.now(), ...(t.kind === 'draw' ? { kind: 'draw' } : {}) }); return; }
+      if ((+t.updatedAt || 0) > (m.updatedAt || 0) && msgs.length > m.messages.length) { m.messages.push(...msgs.slice(m.messages.length)); m.updatedAt = +t.updatedAt; if (!m.title && t.title) m.title = String(t.title); }
+    });
+  }
+  if (!state.chats.length) state.chats.push(makeChat());
+  if (!state.chats.some((c) => c.id === state.currentId)) state.currentId = state.chats[0].id;
+  state.messages = curChat().messages;
 }
 var syncTimer = null, lastSynced = '';
 function syncAccount(now) {
@@ -12359,6 +12409,10 @@ function syncAccount(now) {
     authCall('/auth/save', { data }).then(() => { lastSynced = js; }).catch((e) => { if (e.status === 401) signedOutLocally(); });
   }, now ? 0 : 2500);
 }
+// (v385) a save that failed with no internet goes up as soon as the internet is back
+window.addEventListener('online', () => setTimeout(() => syncAccount(true), 1500));
+// (v385) ask the browser to keep Cassie's saved chats and progress even when the phone runs low on space
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then((p) => { if (!p) navigator.storage.persist().catch(() => {}); }).catch(() => {}); } catch (e) { /* older browser */ }
 function applyAccountData(d) {
   if (!d) return;
   try { if (d.streak && window.CassieMemory) window.CassieMemory.mergeStreak(d.streak); } catch (e) { /* the rest still comes back */ }
@@ -12394,8 +12448,11 @@ function applyAccountData(d) {
     const p = state.progress && typeof state.progress === 'object' ? state.progress : (state.progress = {});
     Object.entries(d.progress).forEach(([day, c]) => { if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !c) return; const m = p[day] || (p[day] = {}); Object.entries(c).forEach(([k, n]) => { if (Number.isFinite(+n)) m[k] = Math.max(m[k] || 0, +n); }); });
   }
-  lastSynced = JSON.stringify(accountData());
+  try { mergeChats(d.chats, d.chatsGone); renderChatList(); } catch (e) { /* the rest still comes back */ }
+  const merged = JSON.stringify(accountData());
   save();
+  // (v385) this device had things the account didn't (chats made offline, or before signing in): send them up now
+  if (merged !== JSON.stringify(d)) { lastSynced = ''; syncAccount(true); } else lastSynced = merged;
   try { syncAudience(); applyTheme(); applyReading(); dressCassie(); renderProfileSummary(); } catch (e) { /* ignore */ }
   if (!state.messages.length) renderHistory();
 }
@@ -12409,7 +12466,8 @@ function signedIn(token, account, plan) {
 // what the app keeps about the account: who, and which ways in it has (Google, Apple)
 function accountOf(a) {
   const providers = Array.isArray(a.providers) ? a.providers.filter((p) => p === 'google' || p === 'apple') : a.google ? ['google'] : [];
-  return { email: a.email || '', name: a.name || '', providers, google: providers.includes('google') };
+  // (v385) an account made with a mobile number shows its number where an email would be
+  return { email: a.email || a.phone || '', phone: a.phone || '', name: a.name || '', providers, google: providers.includes('google') };
 }
 async function signOutNow() { try { await authCall('/auth/logout', {}); } catch (e2) { /* signed out anyway */ } signedOutLocally(); mascotSay('Signed out. Your stuff is still here on this device.', 3000); }
 function signedOutLocally() {
@@ -12971,6 +13029,8 @@ function openAuth({ first = false, mode = 'signin', returned = null } = {}) {
         <h1 class="auth-title"></h1>
         <p class="auth-sub"></p>
         <label class="auth-field"><span>Email</span><span class="auth-in"><svg class="auth-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg><input name="email" type="email" autocomplete="email" inputmode="email" required></span></label>
+        <label class="auth-field auth-phone" hidden><span>Mobile number</span><span class="auth-in"><svg class="auth-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg><input name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0917 123 4567"></span></label>
+        <button type="button" class="auth-via">No email? Use your mobile number</button>
         <label class="auth-field"><span>Password</span><span class="auth-pw auth-in"><svg class="auth-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10"/></svg><input name="password" type="password" minlength="8" required><button type="button" class="auth-eye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
         <!-- (v292) email and password, the two that sign you in, together; then the one about you -->
         <label class="auth-field auth-age"><span>Your age</span><input name="age" type="number" inputmode="numeric" min="2" max="100" placeholder="e.g. 16"></label>
@@ -13012,13 +13072,26 @@ function openAuth({ first = false, mode = 'signin', returned = null } = {}) {
   };
   const signup = () => mode === 'signup';
   const EMAIL_OK = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  // (v385) no email? a mobile number and a password work the same way (the server keeps it as +63…)
+  const PHONE_OK = (v) => { const d = v.replace(/[\s().-]/g, ''); return /^(\+?63|0)?9\d{9}$/.test(d) || /^\+\d{7,15}$/.test(d); };
+  let via = 'email';
+  const setVia = (v) => {
+    via = v;
+    f.email.closest('label').hidden = v !== 'email';
+    f.querySelector('.auth-phone').hidden = v !== 'phone';
+    f.querySelector('.auth-via').textContent = v === 'email' ? 'No email? Use your mobile number' : 'Use email instead';
+    check.clear(); showErr('');
+    (v === 'email' ? f.email : f.phone).focus();
+  };
+  f.querySelector('.auth-via').addEventListener('click', () => setVia(via === 'email' ? 'phone' : 'email'));
   const check = CassieErrors.form(f, {
+    phone: (v) => (!v.trim() ? 'need_phone' : !PHONE_OK(v.trim()) ? 'phone_bad' : ''),
     email: (v) => (!v.trim() ? 'need_email' : !EMAIL_OK.test(v.trim()) ? 'email_bad' : ''),
     age: (v) => (!signup() ? '' : !String(v).trim() ? 'need_age' : !(Math.round(+v) >= 2 && Math.round(+v) <= 100) ? 'age_range' : ''),
     password: (v) => (!v ? (signup() ? 'need_new_password' : 'need_password') : signup() && v.length < 8 ? ['password_short', { n: 8 - v.length }] : ''),
   });
   // where the server's answer belongs: under a field, or above the button
-  const FIELD_OF = { email_taken: 'email', email_bad: 'email', email_disposable: 'email', no_account: 'email', wrong_password: 'password', password_short: 'password', password_long: 'password', age_range: 'age', link_wrong_password: 'password' };
+  const FIELD_OF = { phone_bad: 'phone', phone_taken: 'phone', wrong_password_phone: 'password', email_taken: 'email', email_bad: 'email', email_disposable: 'email', no_account: 'email', wrong_password: 'password', password_short: 'password', password_long: 'password', age_range: 'age', link_wrong_password: 'password' };
   // the providers the server reports (a button shows only for those), and a link waiting for its password
   const prov = { google: null, apple: null };
   let linking = null;
@@ -13079,6 +13152,7 @@ function openAuth({ first = false, mode = 'signin', returned = null } = {}) {
     if (!res.needsPassword) { done(res); return; }
     const P = PROVIDER_NAME[provider];
     setMode('signin');
+    if (via !== 'email') setVia('email');
     linking = { provider, ...extra };
     showProviders();
     f.email.value = res.email || ''; f.email.readOnly = true;
@@ -13114,14 +13188,15 @@ function openAuth({ first = false, mode = 'signin', returned = null } = {}) {
   };
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const email = f.email.value.trim(), password = f.password.value, age = Math.round(+f.age.value);
+    const email = via === 'email' ? f.email.value.trim() : '', phone = via === 'phone' ? f.phone.value.trim() : '', password = f.password.value, age = Math.round(+f.age.value);
+    const who = via === 'phone' ? { phone } : { email };
     showErr('');
     if (!check.check()) return;
     if (linking) { linkWith({ password }); return; }
     const goDone = busyButton(go, signup() ? 'Making your account…' : 'Signing in…');
     busy(true, signup() ? 'Making your account' : 'Signing you in', () => f.requestSubmit()); // (v270: the same card as Google and Apple)
     try {
-      const res = await authCall(signup() ? '/auth/signup' : '/auth/login', signup() ? { email, password, age, ...(f.website.value ? { website: f.website.value } : {}) } : { email, password });
+      const res = await authCall(signup() ? '/auth/signup' : '/auth/login', signup() ? { ...who, password, age, ...(f.website.value ? { website: f.website.value } : {}) } : { ...who, password });
       if (signup() && first) frSave({ step: 'ob', at: 0, answers: { ...((frLoad() || {}).answers || {}), age: String(age) } }); // (the questions won't ask the age again)
       done(res);
     }
