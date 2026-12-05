@@ -1963,8 +1963,48 @@ function prettifyMath(html) {
   return html;
 }
 
+// (v388) real maths in answers: $…$, $$…$$, \(…\) and \[…\] are set aside before anything else touches them and come
+// back as real typeset maths (MathML, from the board's LaTeX reader), so a student never sees a $ sign or a broken fraction
+let MATH_STASH = [];
+function pullMath(text) {
+  const B = window.CassieBoard; if (!B || !B.texToMathML) return text;
+  const keep = (tex, display) => {
+    let m = ''; try { m = B.texToMathML(tex, display); } catch (e) { return null; }
+    return m ? `\u0003${MATH_STASH.push(m) - 1}\u0003` : null;
+  };
+  const sub = (re, display) => { text = text.replace(re, (all, tex) => (tex.trim() && keep(tex, display)) || all); };
+  sub(/\$\$([\s\S]{1,600}?)\$\$/g, true);
+  sub(/\\\[([\s\S]{1,600}?)\\\]/g, true);
+  sub(/\\\(([\s\S]{1,400}?)\\\)/g, false);
+  // $…$ only when it is maths, not money: no space just inside the signs, no digit right after, and a letter, \ or = inside
+  sub(/\$(?=\S)([^$\n]{1,300}?)(?<=\S)\$(?!\d)/g, false);
+  return text;
+}
+const hasPulledMath = (t) => /\u0003\d+\u0003/.test(t);
+// (v388) an answer written as "Step 1: …" headings with paragraphs under them (as photo answers often are) becomes
+// Cassie's numbered steps, so it shows as her solving layout: each step numbered, the answer in its green box
+function stepsToList(text) {
+  const lines = String(text).split('\n');
+  const head = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:Step\s*)?(\d{1,2})\s*[:.)]\s*(?:\*\*)?\s*(.*?)\s*(?:\*\*)?\s*$/i;
+  const isStep = (l) => /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*Step\s*\d{1,2}\s*[:.)]/i.test(l);
+  if (lines.filter(isStep).length < 2) return text;
+  const out = []; let cur = null, n = 0, after = [];
+  const flush = () => { if (cur) { out.push(`${++n}. ${cur.title ? `**${cur.title.replace(/[*:.]+$/, '')}.** ` : ''}${cur.body.join(' ').trim()}`); cur = null; } };
+  for (const l of lines) {
+    const m = l.match(head);
+    if (m && (isStep(l) || (cur && +m[1] === n + 2))) { flush(); cur = { title: m[2].replace(/\*\*/g, ''), body: [] }; continue; }
+    const fin = l.match(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:Final answer|The answer is|So the answer is|Answer)\s*(?:\*\*)?\s*[:\s]\s*(?:\*\*)?\s*(.+)$/i);
+    if (fin) { flush(); after.push(`Answer: ${fin[1].replace(/\*\*/g, '').trim()}`); continue; }
+    if (cur && l.trim()) cur.body.push(l.trim()); else if (!cur) (n ? after : out).push(l);
+  }
+  flush();
+  return [...out, '', ...after].join('\n');
+}
+
 function inlineFormat(text) {
   let html = escapeHtml(text);
+  const maths = [];
+  html = html.replace(/\u0003(\d+)\u0003/g, (m, i) => `\u0004${maths.push(MATH_STASH[+i] || '') - 1}\u0004`);
   const codes = [], escaped = [], links = [];
   html = html.replace(/`([^`]+)`/g, (m, c) => `\u0000${codes.push(c) - 1}\u0000`);
   // Honor backslash-escaped markdown punctuation (\*, \_, \#, …): keep the
@@ -1983,6 +2023,7 @@ function inlineFormat(text) {
   });
   html = html.replace(/\u0001(\d+)\u0001/g, (m, i) => escaped[+i]);
   html = html.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code>${codes[+i]}</code>`);
+  html = html.replace(/\u0004(\d+)\u0004/g, (m, i) => maths[+i]);
   return html;
 }
 
@@ -2240,7 +2281,8 @@ function renderFormatted(container, text) {
       pre.appendChild(code);
       container.appendChild(pre);
     } else if (seg.trim()) {
-      renderProse(container, deLatex(noDashes(seg)));
+      MATH_STASH = [];
+      renderProse(container, deLatex(stepsToList(pullMath(noDashes(seg)))));
     }
   });
 }
