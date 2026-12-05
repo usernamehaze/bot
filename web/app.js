@@ -1983,6 +1983,44 @@ function pullMath(text) {
 const hasPulledMath = (t) => /\u0003\d+\u0003/.test(t);
 // (v388) an answer written as "Step 1: …" headings with paragraphs under them (as photo answers often are) becomes
 // Cassie's numbered steps, so it shows as her solving layout: each step numbered, the answer in its green box
+// (v389) a stepped maths answer that didn't come as a board (photo answers often don't) is put on Cassie's solving
+// board anyway: each step's main equation on the board, its words as the reason, the answer in the answer box.
+// Returns true when it drew the board.
+function stepsToBoard(container, text) {
+  const B = window.CassieBoard; if (!B || !B.renderInto) return false;
+  const lines = String(text).split('\n');
+  const isStep = (l) => /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*Step\s*\d{1,2}\s*[:.)]/i.test(l);
+  if (lines.filter(isStep).length < 2 || !/\$|\\\(|\\\[|=/.test(text)) return false;
+  const head = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:Step\s*)?(\d{1,2})\s*[:.)]\s*(?:\*\*)?\s*(.*?)\s*(?:\*\*)?\s*$/i;
+  const fin = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:Final answer|The answer is|So the answer is|Answer)\s*(?:\*\*)?\s*[:\s]\s*(?:\*\*)?\s*(.+)$/i;
+  const intro = [], outro = [], steps = []; let cur = null, answer = '';
+  for (const l of lines) {
+    const m = l.match(head), f = l.match(fin);
+    if (m && (isStep(l) || (cur && +m[1] === steps.length + 1))) { cur = { title: m[2].replace(/\*\*/g, '').replace(/[:.]+$/, ''), body: [] }; steps.push(cur); continue; }
+    if (f) { answer = f[1].replace(/\*\*/g, '').trim(); cur = null; continue; }
+    if (cur) { if (l.trim()) cur.body.push(l.trim()); } else if (steps.length) outro.push(l); else intro.push(l);
+  }
+  if (steps.length < 2) return false;
+  const plain = (s) => s.replace(/\*\*|__/g, '').replace(/\\\(|\\\)/g, '$');
+  const spec = { type: 'solve', topic: 'Step by step', steps: steps.map((s) => {
+    let body = plain(s.body.join(' ')), main = '';
+    const disp = body.match(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/);
+    if (disp) { main = disp[1] || disp[2]; body = body.replace(disp[0], ' '); }
+    else { const eqs = [...body.matchAll(/\$([^$\n]+)\$/g)].map((x) => x[1]).filter((x) => /=|≈|\\approx/.test(x)); if (eqs.length) main = eqs[eqs.length - 1]; }
+    // only real $maths$ pairs stay as maths in the words; any other $ (money) shows as a dollar sign
+    const why = ((s.title ? s.title + '. ' : '') + body).replace(/\s+/g, ' ').trim()
+      .replace(/\$(?=\S)([^$\n]{1,300}?)(?<=\S)\$(?!\d)|\$/g, (m, tex) => (tex ? `\u0005${tex}\u0005` : '﹩')).replace(/\u0005/g, '$');
+    return { do: main, why };
+  }) };
+  if (answer) {
+    const a = plain(answer);
+    spec.answer = /\$/.test(a) ? a.replace(/\$([^$]+)\$|([^$]+)/g, (m, mth, words) => mth || (words.trim() ? `\\text{${words.replace(/[{}\\]/g, '')}}` : '')) : a.replace(/([A-Za-z]{3,}(?:\s+[A-Za-z]{3,})*)/g, '\\text{ $1 }');
+  }
+  if (intro.join('').trim()) { MATH_STASH = []; renderProse(container, deLatex(pullMath(intro.join('\n')))); }
+  try { B.renderInto(container, spec); } catch (e) { return false; }
+  if (outro.join('').trim()) { MATH_STASH = []; renderProse(container, deLatex(pullMath(outro.join('\n')))); }
+  return true;
+}
 function stepsToList(text) {
   const lines = String(text).split('\n');
   const head = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(?:Step\s*)?(\d{1,2})\s*[:.)]\s*(?:\*\*)?\s*(.*?)\s*(?:\*\*)?\s*$/i;
@@ -2281,6 +2319,8 @@ function renderFormatted(container, text) {
       pre.appendChild(code);
       container.appendChild(pre);
     } else if (seg.trim()) {
+      const n0 = container.childNodes.length;
+      try { if (stepsToBoard(container, noDashes(seg))) return; } catch (e) { while (container.childNodes.length > n0) container.lastChild.remove(); }
       MATH_STASH = [];
       renderProse(container, deLatex(stepsToList(pullMath(noDashes(seg)))));
     }
@@ -13436,9 +13476,41 @@ function closeReader() { if (readerEl) readerEl.hidden = true; document.body.cla
 document.getElementById('reader-close')?.addEventListener('click', closeReader);
 
 /* "Paste & ask": copy words in any app, open Cassie, tap once (the easiest way on iPhone). */
+// (v389) a picture copied anywhere (Copy image on Google, a screenshot) is pasted into the chat with Ctrl+V or a
+// long-press Paste: it joins the question like a photo picked from the phone
+const pastedName = (f, k) => new File([f], `pasted-picture-${k + 1}.${((f.type || 'image/png').split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type || 'image/png' });
+async function attachPastedImage(src) { // a copied picture that came only as a link (some sites copy that way)
+  try { const r = await fetch(src, { mode: 'cors' }); if (!r.ok) throw 0; const b = await r.blob(); if (!/^image\//.test(b.type)) throw 0; await attachFile(pastedName(b, 0)); promptInput.focus(); return true; }
+  catch (e) { islandShow('oops', 'That site won’t share its picture. Save it, then add it with +', 3400); return false; }
+}
+document.addEventListener('paste', (e) => {
+  if (document.querySelector('.csk-wrap')) return; // the study board takes its own pastes
+  const a = document.activeElement;
+  if (a && a !== promptInput && a !== document.body && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return; // another box: its own paste
+  const cd = e.clipboardData; if (!cd) return;
+  const files = [...(cd.items || [])].filter((i) => i.kind === 'file' && /^image\//.test(i.type)).map((i) => i.getAsFile()).filter(Boolean);
+  if (files.length) {
+    e.preventDefault();
+    (async () => { for (let k = 0; k < files.length; k++) await attachFile(pastedName(files[k], k)); promptInput.focus(); })();
+    return;
+  }
+  const html = cd.getData('text/html') || '', words = (cd.getData('text/plain') || '').trim();
+  const img = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+  if (img && (!words || words === img[1])) { e.preventDefault(); attachPastedImage(img[1].replace(/&amp;/g, '&')); }
+});
+
 document.getElementById('paste-btn')?.addEventListener('click', async () => {
   let text = '';
   islandShow('reading', 'Reading what you copied…'); // at once: the browser can take a moment (or ask first)
+  // (v389) a copied picture first: it goes in as a photo
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      const pics = [];
+      for (const it of items) { const t = it.types.find((x) => /^image\//.test(x)); if (t) pics.push(await it.getType(t)); }
+      if (pics.length) { islandRest(); track('feature', 'paste-ask'); for (let k = 0; k < pics.length; k++) await attachFile(pastedName(pics[k], k)); promptInput.focus(); return; }
+    }
+  } catch (e) { /* no picture, or no permission: words below */ }
   try { text = (await navigator.clipboard.readText()) || ''; } catch (e) { text = ''; }
   islandRest();
   track('feature', 'paste-ask');

@@ -4825,3 +4825,6 @@ html.lgm .lgp-scrolls.lgp-b::before, html.lgm .lgp-scrolls.lgp-a::after { displa
 .set-demo { display: none; }
 .demo-free .set-demo { display: block; margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: var(--surface-2); color: var(--text); }
 .demo-free .set-plans, .demo-free .early-chip { display: none !important; }
+
+/* (v389) a math solving board takes the chat's full width (a bubble shrinks to its words, which squeezed the board to a strip) */
+.bubble:has(.cbs) { width: 100%; }

@@ -15,6 +15,7 @@
     network: 'Cassie couldn’t connect. The internet may have dropped for a moment. Check your Wi-Fi or data, then try again.',
     timeout: 'That took too long, so Cassie stopped waiting. Try again in a moment.',
     busy: 'Cassie is very busy right now because lots of people are asking at once. Wait a minute, then try again.',
+    server_hiccup: 'Cassie’s server had a hiccup. Your internet is fine. Try again in a moment.',
     unknown: 'Something didn’t work, and it isn’t your fault. Try again. If it keeps happening, tap “Report a problem” in Settings.',
     not_found: 'Cassie couldn’t find that. It may have been removed. Go back and try again.',
     too_big: 'That is too big to save. Make it shorter, then try again.',
@@ -43,6 +44,10 @@
 
     // fields, checked as you type
     need_email: 'Type your email so Cassie knows which account is yours.',
+    need_phone: 'Type your mobile number so Cassie knows which account is yours.',
+    phone_bad: 'That doesn’t look like a mobile number yet. Type it like 0917 123 4567.',
+    phone_taken: 'That number is already signed up. Try signing in instead.',
+    wrong_password_phone: 'That number and password don’t match. Check both for typos, then try again.',
     need_password: 'Type your password to sign in.',
     need_new_password: 'Make a password of at least 8 letters or numbers for your account.',
     password_short: 'Your password needs at least 8 letters or numbers so it’s hard to guess. Add {n} more.',
@@ -191,7 +196,9 @@
     if (err && err.friendly && m) return m; // already written for people (by Cassie or her server)
     if (err && err.status === 429) return say('busy');
     if (err && err.status === 401) return say('signed_out');
-    return say(fallback);
+    if (err && err.status >= 500) return say('server_hiccup');
+    // (v386) the fallback can be a key or the words themselves: a failure that isn't the internet says what really went wrong
+    return STRINGS[fallback] ? say(fallback) : String(fallback || say('unknown'));
   }
 
   // Inline checks: the reason shows under the field as you type (after a short pause, or when you

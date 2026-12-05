@@ -153,7 +153,9 @@
   .csk-btn[aria-pressed="true"] { background: var(--csk-ctl-ink); color: var(--csk-ctl-bg); border-color: var(--csk-ctl-ink); }
   /* (v355) full screen: only the board, with a small bar to undo and come back */
   .csk-wrap.csk-focus .csk-head, .csk-wrap.csk-focus .csk-tools, .csk-wrap.csk-focus .csk-ask, .csk-wrap.csk-focus .csk-note, .csk-wrap.csk-focus .csk-room { display: none !important; }
-  .csk-wrap.csk-focus .csk-panel { width: 100vw !important; height: 100% !important; max-width: none; max-height: none; border-radius: 0 !important; }
+  /* (v386) focus covers the whole screen wherever the board was dragged or docked (a moved board kept its spot and ran off the edge, taking the Exit bar with it) */
+  .csk-wrap.csk-focus { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; pointer-events: auto !important; z-index: 2147483000; }
+  .csk-wrap.csk-focus .csk-panel { position: absolute !important; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; transform: none !important; width: 100% !important; height: 100% !important; max-width: none; max-height: none; border-radius: 0 !important; }
   .csk-focusbar { position: absolute; z-index: 7; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 10px; display: flex; gap: 8px; }
   .csk-focusbar[hidden] { display: none; }
   .csk-focusbar .csk-btn { min-height: 44px; padding: 0 12px; gap: 6px; background: var(--csk-ctl-bg); color: var(--csk-ctl-ink); border: 1px solid var(--csk-ctl-line); box-shadow: 0 4px 16px rgba(0,0,0,.18); }
@@ -654,6 +656,19 @@
     // move it by its title bar, resize it from any edge: it floats where it was put, at that size, next time too
     const float = () => { if (matchMedia('(max-width: 700px)').matches) return; if (!wrap.classList.contains('csk-float')) { const r = $('.csk-panel').getBoundingClientRect(); wrap.classList.remove('side'); wrap.classList.add('csk-float'); boxMove.apply({ x: r.left, y: r.top, w: r.width, h: r.height }); } };
     const boxMove = movable($('.csk-panel'), $('.csk-head'), 'cassie.box.board', { onStart: float });
+    // (v386) focus: in and out together with the browser's full screen. Leaving full screen any way (Esc, F11, the
+    // browser's own button) leaves focus too, so the tools always come back
+    const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+    function setFocus(on) {
+      wrap.classList.toggle('csk-focus', on); $('.csk-focusbar').hidden = !on;
+      try {
+        if (on && !fsEl()) { const go = wrap.requestFullscreen || wrap.webkitRequestFullscreen; if (go) Promise.resolve(go.call(wrap)).catch(() => {}); }
+        else if (!on && fsEl()) { const out = document.exitFullscreen || document.webkitExitFullscreen; if (out) Promise.resolve(out.call(document)).catch(() => {}); }
+      } catch (x) { /* not on this phone: the board still fills the screen */ }
+      setTimeout(fit, 60); setTimeout(fit, 400);
+    }
+    const onFs = () => { if (!fsEl() && wrap.classList.contains('csk-focus')) setFocus(false); else setTimeout(fit, 60); };
+    document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
     if (!matchMedia('(max-width: 700px)').matches) boxMove.restore().then((b) => { if (b) { wrap.classList.remove('side'); wrap.classList.add('csk-float'); } }); // (v366: never on a phone: there the board is the whole screen)
     const stage = $('.csk-stage'), boardEl = $('.csk-board');
     const moreBtn = $('[data-act="more"]'), moreMenu = $('.csk-more');
@@ -1618,12 +1633,7 @@
       else if (act === 'focus-undo') { const u = $('.csk-tools [data-act="undo"]') || $('[data-act="undo"]'); if (u) u.click(); }
       else if (act === 'tuck') toolsTuck(!wrap.classList.contains('csk-tucked')); // (v367) the tools and the ask row, shown or tucked away
       else if (act === 'focus-exit') { const f = $('.csk-head [data-act="focus"]'); if (f) f.click(); }
-      else if (act === 'focus') { // (v355) only the board: the toolbars, the ask row and the app around it step away
-        const on = !wrap.classList.contains('csk-focus');
-        wrap.classList.toggle('csk-focus', on); $('.csk-focusbar').hidden = !on;
-        try { if (on && wrap.requestFullscreen && !document.fullscreenElement) wrap.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (x) { /* not on this phone: the board still fills the screen */ }
-        setTimeout(fit, 60);
-      }
+      else if (act === 'focus') setFocus(!wrap.classList.contains('csk-focus')); // (v355) only the board: the toolbars, the ask row and the app around it step away
       else if (act === 'dock') {
         const side = !wrap.classList.contains('side');
         if (wrap.classList.contains('csk-float')) { wrap.classList.remove('csk-float'); $('.csk-panel').removeAttribute('style'); boxMove.forget(); } // (docked again: no longer floating)
@@ -2000,7 +2010,7 @@
       const tg = (e.composedPath && e.composedPath()[0]) || e.target; // (v383: in the extension the board is inside a shadow root, where e.target is only its host)
       if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || ''))) return;
       if (e.key === ' ' && !(tg && tg.closest && tg.closest('button'))) { e.preventDefault(); if (!spaceDown) { spaceDown = true; if (!drawing) live.style.cursor = 'grab'; } return; } // (hold Space and drag: move around)
-      if (e.key === 'Escape') { e.stopPropagation(); if (!moreMenu.hidden) closeMore(true); else if (pop) closePop(); else if (tool === 'place') setTool('pen'); else close(); }
+      if (e.key === 'Escape') { e.stopPropagation(); if (!moreMenu.hidden) closeMore(true); else if (pop) closePop(); else if (tool === 'place') setTool('pen'); else if (wrap.classList.contains('csk-focus')) setFocus(false); else close(); }
       else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && editable(sel) && strokes.includes(sel)) { e.preventDefault(); removeObj(sel); } // (a note, a card or a picture)
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? '[data-act="redo"]' : '[data-act="undo"]').click(); }
     }
@@ -2011,6 +2021,8 @@
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('keyup', onKeyUp, true);
       document.removeEventListener('paste', onPaste, true);
+      document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs);
+      if (fsEl()) { try { Promise.resolve((document.exitFullscreen || document.webkitExitFullscreen).call(document)).catch(() => {}); } catch (x) { /* ignore */ } }
       wrap.remove();
       if (current && current.wrap === wrap) current = null;
       if (opts.onClose) opts.onClose();

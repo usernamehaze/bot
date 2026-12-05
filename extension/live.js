@@ -273,7 +273,8 @@
   // the Cassie app's model builder, with three.js from this folder (both loaded only when a 3D model is asked for)
   let lib3d = null;
   const load3d = () => (lib3d || (lib3d = import(chrome.runtime.getURL('livedraw.js')).then((m) => {
-    m.useThree(() => Promise.all([import(chrome.runtime.getURL('vendor/three.module.min.js')), import(chrome.runtime.getURL('vendor/OrbitControls.js'))]).then(([T, oc]) => ({ T, OrbitControls: oc.OrbitControls })));
+    // (v389) three.js, the model loader and the body atlas now sit in this folder exactly as in the app (explore/), so the
+    // drawing book's Blender models and the body systems (blood round the body...) show here as they do in the app
     return m;
   }).catch((e) => { lib3d = null; throw e; })));
   // what she is told about building in 3D: the plan-first guide is the Cassie app's own (liveDrawPrompt in app.js)
@@ -1659,10 +1660,15 @@ ${EXAMPLES_PART}  Use the student's language (English, Filipino or Taglish). No 
       return String(r.reply || '');
     };
     const numbered = !page.pictureOnly, draw = wants(q);
-    // (v310) her drawing book: a checked drawing of a common subject shows at once, with no AI (follow-ups still ask it)
-    if (draw) {
-      const bk = await import(chrome.runtime.getURL('drawbook.js')).catch(() => null);
-      let book = bk && bk.isOnly && bk.isOnly(q) ? bk.fromBookOrKit(q, wants3d(q), await import(chrome.runtime.getURL('livedraw.js')).catch(() => null)) : bk && bk.fromBook(q, wants3d(q)); // (v336: "only ...": the kit's whole object first)
+    // (v310) her drawing book: a checked drawing of a common subject shows at once, with no AI (follow-ups still ask it).
+    // (v389) as in the app, a subject with a real 3D model (Blender, or the body atlas) shows it even when the
+    // question doesn't say draw ("how does blood flow through the heart"); other subjects still ask the AI
+    const bk = await import(chrome.runtime.getURL('drawbook.js')).catch(() => null);
+    const b3 = bk && can3d() ? bk.fromBook(q, true) : null, real3d = !!(b3 && (b3.glb || b3.atlas));
+    if (draw || real3d) {
+      // a subject with a real 3D model (made in Blender, or cut from the body atlas) opens in 3D when this computer can show it
+      const d3 = wants3d(q) || real3d;
+      let book = bk && bk.isOnly && bk.isOnly(q) ? bk.fromBookOrKit(q, d3, await import(chrome.runtime.getURL('livedraw.js')).catch(() => null)) : bk && bk.fromBook(q, d3); // (v336: "only ...": the kit's whole object first)
       if (!book) { const ld = await import(chrome.runtime.getURL('livedraw.js')).catch(() => null); if (ld && ld.dsSpec) book = ld.dsSpec(q); } // (v369: a linked list, stack, queue, array or tree, with its values)
       if (!book && bk && bk.fromKit) book = bk.fromKit(q, wants3d(q), await import(chrome.runtime.getURL('livedraw.js')).catch(() => null)); // (v330: one animal, appliance, food or vehicle, from the kits)
       const fromBook = book ? parse(JSON.stringify(book)) : null;
